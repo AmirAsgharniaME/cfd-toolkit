@@ -9,7 +9,7 @@ This repository builds `cfd_toolkit`, a foundational C++20 static library for mo
 - `finite_volume/fvm/fvm1d` assembles implicit operators; `FvMatrix1D` in `fv_matrix` couples a mesh to a tridiagonal system; `linear_algebra` contains matrix storage and `TDMASolver`. Boundary conditions, interpolation and gradient schemes, and output interfaces have their own directories. `examples/` contains the 1D rod example; `tests/` contains standalone check programs.
 - `BoundaryCondition1D` has a virtual destructor and pure virtual `Apply`; `DirichletBoundary1D`, `NeumannBoundary1D`, and `RobinBoundary1D` override it. Follow this interface and its `Prepare_Assembly` validation when extending boundary assembly.
 - Several named components are placeholders, including the 1D `ddt` and `div` operators, explicit `fvc` operators, and 1D solver workflows. Inspect their actual implementations before relying on them.
-- `include/cfd/geometry/domain/README.md` describes names that disagree with the current `Domain1D` header. Use the header and implementation as the API reference.
+- Use the domain headers and implementations as the API reference; no domain README is currently present.
 
 # Build and verification
 

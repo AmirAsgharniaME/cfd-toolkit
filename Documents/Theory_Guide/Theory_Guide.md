@@ -328,50 +328,62 @@ In a **face-based** approach, the code loops over faces. For each internal face,
 Using one shared flux makes these equal-and-opposite contributions explicit and supports conservation across the face. This applies to both diffusive and advective fluxes. The two approaches organize the same finite-volume balance; they do not represent different physical laws. CFD Toolkit's current 1D Laplacian implementation assembles internal-face contributions in a face-based loop, and OpenFOAM likewise uses shared face fluxes in neighboring cell balances.
 
 
-# 8. Domain Implementation In CFD Toolkit
+# 8. Computational Domain in the CFD Toolkit
 
-The geometric foundation is a finite region described by independent coordinate intervals. In one dimension, the coordinate $x$ is not tied to a particular coordinate system, and the domain is the closed interval
+Before discretization, the computational domain specifies the region on which the problem is defined. The CFD Toolkit represents this region using one, two, or three independent coordinate intervals. The domain defines the geometry of the region without subdividing it into mesh cells.
 
-$$
-\Omega_1=[x_0,x_1],\qquad -\infty < x_0 < x_1 < +\infty,
-$$
+## Domain Geometry
 
-where $x_0$ and $x_1$ have dimensions of length. Its represented extent is
+In one dimension, the domain is specified by a single closed coordinate interval:
 
 $$
-L=x_1-x_0>0.
+\Omega_1=[x_0,x_1],\qquad -\infty<x_0<x_1<+\infty.
 $$
 
-The interval may be specified by its two endpoints or by a positive length. A length alone defines an interval starting at zero. Given a start coordinate $x_0$ and a requested length $L_{\mathrm{req}}$, the represented endpoint and extent are
+The endpoints have dimensions of length, and their geometric separation is $x_1-x_0>0$.
+
+In two and three dimensions, the domains are Cartesian products of closed coordinate intervals:
 
 $$
-x_1=\operatorname{fl}(x_0+L_{\mathrm{req}}),\qquad
-L=\operatorname{fl}(x_1-x_0),
-$$
-
-where $\operatorname{fl}$ denotes the result of finite-precision arithmetic. The represented extent can therefore differ from the requested length. The bounds and their represented difference must be finite, with $x_1>x_0$; a requested length must also be finite and positive. These conditions exclude reversed bounds, overflow, and an endpoint that rounds back to its start.
-
-In two and three dimensions, the represented regions are Cartesian products of independent coordinate intervals:
-
-$$
-\Omega_2=[x_0,x_1]\times[y_0,y_1],\qquad
+\Omega_2=[x_0,x_1]\times[y_0,y_1],
+\qquad
 \Omega_3=[x_0,x_1]\times[y_0,y_1]\times[z_0,z_1].
 $$
 
-In a Cartesian frame, the two-dimensional geometry is an axis-aligned rectangle and the three-dimensional geometry is an axis-aligned cuboid. Each axis interval obeys the same finite, increasing, finite-extent conditions. Their mathematical area and volume are
+In a Cartesian coordinate frame, these regions are an axis-aligned rectangle and an axis-aligned cuboid, respectively. Their geometric area and volume are
 
 $$
-A=(x_1-x_0)(y_1-y_0),\qquad
-V=(x_1-x_0)(y_1-y_0)(z_1-z_0),
+A=(x_1-x_0)(y_1-y_0),
+\qquad
+V=(x_1-x_0)(y_1-y_0)(z_1-z_0).
 $$
 
-with dimensions of length squared and length cubed, respectively. These are geometric consequences of the bounds; their products are not calculated or checked for representability by the domain definitions. No metric tensor or coordinate transformation is specified.
+These formulas describe the geometry implied by the bounds in a Cartesian frame. The domain definitions do not compute these products or check whether their results are representable. The interval bounds themselves specify neither a metric tensor nor a coordinate transformation.
 
-Membership is defined by exact closed-interval comparisons. A point $x$ belongs to the one-dimensional region when $x_0\le x\le x_1$; in multiple dimensions, every coordinate must satisfy its corresponding interval condition. Both boundary planes and corners are therefore included. No geometric tolerance is applied, and containment only classifies a coordinate relative to the whole region: it does not assign the coordinate to a finite-volume cell.
+## Represented Bounds and Extents
 
-The interval endpoints and the edges or faces of the Cartesian products form the geometric boundary $\partial\Omega$. Their inclusion in the closed region does not prescribe a boundary value or flux. These definitions provide bounds for a computational region but do not themselves specify a conservation equation, a mesh, a face flux, or a finite-volume matrix.
+An axis interval can be specified by its two endpoints or by a starting coordinate and a requested length. When only a length is supplied, the starting coordinate is zero. Given a starting coordinate $x_0$ and a requested length $L_{\mathrm{req}}$, the stored endpoint and the represented extent are
 
-The coordinate bounds are authoritative geometric data. Changing an interval changes the corresponding region, while previously copied axis intervals remain independent snapshots. A mesh that has already been constructed from a domain uses its own snapshot of the bounds; subsequent edits to the original geometric description do not retroactively alter that mesh. This separation keeps geometric configuration distinct from later discretization and preserves a well-defined computational region for any mesh built from it.
+$$
+x_1=\operatorname{fl}(x_0+L_{\mathrm{req}}),
+\qquad
+L_{\mathrm{rep}}=\operatorname{fl}(x_1-x_0),
+$$
+
+where $\operatorname{fl}$ denotes the floating-point result of the enclosed operation. Because the endpoint is rounded before the extent is computed, $L_{\mathrm{rep}}$ can differ from $L_{\mathrm{req}}$.
+
+For each axis, both endpoints and their floating-point difference must be finite, and the upper endpoint must be strictly greater than the lower endpoint. A requested length must also be finite and strictly positive. These conditions reject reversed bounds, non-finite endpoints or extents, and intervals that collapse when the computed endpoint rounds back to the starting coordinate.
+
+## Membership and Boundary
+
+A coordinate $x$ belongs to $\Omega_1$ if and only if $x_0\le x\le x_1$. In two and three dimensions, a point belongs to the domain if and only if every coordinate satisfies the corresponding closed-interval comparison. No geometric tolerance is applied.
+
+The entire geometric boundary $\partial\Omega$ is therefore included in the domain: the endpoints in one dimension, the edges in two dimensions, and the faces in three dimensions, including their edges and corners. Membership classifies a point relative to the domain as a whole; it does not determine which finite-volume cell contains the point. Likewise, including the boundary does not prescribe a boundary value or flux.
+
+## Relationship to Mesh Construction
+
+The domain bounds define the region available for meshing. They do not specify a mesh, a governing equation, or a discrete finite-volume system. A mesh retains the domain bounds used at construction; later changes to the original domain do not alter the existing mesh.
+
 
 # 9. Discretization of Surface Integrals
 
