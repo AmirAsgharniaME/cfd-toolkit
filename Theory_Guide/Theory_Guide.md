@@ -417,21 +417,36 @@ f_x = \frac{\|\mathbf{x}_f - \mathbf{x}_O\|}{\|\mathbf{x}_N - \mathbf{x}_O\|}
 $$
 
 ### 1. Weighted Arithmetic Mean (Linear Interpolation)
-The weighted arithmetic average treats the variation of the diffusion coefficient linearly between cell centers:
+Let $\Gamma_O$ and $\Gamma_N$ be finite values at the owner and neighbor cell centers, and let $d_O$ and $d_N$ be their finite, positive distances to the face. First, scale both distances by their maximum:
 
 $$
-\Gamma_f = (1 - f_x) \Gamma_O + f_x \Gamma_N
+d_{\max} = \max(d_O, d_N),
+\qquad \widehat{d}_O = \frac{d_O}{d_{\max}},
+\qquad \widehat{d}_N = \frac{d_N}{d_{\max}}.
+$$
+
+The owner weight is the fraction of the scaled distance sum contributed by the neighbor distance. The neighbor weight is its complement:
+
+$$
+w_O = \frac{\widehat{d}_N}{\widehat{d}_O + \widehat{d}_N},
+\qquad w_N = 1 - w_O.
+$$
+
+The interpolated face value is the weighted sum
+
+$$
+\Gamma_f = w_O \Gamma_O + w_N \Gamma_N
 \qquad (37)
 $$
 
-For a uniform mesh where the face lies symmetrically between cell centroids ($f_x = 0.5$), this simplifies to the standard arithmetic mean:
+The common distance scale cancels algebraically, giving $w_O = d_N / (d_O + d_N)$ and $w_N = d_O / (d_O + d_N)$. Thus, the closer center receives the larger weight. The values may be negative, and the resulting face value must be representable as a finite value.
+
+When the face lies symmetrically between the cell centers, $d_O = d_N$ and both weights are $0.5$. The expression then simplifies to the standard arithmetic mean:
 
 $$
 \Gamma_f = \frac{\Gamma_O + \Gamma_N}{2}
 \qquad (38)
 $$
-
-This scheme is suitable for smoothly varying material properties and single-phase diffusion.
 
 ### 2. Weighted Harmonic Mean
 When simulating heterogeneous materials or interfaces with sharp jumps in diffusion coefficients (analogous to thermal contact resistance or electrical resistors in series), the arithmetic mean fails to preserve the continuous physical flux across the interface. In such cases, the weighted harmonic mean is applied:

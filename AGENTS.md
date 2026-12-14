@@ -2,11 +2,17 @@
 
 ## Markdown and README Files
 
-The root `FILEPATH.md` path inventory is the only Markdown file agents may modify unless the user explicitly instructs otherwise. Do not create or modify any other Markdown file, including `AGENTS.md`, as part of routine work.
+Keep Markdown content protected by default. An explicit user instruction to edit a specific Markdown file authorizes that edit. An explicit move or rename request that identifies the source and destination authorizes that path change without separate confirmation; a mapping supplied with a Move task counts as explicit authorization. Move authorization does not authorize content edits, standalone deletion, or changes to unrelated files.
 
-Do not reference, read, create, modify, or otherwise write to any README file anywhere in the project unless the user explicitly instructs you to do so. This restriction applies throughout all tasks, including documentation updates, searches, and inventories.
+Do not open, quote, or modify any README file anywhere in the project unless the user explicitly authorizes it. Seeing a README path in a listing or Git status does not count as reading its contents.
 
-Do not create, edit, delete, or otherwise modify `Theory_Guide.md` unless the user explicitly instructs you to do so. You may read it or inspect its Git diff when needed to understand changes, prepare a commit message, or perform a user-requested commit. Reading or reviewing it does not authorize modification. Listing its path in `FILEPATH.md` does not grant permission to modify it.
+Do not create, edit, delete, or otherwise modify `Theory_Guide.md` unless the user explicitly instructs you to do so. This protection continues to apply if the file is relocated. You may read it or inspect its Git diff when needed to understand changes, prepare a commit message, or perform a user-requested commit. Reading or reviewing it does not authorize modification.
+
+## Move and Rename Tasks
+
+Resolve the final item path before checking for collisions. A destination folder or the project root is a container, not a collision; never overwrite an occupied final path. Preserve local edits. Use `git mv` for tracked items when appropriate; if the user requests no staging, use a normal move instead. Existing local edits alone are not a reason to block an authorized move. Do not stage unrelated changes or commit unless asked.
+
+When a moved item affects a direct build or launch reference, keep that reference synchronized.
 
 ## Project Structure & Module Organization
 
@@ -81,7 +87,7 @@ Dirichlet boundary assembly remains a separate API.
 
 The rod example uses five uniform cells on `[0, 1]`, unit diffusivity, and fixed temperatures of 400 and 200 at the start and end. It calls the by-value TDMA overload, leaving the assembled coefficients available to print after the solve. It is a demonstration executable; numerical contract checks for diffusion assembly and a linear TDMA solution are in `test_uniform_mesh1d`.
 
-The root `FILEPATH.md` is the project path inventory, grouped into documentation, headers, sources, class pairs, free-function header/source pairs, and subsystem sections. Record implemented free-function APIs such as `grading::Make_Faces` under `Functions (header and source)`, separately from class pairs. Build directories such as `build/` and `build_release/` contain generated artifacts and are ignored by Git.
+Build directories such as `build/` and `build_release/` contain generated artifacts and are ignored by Git.
 
 ## Build, Test, and Development Commands
 
@@ -120,17 +126,12 @@ Add new implementation files explicitly to `CMakeLists.txt`. GNU/Clang builds en
 
 ## Testing Guidelines
 
-Checks are standalone executables; no testing framework, CTest registration, or coverage threshold is configured. Keep contract-check sources under `tests/` and demonstrations under `examples/`. Follow the `test_<component>` naming pattern and register new executable targets in CMake. Whenever an executable target is created, deleted, or renamed, update both `CMakeLists.txt` and `.vscode/launch.json` accordingly so target names and launch configurations stay in sync; when a source file moves, update its explicit CMake path and the root `FILEPATH.md` inventory. For numerical changes, exercise normal values, invalid inputs, boundary cases, and floating-point limits. Prefer checks that return a nonzero status on failure; inspect output from demonstration-only examples.
+Checks are standalone executables; no testing framework, CTest registration, or coverage threshold is configured. Keep contract-check sources under `tests/` and demonstrations under `examples/`. Follow the `test_<component>` naming pattern and register new executable targets in CMake. Whenever an executable target is created, deleted, or renamed, update both `CMakeLists.txt` and `.vscode/launch.json` accordingly so target names and launch configurations stay in sync; when a source file moves, update its explicit CMake path. For numerical changes, exercise normal values, invalid inputs, boundary cases, and floating-point limits. Prefer checks that return a nonzero status on failure; inspect output from demonstration-only examples.
 
 `test_domain1d` checks `Domain1D` contracts including invalid values, floating-point limits, containment, equality, and rejected updates. The separate 2D and 3D domain APIs are implemented but are not covered by the current domain example. `test_field1d` checks scalar and vector field allocation and arithmetic, uniform and nonuniform mesh binding, mesh identity, copy/move construction and assignment, mutable and const span access, location-specific types, checked indexing, incompatible fields, and zero division. The mesh examples check explicit and generated geometry, represented interval lengths, storage sizes, invalid faces and inputs, floating-point limits, all grading distributions, symmetric patterns, ratio-one limits, exact endpoint anchoring, center representability, and total-ratio conversion. `test_uniform_mesh1d` also checks face areas, ownership, face orientation and distances (including both boundary faces on a single-cell mesh and graded meshes), Neumann normal and coordinate gradient orientation and source assembly (start/end signs, unchanged coefficients, zero gradient, mesh mismatch, invalid diffusivity/gradient/side/type, and overflow without partial matrix modification), Robin assembly at both ends (including accessors, zero transfer, invalid inputs, mesh mismatch, overflow, and unchanged rows on rejection), internal plus Dirichlet diffusion assembly, including a linear TDMA solution and independent accumulation of the start and end boundary contributions in the single-cell case, and an analytical linear-field boundary row on a non-uniform mesh. No current standalone contract check exercises `Source1D`. These checks return nonzero on failed contracts.
 
 
 ## Document Maintenance
 
-Update the root `FILEPATH.md` inventory whenever you (the AI) perform any of the following tasks:
-
-- Add a new module, directory, or test executable
-- Modify CMake configurations, build flags, or dependencies
-- Introduce new coding standards or architectural patterns
-- Add, remove, or rename a project file, or change a file's path.
+Make verification proportional to the task. A documentation-only move needs focused path and Git checks, not a C++ build or test run. For code or build changes, run the relevant checks.
 
