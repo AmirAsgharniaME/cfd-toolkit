@@ -1,10 +1,5 @@
 # CFD Toolkit Theory Guide
 
-**Project:** CFD Toolkit  
-**Document:** Theory Guide  
-**Prepared and maintained by:** Amir Mahmoud Asgharnia  
-**Scope:** Theoretical foundations, numerical conventions, and discretization principles for the CFD Toolkit finite-volume library.
-
 CFD Toolkit is a modular finite-volume framework intended to support transport problems in one, two, and three dimensions. Its intended mesh framework uses structured meshes, which may be uniform or non-uniform; the grid is colocated, with primary solution variables stored at cell centers; and equation assembly is face-based, with each internal-face contribution assembled into the Owner and Neighbor cell equations. This guide explains the mathematical ideas, conventions, and discretization choices behind CFD Toolkit, connecting the governing equations to their numerical representation and implementation.
 
 The guide begins with the general transport equation and develops its terms and discretization step by step. Each topic is introduced as it becomes relevant to CFD Toolkit's conventions and, where applicable, its current implementations.
@@ -167,35 +162,31 @@ The scalar transport equation expresses a physical balance law for the property 
 
 Let $`\mathbf{j}_\phi`$ denote the non-advective flux of the transported quantity, measured relative to the mass-averaged fluid motion, and let $`S_\phi`$ denote its net volumetric source in the conservative balance. It includes all volumetric production or consumption of the transported quantity, including the amount carried by any volumetric mass injection or removal. The following terms use an outward-flux convention:
 
-- **Accumulation:**
+- **Accumulation:** the rate of change of the transported quantity stored inside the fixed control volume.
 
-- **Advection:** the quantity carried by the bulk mass flow
+  $$
+  \frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\mkern3mu\mathrm{d}V  \qquad (13)
+  $$
 
-- **Non-advective transport:** transport that can represent molecular diffusion or conduction, depending on the quantity and model
+- **Advection:** the net outward transport carried by the bulk fluid motion; inflow contributes negatively under the outward-normal convention.
 
-- **Volumetric production:** positive for net generation and negative for net consumption
+  $$
+  \oint_{\partial V}\rho\phi\mkern3mu\mathbf{u}\cdot\mathbf{n}\mkern3mu\mathrm{d}A  \qquad (14)
+  $$
 
-$$
-\frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\mkern3mu\mathrm{d}V  \qquad (13)
-$$
+- **Non-advective transport:** the net outward transport relative to the mass-averaged fluid motion, such as molecular diffusion or heat conduction.
 
+  $$
+  \oint_{\partial V}\mathbf{j}_\phi\cdot\mathbf{n}\mkern3mu\mathrm{d}A  \qquad (15)
+  $$
 
-$$
-\oint_{\partial V}\rho\phi\mkern3mu\mathbf{u}\cdot\mathbf{n}\mkern3mu\mathrm{d}A  \qquad (14)
-$$
+- **Volumetric production:** the net amount generated inside the volume per unit time; it is positive for net generation and negative for net consumption.
 
+  $$
+  \int_V S_\phi\mkern3mu\mathrm{d}V  \qquad (16)
+  $$
 
-$$
-\oint_{\partial V}\mathbf{j}_\phi\cdot\mathbf{n}\mkern3mu\mathrm{d}A  \qquad (15)
-$$
-
-
-$$
-\int_V S_\phi\mkern3mu\mathrm{d}V  \qquad (16)
-$$
-
-
-Eq. (13), Eq. (14), Eq. (15), and Eq. (16) give accumulation, advection relative to the stationary boundary, non-advective transport, and volumetric production, respectively. Since outward flux removes the quantity from $V$, the balance is
+Since outward flux removes the quantity from $V$, the balance is
 
 $$
 \frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\mkern3mu\mathrm{d}V + \oint_{\partial V}(\rho\phi\mathbf{u}+\mathbf{j}_\phi)\cdot\mathbf{n}\mkern3mu\mathrm{d}A = \int_V S_\phi\mkern3mu\mathrm{d}V  \qquad (17)
@@ -336,7 +327,53 @@ In a **face-based** approach, the code loops over faces. For each internal face,
 
 Using one shared flux makes these equal-and-opposite contributions explicit and supports conservation across the face. This applies to both diffusive and advective fluxes. The two approaches organize the same finite-volume balance; they do not represent different physical laws. CFD Toolkit's current 1D Laplacian implementation assembles internal-face contributions in a face-based loop, and OpenFOAM likewise uses shared face fluxes in neighboring cell balances.
 
-# 8. Discretization of Surface Integrals
+
+# 8. Domain Implementation In CFD Toolkit
+
+The geometric foundation is a finite region described by independent coordinate intervals. In one dimension, the coordinate $x$ is not tied to a particular coordinate system, and the domain is the closed interval
+
+$$
+\Omega_1=[x_0,x_1],\qquad -\infty < x_0 < x_1 < +\infty,
+$$
+
+where $x_0$ and $x_1$ have dimensions of length. Its represented extent is
+
+$$
+L=x_1-x_0>0.
+$$
+
+The interval may be specified by its two endpoints or by a positive length. A length alone defines an interval starting at zero. Given a start coordinate $x_0$ and a requested length $L_{\mathrm{req}}$, the represented endpoint and extent are
+
+$$
+x_1=\operatorname{fl}(x_0+L_{\mathrm{req}}),\qquad
+L=\operatorname{fl}(x_1-x_0),
+$$
+
+where $\operatorname{fl}$ denotes the result of finite-precision arithmetic. The represented extent can therefore differ from the requested length. The bounds and their represented difference must be finite, with $x_1>x_0$; a requested length must also be finite and positive. These conditions exclude reversed bounds, overflow, and an endpoint that rounds back to its start.
+
+In two and three dimensions, the represented regions are Cartesian products of independent coordinate intervals:
+
+$$
+\Omega_2=[x_0,x_1]\times[y_0,y_1],\qquad
+\Omega_3=[x_0,x_1]\times[y_0,y_1]\times[z_0,z_1].
+$$
+
+In a Cartesian frame, the two-dimensional geometry is an axis-aligned rectangle and the three-dimensional geometry is an axis-aligned cuboid. Each axis interval obeys the same finite, increasing, finite-extent conditions. Their mathematical area and volume are
+
+$$
+A=(x_1-x_0)(y_1-y_0),\qquad
+V=(x_1-x_0)(y_1-y_0)(z_1-z_0),
+$$
+
+with dimensions of length squared and length cubed, respectively. These are geometric consequences of the bounds; their products are not calculated or checked for representability by the domain definitions. No metric tensor or coordinate transformation is specified.
+
+Membership is defined by exact closed-interval comparisons. A point $x$ belongs to the one-dimensional region when $x_0\le x\le x_1$; in multiple dimensions, every coordinate must satisfy its corresponding interval condition. Both boundary planes and corners are therefore included. No geometric tolerance is applied, and containment only classifies a coordinate relative to the whole region: it does not assign the coordinate to a finite-volume cell.
+
+The interval endpoints and the edges or faces of the Cartesian products form the geometric boundary $\partial\Omega$. Their inclusion in the closed region does not prescribe a boundary value or flux. These definitions provide bounds for a computational region but do not themselves specify a conservation equation, a mesh, a face flux, or a finite-volume matrix.
+
+The coordinate bounds are authoritative geometric data. Changing an interval changes the corresponding region, while previously copied axis intervals remain independent snapshots. A mesh that has already been constructed from a domain uses its own snapshot of the bounds; subsequent edits to the original geometric description do not retroactively alter that mesh. This separation keeps geometric configuration distinct from later discretization and preserves a well-defined computational region for any mesh built from it.
+
+# 9. Discretization of Surface Integrals
 
 This framework establishes a shared face-based representation for both convective and diffusive surface integrals. Detailed numerical schemes for approximating the face values of these fluxes will be developed step by step in subsequent sections.
 
