@@ -1,4 +1,4 @@
-# [CFD Toolkit Theory Guide](https://github.com/AmirAsgharniaME/cfd-toolkit)
+# [**CFD Toolkit Theory Guide**](https://github.com/AmirAsgharniaME/cfd-toolkit)
 
 CFD Toolkit is a modular finite-volume framework intended to support transport problems in one, two, and three dimensions. Its intended mesh framework uses structured meshes, which may be uniform or non-uniform; the grid is colocated, with primary solution variables stored at cell centers; and equation assembly is face-based, with each internal-face contribution assembled into the Owner and Neighbor cell equations. This guide explains the mathematical ideas, conventions, and discretization choices behind CFD Toolkit, connecting the governing equations to their numerical representation and implementation.
 
@@ -35,7 +35,7 @@ This viewpoint is useful when particle histories matter, for example, in particl
 - **Streakline:** Where are the particles that passed through this fixed point now? At a specified instant, a streakline is the locus of all particles that previously passed through the same fixed point in space. Continuous dye or smoke injection from a fixed source produces a streakline and records particles released at different times.
 - **Timeline:** Where are the particles that were marked along this line earlier now? A timeline is formed by marking a set of particles that lie on the same line at one instant. The marked particles then move and deform that line; this is distinct from tracking one particle or continuously injecting a tracer at one fixed point.
 
-In steady flow, streamlines, pathlines, and streaklines coincide under the usual assumptions because the velocity field does not change with time. In unsteady flow, they generally differ. A timeline does not generally coincide with any of these three; its shape depends on how the marked particles move after the marking.
+In steady flow, streamlines, pathlines, and streaklines coincide as curves when they pass through the same point and the velocity field admits unique trajectories. In unsteady flow, they generally differ. A timeline does not generally coincide with any of these three; its shape depends on how the marked particles move after the marking.
 
 ## 1.2 From following particles to observing locations
 
@@ -238,7 +238,7 @@ $$
 $$
 
 
-In Eq. (22), $D\phi/Dt=\partial\phi/\partial t+\mathbf{u}\cdot\nabla\phi$ follows a fluid particle, and $\mathbf{u}\cdot\nabla\phi$ is the advective or convective change caused by motion through spatial variations of $\phi$. The bracketed quantity is the continuity-equation residual, which vanishes for source-free mass conservation. If the mass equation contains a volumetric mass source $`S_m`$, the bracketed quantity equals $`S_m`$, producing the term $`-\phi S_m`$ on the right-hand side when the conservative equation is converted to material-derivative form. This conversion does not add the property carried by injected or removed mass to $`S_\phi`$ again; that contribution is already included once in the conservative source defined in Eq. (17). Applying the divergence theorem to the non-advective flux in Eq. (20) and localizing the balance then gives the material-derivative form, provided the fields are sufficiently smooth
+In Eq. (22), $D\phi/Dt=\partial\phi/\partial t+\mathbf{u}\cdot\nabla\phi$ follows a fluid particle, and $\mathbf{u}\cdot\nabla\phi$ is the advective or convective change caused by motion through spatial variations of $\phi$. The bracketed quantity is the continuity-equation residual, which vanishes for source-free mass conservation. If the mass equation contains a volumetric mass source $`S_m`$, the bracketed quantity equals $`S_m`$, producing the term $`-\phi S_m`$ on the right-hand side when the conservative equation is converted to material-derivative form. This conversion does not add the property carried by injected or removed mass to $`S_\phi`$ again; that contribution is already included once in the conservative source defined in Eq. (17). Applying the divergence theorem to the non-advective flux in Eq. (20) and localizing the balance gives the following material-derivative form when the fields are sufficiently smooth and mass has no volumetric source:
 
 $$
 \boxed{\rho\frac{D\phi}{Dt} = -\nabla\cdot\mathbf{j}_\phi + S_\phi}  \qquad (23)
@@ -404,8 +404,81 @@ The entire geometric boundary $\partial\Omega$ is therefore included in the doma
 
 The domain bounds define the region available for meshing. They do not specify a mesh, a governing equation, or a discrete finite-volume system. A mesh retains the domain bounds used at construction; later changes to the original domain do not alter the existing mesh.
 
+# 9. Computational Mesh in the CFD Toolkit
 
-# 9. Discretization of Surface Integrals
+The computational domain defines the region to be discretized. This section describes how the CFD Toolkit constructs a mesh over that region, how the mesh entities are organized and connected, and which mesh quantities are stored or derived.
+
+The CFD Toolkit provides structured meshes in one, two, and three dimensions, with line-segment cells in 1D, rectangular cells in 2D, and rectangular boxes in 3D. Each mesh supports both uniform and non-uniform spacing.
+
+Along a given coordinate direction, the grading type determines how the cell widths are distributed. `Uniform` uses equal cell widths. The non-uniform patterns place smaller cells near the start boundary (`Forward`), near the end boundary (`Backward`), near both boundaries (`BothEnds`), or near the midpoint (`Center`). The `BothEnds` and `Center` patterns are symmetric about the midpoint in that direction.
+
+## 9.1 One-Dimensional Mesh
+
+### 9.1.1 Cells and Faces: Indexing, Widths, and Distances
+
+A one-dimensional mesh partitions the computational interval into a sequence of cells. Each cell is a line segment bounded by two consecutive faces. In one dimension, a face is a point and is identified by its coordinate.
+
+#### Cell and Face Indexing
+
+For a mesh with $N\geq 1$ cells, there are $N+1$ faces. Faces are indexed by $j=0,\ldots,N$ and cells by $i=0,\ldots,N-1$, both in order of increasing coordinate. Let $x_j^{\mathrm{f}}$ denote the coordinate of face $j$. Cell $i$ lies between faces $i$ and $i+1$; faces $0$ and $N$ are the start and end boundary faces.
+
+An internal face $j=1,\ldots,N-1$ is shared by owner cell $j-1$ and neighbour cell $j$. Its orientation points from owner to neighbour, along $+x$. Each boundary face has an owner but no neighbour: face $0$ belongs to cell $0$ and points along $-x$, while face $N$ belongs to cell $N-1$ and points along $+x$. A single-cell mesh therefore has two boundary faces and no internal faces.
+
+#### Cell Widths and Center-to-Center Distances
+
+The width $\Delta x_i$ of cell $i$ is the distance between its two bounding faces:
+
+$$
+\Delta x_i = x_{i+1}^{\mathrm{f}} - x_i^{\mathrm{f}},
+\qquad i=0,\ldots,N-1.
+$$
+
+The cell center is the midpoint of the interval bounded by those faces. In exact arithmetic, its coordinate is
+
+$$
+x_i^{\mathrm{c}} = \frac{x_i^{\mathrm{f}} + x_{i+1}^{\mathrm{f}}}{2}.
+$$
+
+The mesh assumes a unit cross-sectional area, so every face has area $1$ and the cell volume is numerically equal to its width, $V_i=\Delta x_i$.
+
+#### Cell-to-Face and Center-to-Center Distances
+
+For an internal face $j$, the distances from the owner and neighbour centers to the face are
+
+$$
+d_{O,f}=x_j^{\mathrm{f}}-x_{j-1}^{\mathrm{c}},
+\qquad
+d_{N,f}=x_j^{\mathrm{c}}-x_j^{\mathrm{f}}.
+$$
+
+Their sum gives the distance between adjacent cell centers. In exact arithmetic,
+
+$$
+d_{i,i+1}
+= x_{i+1}^{\mathrm{c}} - x_i^{\mathrm{c}}
+= \frac{\Delta x_i + \Delta x_{i+1}}{2},
+\qquad i=0,\ldots,N-2.
+$$
+
+At a boundary face, the owner-to-face distance is measured from the adjacent cell center to that boundary; there is no neighbour-to-face or owner-to-neighbour distance. In exact arithmetic, it is half the adjacent cell width.
+
+These midpoint and half-width identities describe ideal geometry. The implementation stores finite face coordinates, cell widths, and midpoint coordinates in floating point, then computes distances from the stored coordinates; rounding can make the two half-widths differ slightly. Construction requires strictly increasing finite faces, finite positive widths, and a representable center strictly inside each cell. Even for a uniform mesh, represented widths and distances can differ slightly because of rounding.
+
+
+### 9.1.2 How Face Coordinates Are Computed
+
+Constructing a one-dimensional mesh starts with determining the face coordinates. The first and last faces lie at the start and end coordinates of the computational domain. The remaining face coordinates partition the domain into the requested number of cells.
+
+To generate these coordinates, the Toolkit uses the domain's start coordinate, end coordinate, and length, together with the requested cell count and grading type. For non-uniform spacing, a grading ratio also controls how strongly the cell widths vary. Two ratios describe this variation:
+
+- The **local growth ratio** $r$ is the ratio of the wider cell to the narrower cell for two consecutive cells along a graded portion of the mesh, measured in the direction of increasing cell width.
+- The **overall grading ratio** $R$ is the ratio of the largest cell width to the smallest cell width in the mesh, regardless of where those cells are located.
+
+The Toolkit generates non-uniform face coordinates using $r$. If $R$ is supplied instead, the Toolkit first converts it to the corresponding $r$ for the requested cell count and grading type, then uses the same face-coordinate construction.
+
+
+
+# 10. Discretization of Surface Integrals
 
 This framework establishes a shared face-based representation for both convective and diffusive surface integrals. Detailed numerical schemes for approximating the face values of these fluxes will be developed step by step in subsequent sections.
 
@@ -448,37 +521,37 @@ $$
 $$
 
 
-The minus sign in Eq. (38) arises from the constitutive diffusion law in Eq. (24), rather than a separate outward-normal sign convention. These discrete face contributions, once combined with accumulation and source terms, form the core of the algebraic system for cell $P$. However, these expressions remain abstract until the face-centered values are defined. Therefore, the subsequent sections will detail the numerical discretization schemes required to approximate these properties—such as interpolation methods for $\phi_f$ and $\Gamma_f$, and gradient schemes for $\nabla\phi_f$—thereby fully connecting this continuous theoretical framework to the computational solver.
+The minus sign in Eq. (34) arises from the constitutive diffusion law in Eq. (24), rather than a separate outward-normal sign convention. These discrete face contributions, once combined with accumulation and source terms, form the core of the algebraic system for cell $P$. However, these expressions remain abstract until the face-centered values are defined. The following section discusses interpolation of the diffusion coefficient and the face gradient.
 
-# 9. Discretization of the Diffusion Term
+# 10. Discretization of the Diffusion Term
 
-Following the face-based framework established in Section 8, the discrete contribution of the diffusion term for control volume $P$ is evaluated by summing over its bounding faces:
+Following the face-based framework established in Section 9, the discrete contribution of the diffusion term for control volume $P$ is evaluated by summing over its bounding faces. In this section, $\Gamma$ denotes $\Gamma_\phi$ for the chosen scalar:
 
 $$
 -\int_{\partial V_P} \Gamma \nabla \phi \cdot \mathbf{n} \, \mathrm{d}A \approx -\sum_{f \in \text{faces}(P)} (\Gamma \nabla \phi)_f \cdot \mathbf{S}_{P,f}
 \qquad (35)
 $$
 
-As established by the constitutive diffusion law in Eq. (24), the diffusive flux density is directed down the gradient ($\mathbf{j}^{\text{diff}} = -\Gamma \nabla \phi$), meaning the minus sign in Eq. (35) stems directly from this physical law rather than an arbitrary surface-normal convention.
+As established by the constitutive diffusion law in Eq. (24), the diffusive flux density $\mathbf{j}_\phi$ is directed down the gradient, so the minus sign in Eq. (35) stems from this law.
 
 To compute the face-centered flux vector in Eq. (35), two distinct quantities must be evaluated at the face center ($f$):
 1. **The Diffusion Coefficient ($\Gamma_f$):** Evaluated using appropriate interpolation schemes (such as harmonic or arithmetic means) based on the thermophysical properties of the adjacent cells.
 2. **The Gradient Vector ($(\nabla\phi)_f$):** Evaluated using dedicated gradient reconstruction schemes (such as central difference or Gauss-Green methods) across the face connecting the Owner ($O$) and Neighbor ($N$) cells.
 
-For an internal face oriented globally from Owner ($O$) to Neighbor ($N$), the discrete diffusive flux contribution is explicitly formulated to ensure conservation and bounded neighbor interaction in the algebraic system.
+For an internal face oriented globally from Owner ($O$) to Neighbor ($N$), a shared discrete diffusive flux gives equal and opposite contributions to the two cell balances.
 
-## 9.1 Selection of Numerical Schemes for Diffusion
+## 10.1 Selection of Numerical Schemes for Diffusion
 
 In general finite-volume frameworks, numerical schemes are categorized based on the terms they discretize:
 - **Gradient Schemes:** Approximate spatial derivatives at cell faces or cell centers.
 - **Interpolation Schemes:** Reconstruct face-centered values of transported fields or material properties from adjacent cell-center data.
-- **Convection Schemes:** Discretize the advective transport using directional upwinding based on the flow velocity field.
+- **Convection Schemes:** Discretize advective transport, potentially using upwinding based on the flow direction.
 
-For pure diffusion, advective schemes are not involved. Evaluating the discrete diffusive flux in Eq. (35) requires only two components: an **Interpolation Scheme** for the face diffusion coefficient $\Gamma_f$, and a **Gradient Scheme** for the face-normal gradient $(\nabla \phi)_f \cdot \mathbf{S}_f$.
+For pure diffusion, advective schemes are not involved. Evaluating the discrete diffusive flux in Eq. (35) requires an **Interpolation Scheme** for the face diffusion coefficient $\Gamma_f$ and a **Gradient Scheme** for the face gradient $(\nabla \phi)_f$.
 
-## 9.2 Face Diffusion Coefficient: Interpolation Schemes
+## 10.2 Face Diffusion Coefficient: Interpolation Schemes
 
-To evaluate $\Gamma_f$ at the interface between the Owner ($O$) and Neighbor ($N$) cells, CFD Toolkit supports two primary weighted averaging formulations based on the face-to-cell geometric weighting factor $f_x$:
+For a one-dimensional internal face between the Owner ($O$) and Neighbor ($N$) cells, define the face-to-cell geometric weighting factor $f_x$ by
 
 $$
 f_x = \frac{\|\mathbf{x}_f - \mathbf{x}_O\|}{\|\mathbf{x}_N - \mathbf{x}_O\|}
@@ -518,21 +591,21 @@ $$
 $$
 
 ### 2. Weighted Harmonic Mean
-When simulating heterogeneous materials or interfaces with sharp jumps in diffusion coefficients (analogous to thermal contact resistance or electrical resistors in series), the arithmetic mean fails to preserve the continuous physical flux across the interface. In such cases, the weighted harmonic mean is applied:
+For piecewise constant positive diffusion coefficients with an interface at the face, a series-resistance model gives a distance-weighted harmonic mean. The following expression reverses the distance weights defined by Eq. (36):
 
 $$
 \frac{1}{\Gamma_f} = \frac{1 - f_x}{\Gamma_O} + \frac{f_x}{\Gamma_N} \quad \implies \quad \Gamma_f = \frac{\Gamma_O \Gamma_N}{(1 - f_x)\Gamma_N + f_x \Gamma_O}
 \qquad (39)
 $$
 
-For a symmetric interface ($f_x = 0.5$), this reduces to the classical harmonic mean:
+With the definition in Eq. (36), the correct expression is $`1/\Gamma_f=f_x/\Gamma_O+(1-f_x)/\Gamma_N`$. CFD Toolkit's 1D Laplacian uses this distance-weighted harmonic mean, with zero face diffusivity if either adjacent coefficient is zero. For a symmetric interface ($f_x = 0.5$), Eq. (39) and the corrected expression both reduce to the classical harmonic mean:
 
 $$
 \Gamma_f = \frac{2 \Gamma_O \Gamma_N}{\Gamma_O + \Gamma_N}
 \qquad (40)
 $$
 
-The harmonic mean enforces continuous flux across sharp material discontinuities, ensuring that a low-conductivity layer correctly limits diffusion.
+Under the series-resistance assumptions, the harmonic mean represents a continuous face flux and accounts for the limiting effect of a low-diffusivity layer.
 
 
 ## Acknowledgements
