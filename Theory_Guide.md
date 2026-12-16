@@ -1,4 +1,4 @@
-# CFD Toolkit Theory Guide
+# [CFD Toolkit Theory Guide](https://github.com/AmirAsgharniaME/cfd-toolkit)
 
 CFD Toolkit is a modular finite-volume framework intended to support transport problems in one, two, and three dimensions. Its intended mesh framework uses structured meshes, which may be uniform or non-uniform; the grid is colocated, with primary solution variables stored at cell centers; and equation assembly is face-based, with each internal-face contribution assembled into the Owner and Neighbor cell equations. This guide explains the mathematical ideas, conventions, and discretization choices behind CFD Toolkit, connecting the governing equations to their numerical representation and implementation.
 
@@ -332,7 +332,11 @@ Using one shared flux makes these equal-and-opposite contributions explicit and 
 
 Before discretization, the computational domain specifies the region on which the problem is defined. The CFD Toolkit represents this region using one, two, or three independent coordinate intervals. The domain defines the geometry of the region without subdividing it into mesh cells.
 
-## Domain Geometry
+## 8.1 Domain Geometry
+
+### 8.1.1 One-Dimensional Domain
+
+**Implementation References For One-Dimensional Domain:** [domain1d.hpp](include/cfd/geometry/domain/domain1d.hpp) . [domain1d.cpp](src/geometry/domain/domain1d.cpp)
 
 In one dimension, the domain is specified by a single closed coordinate interval:
 
@@ -342,25 +346,41 @@ $$
 
 The endpoints have dimensions of length, and their geometric separation is $x_1-x_0>0$.
 
-In two and three dimensions, the domains are Cartesian products of closed coordinate intervals:
+### 8.1.2 Two-Dimensional Domain
+
+**Implementation References For Two-Dimensional Domain:** [domain2d.hpp](include/cfd/geometry/domain/domain2d.hpp) . [domain2d.cpp](src/geometry/domain/domain2d.cpp)
+
+In two dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
 $$
-\Omega_2=[x_0,x_1]\times[y_0,y_1],
-\qquad
+\Omega_2=[x_0,x_1]\times[y_0,y_1].
+$$
+
+In a Cartesian coordinate frame, this region is an axis-aligned rectangle with geometric area
+
+$$
+A=(x_1-x_0)(y_1-y_0).
+$$
+
+### 8.1.3 Three-Dimensional Domain
+
+**Implementation References For Three-Dimensional Domain:** [domain3d.hpp](include/cfd/geometry/domain/domain3d.hpp) . [domain3d.cpp](src/geometry/domain/domain3d.cpp)
+
+In three dimensions, the domain is a Cartesian product of closed coordinate intervals:
+
+$$
 \Omega_3=[x_0,x_1]\times[y_0,y_1]\times[z_0,z_1].
 $$
 
-In a Cartesian coordinate frame, these regions are an axis-aligned rectangle and an axis-aligned cuboid, respectively. Their geometric area and volume are
+In a Cartesian coordinate frame, this region is an axis-aligned cuboid with geometric volume
 
 $$
-A=(x_1-x_0)(y_1-y_0),
-\qquad
 V=(x_1-x_0)(y_1-y_0)(z_1-z_0).
 $$
 
 These formulas describe the geometry implied by the bounds in a Cartesian frame. The domain definitions do not compute these products or check whether their results are representable. The interval bounds themselves specify neither a metric tensor nor a coordinate transformation.
 
-## Represented Bounds and Extents
+## 8.2 Represented Bounds and Extents
 
 An axis interval can be specified by its two endpoints or by a starting coordinate and a requested length. When only a length is supplied, the starting coordinate is zero. Given a starting coordinate $x_0$ and a requested length $L_{\mathrm{req}}$, the stored endpoint and the represented extent are
 
@@ -374,13 +394,13 @@ where $\operatorname{fl}$ denotes the floating-point result of the enclosed oper
 
 For each axis, both endpoints and their floating-point difference must be finite, and the upper endpoint must be strictly greater than the lower endpoint. A requested length must also be finite and strictly positive. These conditions reject reversed bounds, non-finite endpoints or extents, and intervals that collapse when the computed endpoint rounds back to the starting coordinate.
 
-## Membership and Boundary
+## 8.3 Membership and Boundary
 
 A coordinate $x$ belongs to $\Omega_1$ if and only if $x_0\le x\le x_1$. In two and three dimensions, a point belongs to the domain if and only if every coordinate satisfies the corresponding closed-interval comparison. No geometric tolerance is applied.
 
 The entire geometric boundary $\partial\Omega$ is therefore included in the domain: the endpoints in one dimension, the edges in two dimensions, and the faces in three dimensions, including their edges and corners. Membership classifies a point relative to the domain as a whole; it does not determine which finite-volume cell contains the point. Likewise, including the boundary does not prescribe a boundary value or flux.
 
-## Relationship to Mesh Construction
+## 8.4 Relationship to Mesh Construction
 
 The domain bounds define the region available for meshing. They do not specify a mesh, a governing equation, or a discrete finite-volume system. A mesh retains the domain bounds used at construction; later changes to the original domain do not alter the existing mesh.
 
