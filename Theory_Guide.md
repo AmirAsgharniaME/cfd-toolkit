@@ -485,16 +485,19 @@ At face $0$, the owner distance is $x_0^{\mathrm{c}}-x_0^{\mathrm{f}}$; at face 
 In exact arithmetic, each cell center is half a cell width from either bounding face. With stored floating-point coordinates, rounding can make the two distances differ slightly, even on a uniform mesh.
 
 
-### 9.1.2 How Face Coordinates Are Computed
+### 9.1.2 Building the Mesh from Face Coordinates
 
-Constructing a one-dimensional mesh starts with determining the face coordinates. The first and last faces lie at the start and end coordinates of the computational domain. The remaining face coordinates partition the domain into the requested number of cells.
+The CFD Toolkit builds a one-dimensional mesh by first determining the face coordinates. The first and last faces coincide with the endpoints of the computational domain, while the interior faces divide the domain into the requested number of cells. Once the face coordinates are known, each pair of consecutive faces defines a cell.
 
-To generate these coordinates, the Toolkit uses the domain's start coordinate, end coordinate, and length, together with the requested cell count and grading type. For non-uniform spacing, a grading ratio also controls how strongly the cell widths vary. Two ratios describe this variation:
+To determine the face coordinates, the Toolkit uses the start coordinate, end coordinate, and length of the computational domain, together with the requested number of cells and the grading type. The grading type determines where smaller cells are placed. For non-uniform spacing, a grading ratio controls how strongly the cell widths vary.
 
-- The **local growth ratio** $r$ is the ratio of the wider cell to the narrower cell for two consecutive cells along a graded portion of the mesh, measured in the direction of increasing cell width.
+Two ratios describe this variation at different scales:
+
+- The **local growth ratio** $r$ is the ratio of the wider cell's width to the narrower cell's width for a pair of adjacent cells along a graded portion of the mesh. It describes the increase in cell width from one cell to the next in the direction of growth, which need not be the direction of increasing coordinate.
 - The **overall grading ratio** $R$ is the ratio of the largest cell width to the smallest cell width in the mesh, regardless of where those cells are located.
 
-The Toolkit generates non-uniform face coordinates using $r$. If $R$ is supplied instead, the Toolkit first converts it to the corresponding $r$ for the requested cell count and grading type, then uses the same face-coordinate construction.
+The Toolkit uses $r$ to generate the face coordinates for non-uniform spacing. If $R$ is supplied instead, the Toolkit first converts it to the corresponding $r$ for the requested cell count and grading type, then uses that value in the same face-coordinate calculation.
+
 
 
 
