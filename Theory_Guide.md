@@ -142,14 +142,14 @@ $$
 
 The divergence in Eq. (11) measures the local net outward flux per unit volume. The terms on the right use the Cartesian components of the vector field and their corresponding coordinates. A positive divergence indicates a local excess of outward flux, while a negative divergence indicates a local excess of inward flux. Eq. (10) says that integrating this local imbalance over the volume gives the net flux across its boundary. For example, if $\mathbf{F}=\rho\mathbf{u}$ is mass flux, where $\rho$ is the fluid density and $\mathbf{u}$ is the fluid velocity, the surface integral is the net mass flow rate out of $V$, and $\nabla\cdot(\rho\mathbf{u})$ has units of mass per unit volume per unit time.
 
-In one dimension, the theorem reduces to the fundamental theorem of calculus. For an interval $`[x_w,x_e]`$ with west and east endpoints, respectively, and a scalar flux component $`F_x`$,
+In one dimension, the theorem reduces to the fundamental theorem of calculus. For an interval $[a,b]$ with $a<b$ and a scalar flux component $F_x$,
 
 $$
-\int_{x_w}^{x_e} \frac{\mathrm{d}F_x}{\mathrm{d}x}\mkern3mu\mathrm{d}x = F_x(x_e)-F_x(x_w)  \qquad (12)
+\int_a^b \frac{\mathrm{d}F_x}{\mathrm{d}x}\mkern3mu\mathrm{d}x = F_x(b)-F_x(a)  \qquad (12)
 $$
 
 
-The signs in Eq. (12) follow from the outward normals: $`n_w=-1`$ at the west boundary and $`n_e=+1`$ at the east boundary. With a constant cross-sectional area $A$, the corresponding volume integral is $`A[F_x(x_e)-F_x(x_w)]`$.
+The signs in Eq. (12) follow from the outward normals: $n(a)=-1$ and $n(b)=+1$. With a constant cross-sectional area $A$, the corresponding volume integral is $A[F_x(b)-F_x(a)]$.
 
 
 # 3. Derivation of the Conservative Scalar Transport Equation
@@ -414,55 +414,75 @@ Along a given coordinate direction, the grading type determines how the cell wid
 
 ## 9.1 One-Dimensional Mesh
 
+**Implementation References For One-Dimensional Mesh:** [fv_mesh1d.hpp](include/cfd/mesh/mesh1d/fv_mesh1d.hpp) . [fv_mesh1d.cpp](src/mesh/mesh1d/fv_mesh1d.cpp)
+
 ### 9.1.1 Cells and Faces: Indexing, Widths, and Distances
 
-A one-dimensional mesh partitions the computational interval into a sequence of cells. Each cell is a line segment bounded by two consecutive faces. In one dimension, a face is a point and is identified by its coordinate.
+A one-dimensional mesh partitions the computational interval into cells. Each cell is a segment bounded by two consecutive faces, and each face is a point. The mesh implementation derives cell geometry from the face coordinates in the same way for uniform and graded meshes.
 
 #### Cell and Face Indexing
 
-For a mesh with $N\geq 1$ cells, there are $N+1$ faces. Faces are indexed by $j=0,\ldots,N$ and cells by $i=0,\ldots,N-1$, both in order of increasing coordinate. Let $x_j^{\mathrm{f}}$ denote the coordinate of face $j$. Cell $i$ lies between faces $i$ and $i+1$; faces $0$ and $N$ are the start and end boundary faces.
+For a mesh with $N\geq 1$ cells, there are $N+1$ faces. Faces are indexed by $f=0,\ldots,N$ and cells by $p=0,\ldots,N-1$, both in order of increasing coordinate. Here $f$ is a face index and $p$ is a cell index; $x_f^{\mathrm{f}}$ and $x_p^{\mathrm{c}}$ are the corresponding face and cell center coordinates. Cell $p$ lies between faces $p$ and $p+1$; faces $0$ and $N$ are the start and end boundary faces.
 
-An internal face $j=1,\ldots,N-1$ is shared by owner cell $j-1$ and neighbour cell $j$. Its orientation points from owner to neighbour, along $+x$. Each boundary face has an owner but no neighbour: face $0$ belongs to cell $0$ and points along $-x$, while face $N$ belongs to cell $N-1$ and points along $+x$. A single-cell mesh therefore has two boundary faces and no internal faces.
+The face orientation points from owner to neighbour at internal faces and outward at boundary faces:
 
-#### Cell Widths and Center-to-Center Distances
+| Face | Owner cell | Neighbour cell | Orientation |
+| --- | --- | --- | --- |
+| Start, $f=0$ | $0$ | None | $-x$ |
+| Internal, $1\leq f<N$ | $f-1$ | $f$ | $+x$ |
+| End, $f=N$ | $N-1$ | None | $+x$ |
 
-The width $\Delta x_i$ of cell $i$ is the distance between its two bounding faces:
+For $N=1$, cell $0$ owns both boundary faces and there are no internal faces.
+
+#### Cell Widths, Centers, and Volumes
+
+For cell $p$, the bounding face indices are $f=p$ and $f=p+1$, in order of increasing coordinate. The cell width is the distance between those faces:
 
 $$
-\Delta x_i = x_{i+1}^{\mathrm{f}} - x_i^{\mathrm{f}},
-\qquad i=0,\ldots,N-1.
+\Delta x_p = x_{p+1}^{\mathrm{f}} - x_p^{\mathrm{f}},
+\qquad p=0,\ldots,N-1.
 $$
 
 The cell center is the midpoint of the interval bounded by those faces. In exact arithmetic, its coordinate is
 
 $$
-x_i^{\mathrm{c}} = \frac{x_i^{\mathrm{f}} + x_{i+1}^{\mathrm{f}}}{2}.
+x_p^{\mathrm{c}} = \frac{x_p^{\mathrm{f}} + x_{p+1}^{\mathrm{f}}}{2}.
 $$
 
-The mesh assumes a unit cross-sectional area, so every face has area $1$ and the cell volume is numerically equal to its width, $V_i=\Delta x_i$.
+The mesh assumes a unit cross-sectional area, so every face has area $1$ and the cell volume is numerically equal to its width, $V_p=\Delta x_p$.
+
+Construction requires finite, strictly increasing face coordinates, finite positive widths, and a representable midpoint strictly inside each cell. The stored centers must also increase strictly.
 
 #### Cell-to-Face and Center-to-Center Distances
 
-For an internal face $j$, the distances from the owner and neighbour centers to the face are
+The mesh computes the distance from cell $p$ to either of its bounding faces by subtracting the stored coordinates in increasing order:
 
 $$
-d_{O,f}=x_j^{\mathrm{f}}-x_{j-1}^{\mathrm{c}},
+d_{p,p}=x_p^{\mathrm{c}}-x_p^{\mathrm{f}},
 \qquad
-d_{N,f}=x_j^{\mathrm{c}}-x_j^{\mathrm{f}}.
+d_{p,p+1}=x_{p+1}^{\mathrm{f}}-x_p^{\mathrm{c}}.
 $$
 
-Their sum gives the distance between adjacent cell centers. In exact arithmetic,
+In $d_{p,f}$, the first index identifies the cell and the second identifies the face. Internal face $f$ lies between the centers of owner cell $f-1$ and neighbour cell $f$:
 
 $$
-d_{i,i+1}
-= x_{i+1}^{\mathrm{c}} - x_i^{\mathrm{c}}
-= \frac{\Delta x_i + \Delta x_{i+1}}{2},
-\qquad i=0,\ldots,N-2.
+d_{O,f}=x_f^{\mathrm{f}}-x_{f-1}^{\mathrm{c}},
+\qquad
+d_{N,f}=x_f^{\mathrm{c}}-x_f^{\mathrm{f}}.
 $$
 
-At a boundary face, the owner-to-face distance is measured from the adjacent cell center to that boundary; there is no neighbour-to-face or owner-to-neighbour distance. In exact arithmetic, it is half the adjacent cell width.
+The mesh computes the distance between the owner and neighbour centers by adding these two distances. In exact arithmetic,
 
-These midpoint and half-width identities describe ideal geometry. The implementation stores finite face coordinates, cell widths, and midpoint coordinates in floating point, then computes distances from the stored coordinates; rounding can make the two half-widths differ slightly. Construction requires strictly increasing finite faces, finite positive widths, and a representable center strictly inside each cell. Even for a uniform mesh, represented widths and distances can differ slightly because of rounding.
+$$
+d_{ON}=d_{O,f}+d_{N,f}
+=x_f^{\mathrm{c}}-x_{f-1}^{\mathrm{c}}
+=\frac{\Delta x_{f-1}+\Delta x_f}{2},
+\qquad 1\leq f<N.
+$$
+
+At face $0$, the owner distance is $x_0^{\mathrm{c}}-x_0^{\mathrm{f}}$; at face $N$, it is $x_N^{\mathrm{f}}-x_{N-1}^{\mathrm{c}}$. The neighbour and owner-to-neighbour distances apply only to internal faces.
+
+In exact arithmetic, each cell center is half a cell width from either bounding face. With stored floating-point coordinates, rounding can make the two distances differ slightly, even on a uniform mesh.
 
 
 ### 9.1.2 How Face Coordinates Are Computed
