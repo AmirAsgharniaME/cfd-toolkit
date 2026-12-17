@@ -414,7 +414,9 @@ Along a given coordinate direction, the grading type determines how the cell wid
 
 ## 9.1 One-Dimensional Mesh
 
-**Implementation References For One-Dimensional Mesh:** [fv_mesh1d.hpp](include/cfd/mesh/mesh1d/fv_mesh1d.hpp) . [fv_mesh1d.cpp](src/mesh/mesh1d/fv_mesh1d.cpp)
+**Implementation References For One-Dimensional Mesh:** [grading_type.hpp](include/cfd/mesh/grading_type.hpp) . [grading1d.hpp](include/cfd/mesh/mesh1d/grading1d.hpp) . [grading1d.cpp](src/mesh/mesh1d/grading1d.cpp) .[fv_mesh1d.cpp](src/mesh/mesh1d/fv_mesh1d.cpp) . [fv_mesh1d.hpp](include/cfd/mesh/mesh1d/fv_mesh1d.hpp)
+
+Let $x$ be a Cartesian coordinate along the axis of a fixed domain $\Omega=[a,b]$, with finite endpoints and finite length $L=b-a>0$. The one-dimensional model uses a constant unit cross-sectional area $A_0$ (one square unit of length). Each face is represented by its axial coordinate; its area is the area of the cross section at that coordinate.
 
 ### 9.1.1 Cells and Faces: Indexing, Widths, and Distances
 
@@ -434,6 +436,8 @@ The face orientation points from owner to neighbour at internal faces and outwar
 
 For $N=1$, cell $0$ owns both boundary faces and there are no internal faces.
 
+Let $\mathbf{e}_x$ be the unit vector in the direction of increasing $x$. The canonical face unit normal is $\mathbf{n}_0=-\mathbf{e}_x$ at the start and $\mathbf{n}_f=\mathbf{e}_x$ for $1\leq f\leq N$. For an incident cell, define $s_{p,f}$ as the dot product of its outward unit normal with this canonical normal. Thus $s_{p,f}=+1$ for the owner and $s_{p,f}=-1$ for an internal neighbour. The canonical area vector is $\mathbf{S}_f=A_0\mathbf{n}_f$, and the outward area vector of cell $p$ is $\mathbf{S}_{p,f}=s_{p,f}\mathbf{S}_f$. The owner-to-neighbour unit vector $\mathbf{e}_{ON}=\mathbf{e}_x$ exists only at internal faces; in subscripts $O$ and $N$ denote the owner and neighbour, respectively.
+
 #### Cell Widths, Centers, and Volumes
 
 For cell $p$, the bounding face indices are $f=p$ and $f=p+1$, in order of increasing coordinate. The cell width is the distance between those faces:
@@ -449,7 +453,7 @@ $$
 x_p^{\mathrm{c}} = \frac{x_p^{\mathrm{f}} + x_{p+1}^{\mathrm{f}}}{2}.
 $$
 
-The mesh assumes a unit cross-sectional area, so every face has area $1$ and the cell volume is numerically equal to its width, $V_p=\Delta x_p$.
+The physical cell volume is $V_p=A_0\Delta x_p$, with dimensions of length cubed. Its numerical value in the unit-area convention is the cell width, which is also the volume per unit cross-sectional area. The partition gives $\sum_{p=0}^{N-1}V_p=A_0 L$. Face coordinates, center coordinates, widths and distances all have dimensions of length.
 
 Construction requires finite, strictly increasing face coordinates, finite positive widths, and a representable midpoint strictly inside each cell. The stored centers must also increase strictly.
 
@@ -487,19 +491,68 @@ In exact arithmetic, each cell center is half a cell width from either bounding 
 
 ### 9.1.2 Building the Mesh from Face Coordinates
 
-The CFD Toolkit builds a one-dimensional mesh by first determining the face coordinates. The first and last faces coincide with the endpoints of the computational domain, while the interior faces divide the domain into the requested number of cells. Once the face coordinates are known, each pair of consecutive faces defines a cell.
+The endpoints are fixed at $x_0^{\mathrm{f}}=a$ and $x_N^{\mathrm{f}}=b$. For uniform spacing, the intended interior face positions are
 
-To determine the face coordinates, the Toolkit uses the start coordinate, end coordinate, and length of the computational domain, together with the requested number of cells and the grading type. The grading type determines where smaller cells are placed. For non-uniform spacing, a grading ratio controls how strongly the cell widths vary.
+$$
+x_f^{\mathrm{f}}=a+\frac{fL}{N},\qquad 1\leq f<N.
+$$
 
-Two ratios describe this variation at different scales:
+For graded spacing, let $r\geq 1$ be the dimensionless growth factor per exponent step, and define dimensionless weights $w_p=r^{e_p}$. The exponent $e_p$ selects the refined region:
 
-- The **local growth ratio** $r$ is the ratio of the wider cell's width to the narrower cell's width for a pair of adjacent cells along a graded portion of the mesh. It describes the increase in cell width from one cell to the next in the direction of growth, which need not be the direction of increasing coordinate.
-- The **overall grading ratio** $R$ is the ratio of the largest cell width to the smallest cell width in the mesh, regardless of where those cells are located.
+| Distribution | Exponent $e_p$, $0\leq p<N$ | Smallest cells |
+| --- | --- | --- |
+| Uniform | $0$ | All cells have equal intended width |
+| Forward | $p$ | Start boundary |
+| Backward | $N-1-p$ | End boundary |
+| Both ends | $\min(p,N-1-p)$ | Both boundaries |
+| Center | $\max(\lfloor(N-1)/2\rfloor-p,\;p-\lfloor N/2\rfloor,\;0)$ | Center |
 
-The Toolkit uses $r$ to generate the face coordinates for non-uniform spacing. If $R$ is supplied instead, the Toolkit first converts it to the corresponding $r$ for the requested cell count and grading type, then uses that value in the same face-coordinate calculation.
+The normalized weights give the intended cell widths and interior face positions:
 
+$$
+\Delta x_p^{*}=L\frac{w_p}{\sum_{j=0}^{N-1}w_j},
+\qquad
+x_f^{\mathrm{f}}=a+L\frac{\sum_{j=0}^{f-1}w_j}{\sum_{j=0}^{N-1}w_j},
+\qquad 1\leq f<N.
+$$
 
+These expressions hold in exact arithmetic; actual widths are differences of the stored face coordinates. The ratio $\Delta x_{p+1}^{*}/\Delta x_p^{*}=r^{e_{p+1}-e_p}$ can be $r$, $1/r$, or $1$, depending on the direction of grading. In the symmetric patterns $e_{N-1-p}=e_p$, so the intended face positions reflect about $(a+b)/2$ and the two central cells have equal intended widths when $N$ is even. All distributions reduce to uniform spacing for $r=1$, and one cell spans the interval for $N=1$. A supplied growth factor must be finite and at least one for a graded distribution. The uniform distribution accepts any finite positive factor, which has no effect because all exponents are zero.
 
+The dimensionless overall ratio $R$ is the largest intended width divided by the smallest. If $m=\max_p e_p-\min_p e_p$ is positive, then
+
+$$
+R=r^m,\qquad r=R^{1/m},\qquad
+m=\begin{cases}
+N-1, & \text{forward or backward},\\
+\lfloor(N-1)/2\rfloor, & \text{both ends or center}.
+\end{cases}
+$$
+
+The conversion requires finite $R\geq1$. Uniform spacing and any pattern with $m=0$ can realize only $R=1$, for which the conversion yields $r=1$. In particular, the symmetric patterns have zero exponent span for fewer than three cells. The overall ratio does not depend on whether the width increases or decreases with $x$.
+
+For numerical evaluation, the normalized widths are computed using the scaled weights
+
+$$
+\widetilde w_p=\exp(e_p\log r-\ell_{\max}),
+\qquad \ell_{\max}=\max_{0\leq j<N}(e_j\log r).
+$$
+
+The common scale cancels in normalization and bounds each scaled weight by one. The cumulative weights and coordinate fractions are evaluated in extended precision before rounding the interior faces to their stored precision; the endpoints retain the supplied bounds. Rounding can perturb the realized width ratios or mirror symmetry. A candidate mesh is rejected if its faces, widths, or centers fail the geometric requirements in Section 9.1.1, so strongly graded cells can be inadmissible even when their intended widths are strictly positive.
+
+### 9.1.3 Geometric Form of a Conservation Balance
+
+For a conserved amount, let $q$ be its density per unit volume, $F_x$ its flux per unit area and time in the positive $x$ direction, and $\sigma$ its production rate per unit volume. In a one-dimensional continuum with no transverse contribution to the balance, the local law is $\partial_t q+\partial_x F_x=\sigma$, where $t$ is time. Integration over the stationary cell with cross section $A_0$ gives
+
+$$
+\frac{\mathrm{d}}{\mathrm{d}t}
+\left(A_0\int_{x_p^{\mathrm{f}}}^{x_{p+1}^{\mathrm{f}}}q(x,t)\,\mathrm{d}x\right)
++\sum_{f\in\{p,p+1\}}s_{p,f}\mathcal F_f
+= A_0\int_{x_p^{\mathrm{f}}}^{x_{p+1}^{\mathrm{f}}}\sigma(x,t)\,\mathrm{d}x,
+\qquad
+\mathcal F_f=\bigl(F_x(x_f^{\mathrm{f}},t)\mathbf e_x\bigr)\cdot\mathbf S_f.
+$$
+
+The canonical face flux $\mathcal F_f$ has dimensions of conserved amount per unit time. With a single numerical value for each shared face flux, the owner receives $+\mathcal F_f$ and the neighbour receives $-\mathcal F_f$ in their outward flux sums. Summing the cell balances therefore cancels all internal fluxes and leaves only the two outward boundary fluxes, $\mathcal F_0+\mathcal F_N$, regardless of grading. The endpoint geometry specifies the location and outward orientation for applying boundary data. The physical boundary conditions and the rule for evaluating the face flux belong to the transport problem posed on the mesh.
 
 # 10. Discretization of Surface Integrals
 
