@@ -336,7 +336,7 @@ Before discretization, the computational domain specifies the region on which th
 
 ### 8.1.1 One-Dimensional Domain
 
-**Implementation References For One-Dimensional Domain:** [domain1d.hpp](include/cfd/geometry/domain/domain1d.hpp) . [domain1d.cpp](src/geometry/domain/domain1d.cpp)
+**C++ Implementation References For One-Dimensional Domain:** [domain1d.hpp](include/cfd/geometry/domain/domain1d.hpp) . [domain1d.cpp](src/geometry/domain/domain1d.cpp) . [Domain1D C++](Documents/CPP_Implementation/Computational_Domain/Domain1D_CPP.md)
 
 In one dimension, the domain is specified by a single closed coordinate interval:
 
@@ -348,7 +348,7 @@ The endpoints have dimensions of length, and their geometric separation is $x_1-
 
 ### 8.1.2 Two-Dimensional Domain
 
-**Implementation References For Two-Dimensional Domain:** [domain2d.hpp](include/cfd/geometry/domain/domain2d.hpp) . [domain2d.cpp](src/geometry/domain/domain2d.cpp)
+**C++ Implementation References For Two-Dimensional Domain:** [domain2d.hpp](include/cfd/geometry/domain/domain2d.hpp) . [domain2d.cpp](src/geometry/domain/domain2d.cpp)
 
 In two dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -362,9 +362,11 @@ $$
 A=(x_1-x_0)(y_1-y_0).
 $$
 
+The two-dimensional domain is constructed from independent one-dimensional domains along each axis. Each axis domain retains its own validation and floating-point representation contracts. The 2D domain queries and mutations operate through these axis-domain components.
+
 ### 8.1.3 Three-Dimensional Domain
 
-**Implementation References For Three-Dimensional Domain:** [domain3d.hpp](include/cfd/geometry/domain/domain3d.hpp) . [domain3d.cpp](src/geometry/domain/domain3d.cpp)
+**C++ Implementation References For Three-Dimensional Domain:** [domain3d.hpp](include/cfd/geometry/domain/domain3d.hpp) . [domain3d.cpp](src/geometry/domain/domain3d.cpp)
 
 In three dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -378,7 +380,9 @@ $$
 V=(x_1-x_0)(y_1-y_0)(z_1-z_0).
 $$
 
-These formulas describe the geometry implied by the bounds in a Cartesian frame. The domain definitions do not compute these products or check whether their results are representable. The interval bounds themselves specify neither a metric tensor nor a coordinate transformation.
+As in two dimensions, the three-dimensional domain is constructed from independent one-dimensional domains along each axis. Each axis domain independently validates and represents its coordinate interval.
+
+These formulas describe the geometry implied by the bounds in a Cartesian frame. The domain classes themselves do not compute or store these products; the formulas serve as geometric interpretation of the coordinate intervals. Applications requiring area or volume must compute them separately from the domain bounds. The interval bounds themselves specify neither a metric tensor nor a coordinate transformation.
 
 ## 8.2 Represented Bounds and Extents
 
@@ -392,17 +396,23 @@ $$
 
 where $\operatorname{fl}$ denotes the floating-point result of the enclosed operation. Because the endpoint is rounded before the extent is computed, $L_{\mathrm{rep}}$ can differ from $L_{\mathrm{req}}$.
 
-For each axis, both endpoints and their floating-point difference must be finite, and the upper endpoint must be strictly greater than the lower endpoint. A requested length must also be finite and strictly positive. These conditions reject reversed bounds, non-finite endpoints or extents, and intervals that collapse when the computed endpoint rounds back to the starting coordinate.
+For each axis, both endpoints and their floating-point difference must be finite, and the upper endpoint must be strictly greater than the lower endpoint. A requested length must also be finite and strictly positive. These conditions reject reversed bounds, non-finite endpoints or extents, and intervals that collapse when the computed endpoint rounds back to the starting coordinate. Such collapse can occur when the starting coordinate magnitude is much larger than the requested length ($|x_0| \gg L_{\mathrm{req}}$), causing the addition to lose precision and produce an endpoint indistinguishable from the start in floating-point representation.
 
 ## 8.3 Membership and Boundary
 
-A coordinate $x$ belongs to $\Omega_1$ if and only if $x_0\le x\le x_1$. In two and three dimensions, a point belongs to the domain if and only if every coordinate satisfies the corresponding closed-interval comparison. No geometric tolerance is applied.
+A coordinate $x$ belongs to $\Omega_1$ if and only if $x_0\le x\le x_1$. Non-finite values (NaN, $\pm\infty$) never belong to the domain. In two and three dimensions, a point belongs to the domain if and only if every coordinate satisfies the corresponding closed-interval comparison. No geometric tolerance is applied.
 
 The entire geometric boundary $\partial\Omega$ is therefore included in the domain: the endpoints in one dimension, the edges in two dimensions, and the faces in three dimensions, including their edges and corners. Membership classifies a point relative to the domain as a whole; it does not determine which finite-volume cell contains the point. Likewise, including the boundary does not prescribe a boundary value or flux.
 
-## 8.4 Relationship to Mesh Construction
+## 8.4 Domain Mutation
 
-The domain bounds define the region available for meshing. They do not specify a mesh, a governing equation, or a discrete finite-volume system. A mesh retains the domain bounds used at construction; later changes to the original domain do not alter the existing mesh.
+Domain bounds can be updated after construction. Each update validates the new bounds independently using the same constraints described in Section 8.2. Invalid configurations are rejected, leaving the domain unchanged. For updates that specify a new length while preserving a fixed starting coordinate, the endpoint is recomputed and validated using the same floating-point rounding and finite-extent contracts as initial construction.
+
+Domain mutations operate on the domain object itself. These mutations do not propagate to previously constructed meshes or other objects that captured the domain bounds at an earlier time. Applications that need to use updated domain bounds must explicitly construct new mesh or solver objects with the mutated domain.
+
+## 8.5 Relationship to Mesh Construction
+
+The domain bounds define the region available for meshing. They do not specify a mesh, a governing equation, or a discrete finite-volume system. When a mesh is constructed from a domain, the mesh captures an independent snapshot of the domain bounds at that moment. Later changes to the original domain object neither synchronize with nor invalidate the existing mesh. To use updated domain bounds, construct a new mesh from the mutated domain.
 
 # 9. Computational Mesh in the CFD Toolkit
 
@@ -414,7 +424,7 @@ Along a given coordinate direction, the grading type determines how the cell wid
 
 ## 9.1 One-Dimensional Mesh
 
-**Implementation References For One-Dimensional Mesh:** [grading_type.hpp](include/cfd/mesh/grading_type.hpp) . [grading1d.hpp](include/cfd/mesh/mesh1d/grading1d.hpp) . [grading1d.cpp](src/mesh/mesh1d/grading1d.cpp) .[fv_mesh1d.cpp](src/mesh/mesh1d/fv_mesh1d.cpp) . [fv_mesh1d.hpp](include/cfd/mesh/mesh1d/fv_mesh1d.hpp)
+**C++ Implementation References For One-Dimensional Mesh:** [grading_type.hpp](include/cfd/mesh/grading_type.hpp) . [grading1d.hpp](include/cfd/mesh/mesh1d/grading1d.hpp) . [grading1d.cpp](src/mesh/mesh1d/grading1d.cpp) .[fv_mesh1d.cpp](src/mesh/mesh1d/fv_mesh1d.cpp) . [fv_mesh1d.hpp](include/cfd/mesh/mesh1d/fv_mesh1d.hpp)
 
 Let $x$ be a Cartesian coordinate along the axis of a fixed domain $\Omega=[a,b]$, with finite endpoints and finite length $L=b-a>0$. The one-dimensional model uses a constant unit cross-sectional area $A_0$ (one square unit of length). Each face is represented by its axial coordinate; its area is the area of the cross section at that coordinate.
 
