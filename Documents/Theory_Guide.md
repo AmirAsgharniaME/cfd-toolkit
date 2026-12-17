@@ -336,7 +336,7 @@ Before discretization, the computational domain specifies the region on which th
 
 ### 8.1.1 One-Dimensional Domain
 
-**C++ Implementation References For One-Dimensional Domain:** [domain1d.hpp](include/cfd/geometry/domain/domain1d.hpp) . [domain1d.cpp](src/geometry/domain/domain1d.cpp) . [Domain1D C++](Documents/CPP_Implementation/Computational_Domain/Domain1D_CPP.md)
+**C++ Implementation References For One-Dimensional Domain:** [domain1d.hpp](/include/cfd/geometry/domain/domain1d.hpp) . [domain1d.cpp](/src/geometry/domain/domain1d.cpp) . [Domain1D C++](/Documents/Domain_CPP/Domain1D_CPP.md)
 
 In one dimension, the domain is specified by a single closed coordinate interval:
 
@@ -348,7 +348,7 @@ The endpoints have dimensions of length, and their geometric separation is $x_1-
 
 ### 8.1.2 Two-Dimensional Domain
 
-**C++ Implementation References For Two-Dimensional Domain:** [domain2d.hpp](include/cfd/geometry/domain/domain2d.hpp) . [domain2d.cpp](src/geometry/domain/domain2d.cpp)
+**C++ Implementation References For Two-Dimensional Domain:** [domain2d.hpp](/include/cfd/geometry/domain/domain2d.hpp) . [domain2d.cpp](/src/geometry/domain/domain2d.cpp) . [Domain2D C++](/Documents/Domain_CPP/Domain2D_CPP.md)
 
 In two dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -366,7 +366,7 @@ The two-dimensional domain is constructed from independent one-dimensional domai
 
 ### 8.1.3 Three-Dimensional Domain
 
-**C++ Implementation References For Three-Dimensional Domain:** [domain3d.hpp](include/cfd/geometry/domain/domain3d.hpp) . [domain3d.cpp](src/geometry/domain/domain3d.cpp)
+**C++ Implementation References For Three-Dimensional Domain:** [domain3d.hpp](/include/cfd/geometry/domain/domain3d.hpp) . [domain3d.cpp](/src/geometry/domain/domain3d.cpp) . [Domain3D C++](/Documents/Domain_CPP/Domain3D_CPP.md)
 
 In three dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
