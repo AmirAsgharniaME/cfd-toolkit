@@ -1,5 +1,8 @@
 # Domain3D: Three-Dimensional Computational Domain
 
+> **C++ implementation References**
+>   - `Domain3D Class` — [domain3d.hpp](/include/cfd/geometry/domain/domain3d.hpp) · [domain3d.cpp](/src/geometry/domain/domain3d.cpp)
+
 ## Overview
 
 `Domain3D` represents a three-dimensional computational domain as an axis-aligned closed cuboid region. It is composed of three independent `Domain1D` objects—one for each axis—forming a 3D Cartesian product.

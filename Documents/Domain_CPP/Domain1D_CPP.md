@@ -1,5 +1,8 @@
 # Domain1D: One-Dimensional Computational Domain
 
+> **C++ implementation References**
+>   - `Domain1D Class` — [domain1d.hpp](/include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](/src/geometry/domain/domain1d.cpp)
+
 ## Overview
 
 `Domain1D` represents a one-dimensional computational domain as a closed coordinate interval `[x₀, x₁]` where `x₀ < x₁`. This class serves as the geometric foundation for one-dimensional CFD simulations and as the building block for higher-dimensional domains (`Domain2D` and `Domain3D`).
@@ -71,7 +74,7 @@ private:
 
 2. **Why `double`?**
    - Standard for scientific computing
-   - IEEE 754 double-precision provides ~15-17 decimal digits
+   - IEEE 754 binary64 has well-defined decimal round-trip guarantees (see below)
    - Compatible with most CFD solvers and libraries
 
 3. **Why private?**
@@ -153,7 +156,7 @@ Domain1D::Domain1D(double start_coord, double end_coord)
 
 ```cpp
 auto domain = Domain1D::from_start_and_length(100.0, 50.0);
-// Creates [100, 150] (approximately)
+// Creates [100, 150] exactly
 ```
 
 **Why a static factory instead of a constructor?**
@@ -178,10 +181,7 @@ Domain1D Domain1D::from_start_and_length(double start_coord, double domain_lengt
 start_coord + domain_length  // This is a floating-point operation!
 ```
 
-The sum is computed in IEEE 754 arithmetic, which means:
-- Rounding occurs
-- The endpoint may not be exactly `start + length`
-- Validation happens on the **rounded** endpoint
+The floating-point examples assume IEEE 754 binary64 (`double`) and round-to-nearest, ties-to-even. If the exact result of an operation on the stored inputs is representable, rounding leaves it unchanged. The factory validates the floating-point sum as the candidate endpoint.
 
 **The `[[nodiscard]]` attribute:**
 ```cpp
@@ -204,16 +204,14 @@ This prevents accidental misuse thinking it modifies something.
 Consider this sequence:
 
 ```cpp
-auto domain = Domain1D::from_start_and_length(1e16, 1.0);
+(void)Domain1D::from_start_and_length(1e16, 1.0);  // Throws std::invalid_argument
 ```
 
 **What happens?**
 
-1. Compute: `1e16 + 1.0`
-2. In double precision, `1e16` has spacing between representable numbers > 1.0
-3. Result: The addition may round back to `1e16`
-4. Endpoint: `end_coord_ = 1e16`
-5. Length: `end_coord_ - start_coord_ = 0.0`
+1. The exact sum `1e16 + 1.0` is halfway between `1e16` and the next representable value, `1e16 + 2.0`.
+2. Ties-to-even rounds the computed end back to `1e16`, so the candidate endpoints are equal.
+3. Validation throws before construction succeeds. There is no domain on which to call `Length()`.
 
 **This is why validation checks:**
 ```cpp
@@ -260,8 +258,11 @@ Problems:
 ### Machine Epsilon and Practical Limits
 
 For `double` (IEEE 754 binary64):
-- Machine epsilon: ~2.22e-16
-- Relative precision: ~15-17 decimal digits
+- `std::numeric_limits<double>::epsilon()` is the gap from `1.0` to the next representable `double` greater than `1.0`: 2⁻⁵² (about `2.22e-16`). The gap between adjacent values varies with coordinate magnitude.
+- `digits10` is 15: within the normal range, a decimal input with up to 15 significant digits can round-trip through `double` back to the same decimal digits.
+- `max_digits10` is 17: 17 significant decimal digits suffice to round-trip a finite `double` through text back to the same value.
+
+Neither guarantee measures the accuracy of a computation.
 
 **Practical implication:**
 
@@ -269,16 +270,22 @@ If `start_coord = 1e10` and you request `length = 1e-6`:
 
 ```cpp
 auto d = Domain1D::from_start_and_length(1e10, 1e-6);
+// End_Coord() is std::nextafter(1e10, std::numeric_limits<double>::infinity()).
+// Length() is 1.9073486328125e-6.
 ```
 
-The spacing between representable numbers near `1e10` is roughly `1e10 × 2.22e-16 ≈ 2.22e-6`, which is **larger than the requested length**. The endpoint might round to exactly `1e10`, making the interval collapse.
+Multiplying the start by machine epsilon only estimates the local spacing (about `2.22e-6`). With `start = 1e10`, `std::nextafter(start, std::numeric_limits<double>::infinity()) - start` gives the actual upward gap of `1.9073486328125e-6`. Under round-to-nearest, half the actual gap (`9.5367431640625e-7`) is the rounding boundary: below it the start is closer, above it the next value is closer for a sum between the two, and at the midpoint ties go to the even value. The increment `1e-6` rounds the end up to the next value. The increment `5e-7` rounds the end back to the start.
 
-**The validation catches this:**
+These calculations explain the rounding. `Domain1D` validates the computed endpoint without calculating the gap or its midpoint.
+
+**Validation catches the collapse:**
 ```cpp
-if (!std::isfinite(end_coord - start_coord)) {  // Also checks for 0 via <=
+if (end_coord <= start_coord) {
     throw std::invalid_argument(...);
 }
 ```
+
+`std::isfinite(0.0)` is true. The separate extent check rejects a non-finite difference, such as overflow from subtracting widely separated finite endpoints.
 
 ---
 
@@ -413,7 +420,7 @@ std::string Format_Coordinate(double coord_value) {
 }
 ```
 
-**Purpose:** Generate precise error messages that preserve all distinguishable `double` values.
+**Purpose:** Generate precise error messages that preserve distinguishable finite `double` values.
 
 #### Line-by-line breakdown:
 
@@ -428,19 +435,19 @@ output.imbue(std::locale::classic());
 output << std::setprecision(std::numeric_limits<double>::max_digits10)
 ```
 - `max_digits10` for `double` is typically 17
-- **Why?** Ensures we can distinguish between all representable `double` values
+- **Why?** Ensures we can distinguish between distinct finite `double` values
 - If we used default precision (6), many different doubles would format identically
 
 **Example:**
 ```cpp
-double a = 1.0000000000000001;
+double a = 1.0;  // 1.0000000000000001 rounds to this same value
 double b = 1.0000000000000002;
 
-// Default precision (6):
-// Both print as "1.000000" - indistinguishable!
+// Default stream format and precision (6):
+// Both print as "1" - indistinguishable!
 
 // max_digits10 (17):
-// a prints as "1.0000000000000001"
+// a prints as "1"
 // b prints as "1.0000000000000002"
 ```
 
@@ -490,7 +497,7 @@ constexpr double Start_Coord() const noexcept { return start_coord_; }
 - No runtime overhead
 - Just returns a member - trivially `constexpr`
 
-**Note:** Currently, `Domain1D` itself is not `constexpr`-constructible (validation throws exceptions), but the getters are ready for future enhancement.
+**Note:** The constructors that take coordinates or a length are not declared `constexpr`.
 
 #### 3. `const`
 ```cpp
@@ -541,10 +548,10 @@ Translation: "This is a pure query that returns a value you should use, can be c
 **Example:**
 ```cpp
 auto d = Domain1D::from_start_and_length(0.0, 10.0);
-double len = d.Length();  // Likely exactly 10.0
+double len = d.Length();  // Exactly 10.0
 
-auto d2 = Domain1D::from_start_and_length(1e16, 1.0);
-double len2 = d2.Length();  // Might be < 1.0 or even 0.0 (would throw)
+auto d2 = Domain1D::from_start_and_length(1e16, 3.0);
+double len2 = d2.Length();  // 4.0 after endpoint rounding
 ```
 
 ---
@@ -570,9 +577,9 @@ double len2 = d2.Length();  // Might be < 1.0 or even 0.0 (would throw)
 **What happens for special values?**
 
 ```cpp
-domain.IsContain(NaN)      // false (NaN comparisons always false)
-domain.IsContain(+∞)       // false (∞ > end_coord_)
-domain.IsContain(-∞)       // false (-∞ < start_coord_)
+domain.IsContain(std::numeric_limits<double>::quiet_NaN());  // false (unordered)
+domain.IsContain(std::numeric_limits<double>::infinity());   // false (∞ > end_coord_)
+domain.IsContain(-std::numeric_limits<double>::infinity());  // false (-∞ < start_coord_)
 ```
 
 **Why is this correct?**
@@ -704,13 +711,13 @@ void Domain1D::Set_Length(double domain_length) {
 
 **Why two validations?**
 
-The length might be valid (e.g., `1.0`), but the computed endpoint might not be:
+The length might be valid, but the computed endpoint might not be:
 ```cpp
-Domain1D d(1e308, 2e308);  // Near double limits
-d.Set_Length(1e308);       // Might overflow
+Domain1D d(1e308, 1.5e308);
+d.Set_Length(1e308);  // Throws: computed end is infinite
 ```
 
-`Validate_Length(1e308)` passes (finite and positive), but `Set_Bounds` will catch the overflow in `start_coord_ + domain_length`.
+`Validate_Length(1e308)` passes (finite and positive). `Set_Bounds` rejects the non-finite endpoint and leaves the original bounds unchanged.
 
 **Floating-point rounding applies:**
 ```cpp
@@ -719,9 +726,10 @@ d.Set_Length(5.0);
 // d is now [0, 5]
 
 // But:
-Domain1D d2(1e16, 1e16 + 1.0);
-d2.Set_Length(0.5);
-// End might round to something != 1e16 + 0.5 exactly
+Domain1D d2(1e16, 1e16 + 2.0);
+d2.Set_Length(5.0);  // Succeeds: end rounds to 1e16 + 4.0
+// d2.Length() is 4.0.
+d2.Set_Length(0.5);  // Throws: end rounds back to the start
 ```
 
 ---
@@ -763,7 +771,7 @@ bool operator==(const Domain1D& other) const {
 As a friend:
 ```cpp
 // Friend version (what we do):
-friend bool operator==(const Domain1D& a, const Domain1D& b) {
+friend bool operator==(const Domain1D& a, const Domain1D& b) noexcept {
     return a.start_coord_ == b.start_coord_ && ...;
 }
 // Called as: d1 == d2
@@ -868,7 +876,7 @@ bool in2 = domain.IsContain(0.0);    // true (on boundary)
 bool in3 = domain.IsContain(10.0);   // true (on boundary)
 bool in4 = domain.IsContain(-1.0);   // false (outside)
 bool in5 = domain.IsContain(11.0);   // false (outside)
-bool in6 = domain.IsContain(NaN);    // false (non-finite)
+bool in6 = domain.IsContain(std::numeric_limits<double>::quiet_NaN());  // false (non-finite)
 ```
 
 ### Updating Domain Bounds
@@ -913,9 +921,8 @@ try {
 Domain1D domain(0.0, 10.0);
 try {
     domain.Set_Start_Coord(15.0);  // Throws: would reverse bounds
-    // domain is UNCHANGED (still [0, 10])
 } catch (const std::invalid_argument& e) {
-    // domain remains valid
+    // domain is UNCHANGED (still [0, 10])
 }
 ```
 
@@ -1066,7 +1073,7 @@ bool IsValid() const;  // User must check after construction
 
 1. **Domain2D**: Composed of two `Domain1D` objects (x and y axes)
 2. **Domain3D**: Composed of three `Domain1D` objects (x, y, z axes)
-3. **Mesh1D**: Takes a `Domain1D` to define the meshing region
+3. **FvMesh1D**: Takes a `Domain1D` to define the meshing region
 4. **Solver configurations**: Specifies the problem's spatial extent
 
 ### Domain1D does NOT:
@@ -1086,8 +1093,8 @@ bool IsValid() const;  // User must check after construction
 ### ✗ Pitfall: Ignoring Floating-Point Rounding
 
 ```cpp
-auto d = Domain1D::from_start_and_length(1e16, 1.0);
-// Might throw or produce unexpected length due to rounding
+(void)Domain1D::from_start_and_length(1e16, 1.0);
+// Throws std::invalid_argument: the rounded end equals the start.
 ```
 
 **✓ Best practice:** Be aware of coordinate magnitude vs. length scale.
@@ -1095,8 +1102,8 @@ auto d = Domain1D::from_start_and_length(1e16, 1.0);
 ### ✗ Pitfall: Assuming Length is Exact
 
 ```cpp
-auto d = Domain1D::from_start_and_length(0.0, 0.3);
-assert(d.Length() == 0.3);  // Might fail! (0.3 not exactly representable)
+auto d = Domain1D::from_start_and_length(1.0, 0.3);
+assert(d.Length() == 0.3);  // Fails: Length() is 0.30000000000000004
 ```
 
 **✓ Best practice:** Use tolerance when comparing floating-point values.
@@ -1104,8 +1111,10 @@ assert(d.Length() == 0.3);  // Might fail! (0.3 not exactly representable)
 ### ✗ Pitfall: Modifying After Mesh Construction
 
 ```cpp
+#include "cfd/mesh/mesh1d/fv_mesh1d.hpp"
+
 Domain1D domain(0.0, 10.0);
-Mesh1D mesh(domain, 100);  // Mesh captures [0, 10]
+cfd::mesh::FvMesh1D mesh(domain, 100);  // Mesh captures [0, 10]
 domain.Set_Length(20.0);   // Does NOT update mesh!
 ```
 
@@ -1114,9 +1123,9 @@ domain.Set_Length(20.0);   // Does NOT update mesh!
 ### ✗ Pitfall: Exact Equality for Computed Domains
 
 ```cpp
-auto d1 = Domain1D::from_start_and_length(0.0, 10.0);
-auto d2 = Domain1D::from_start_and_length(0.0, 5.0 + 5.0);
-assert(d1 == d2);  // Might fail due to rounding
+auto d1 = Domain1D::from_start_and_length(0.0, 0.3);
+auto d2 = Domain1D::from_start_and_length(0.0, 0.1 + 0.2);
+assert(d1 == d2);  // Fails: the represented endpoints differ
 ```
 
 **✓ Best practice:** Understand when exact equality is appropriate.

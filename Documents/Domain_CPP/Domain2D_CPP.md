@@ -1,5 +1,8 @@
 # Domain2D: Two-Dimensional Computational Domain
 
+> **C++ implementation References**
+>   - `Domain2D Class` — [domain2d.hpp](/include/cfd/geometry/domain/domain2d.hpp) · [domain2d.cpp](/src/geometry/domain/domain2d.cpp)
+
 ## Overview
 
 `Domain2D` represents a two-dimensional computational domain as an axis-aligned closed rectangular region. It is composed of two independent `Domain1D` objects—one for each axis—forming a Cartesian product.
