@@ -9,7 +9,7 @@ This repository builds `cfd_toolkit`, a foundational C++20 static library for mo
 - `finite_volume/fvm/fvm1d` assembles implicit operators; `FvMatrix1D` in `fv_matrix` couples a mesh to a tridiagonal system; `linear_algebra` contains matrix storage and `TDMASolver`. Boundary conditions, interpolation and gradient schemes, and output interfaces have their own directories. `examples/` contains the 1D rod example; `tests/` contains standalone check programs.
 - `BoundaryCondition1D` has a virtual destructor and pure virtual `Apply`; `DirichletBoundary1D`, `NeumannBoundary1D`, and `RobinBoundary1D` override it. Follow this interface and its `Prepare_Assembly` validation when extending boundary assembly.
 - Several named components are placeholders, including the 1D `ddt` and `div` operators, explicit `fvc` operators, and 1D solver workflows. Inspect their actual implementations before relying on them.
-- Use the domain headers and implementations as the API reference; no domain README is currently present.
+- `Documents/Domain_CPP/` contains domain guides, `Documents/Mesh_CPP/Mesh1D/` contains grading guides, and `Documents/CFD/` contains numerical derivations. Use the headers and implementations as the API reference: some domain guide examples still use older method names.
 
 # Build and verification
 
@@ -27,6 +27,8 @@ cmake --build build
 ```
 
 `BUILD_TESTS` and `BUILD_EXAMPLES` default to `ON` and can be set with CMake's `-D` options. The example waits for Enter before exiting. The five checks are standalone executables, not registered CTest tests, and use local check helpers rather than a declared test framework. No project-specific environment variable is declared in the root build configuration. After changes, build the affected targets and run relevant checks; for numerical changes also compare against an appropriate analytical solution and inspect conservation and boundary contributions. The example is a useful 1D diffusion reference. Test coverage for the numerical assembly is not established by the existing test target names.
+
+The current `Domain1D` interface uses `From_Start_And_Length` and `Set_End_Coord`, but `test_domain1d` and `test_uniform_mesh1d` still call their former names; those test targets need their call sites updated before they can compile.
 
 # Implementation conventions
 

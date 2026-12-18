@@ -149,13 +149,13 @@ Domain1D::Domain1D(double start_coord, double end_coord)
 ### Static Factory: Start + Length
 
 ```cpp
-[[nodiscard]] static Domain1D from_start_and_length(double start_coord, double domain_length);
+[[nodiscard]] static Domain1D From_Start_And_Length(double start_coord, double domain_length);
 ```
 
 **Use case:** Specify domain by start point and extent
 
 ```cpp
-auto domain = Domain1D::from_start_and_length(100.0, 50.0);
+auto domain = Domain1D::From_Start_And_Length(100.0, 50.0);
 // Creates [100, 150] exactly
 ```
 
@@ -170,7 +170,7 @@ auto domain = Domain1D::from_start_and_length(100.0, 50.0);
 
 **Implementation:**
 ```cpp
-Domain1D Domain1D::from_start_and_length(double start_coord, double domain_length) {
+Domain1D Domain1D::From_Start_And_Length(double start_coord, double domain_length) {
     Validate_Length(domain_length);
     return Domain1D(start_coord, start_coord + domain_length);
 }
@@ -185,12 +185,12 @@ The floating-point examples assume IEEE 754 binary64 (`double`) and round-to-nea
 
 **The `[[nodiscard]]` attribute:**
 ```cpp
-[[nodiscard]] static Domain1D from_start_and_length(...);
+[[nodiscard]] static Domain1D From_Start_And_Length(...);
 ```
 
 Compiler warning if you ignore the return value:
 ```cpp
-Domain1D::from_start_and_length(0.0, 10.0);  // WARNING: result unused
+Domain1D::From_Start_And_Length(0.0, 10.0);  // WARNING: result unused
 ```
 
 This prevents accidental misuse thinking it modifies something.
@@ -204,7 +204,7 @@ This prevents accidental misuse thinking it modifies something.
 Consider this sequence:
 
 ```cpp
-(void)Domain1D::from_start_and_length(1e16, 1.0);  // Throws std::invalid_argument
+(void)Domain1D::From_Start_And_Length(1e16, 1.0);  // Throws std::invalid_argument
 ```
 
 **What happens?**
@@ -269,7 +269,7 @@ Neither guarantee measures the accuracy of a computation.
 If `start_coord = 1e10` and you request `length = 1e-6`:
 
 ```cpp
-auto d = Domain1D::from_start_and_length(1e10, 1e-6);
+auto d = Domain1D::From_Start_And_Length(1e10, 1e-6);
 // End_Coord() is std::nextafter(1e10, std::numeric_limits<double>::infinity()).
 // Length() is 1.9073486328125e-6.
 ```
@@ -547,10 +547,10 @@ Translation: "This is a pure query that returns a value you should use, can be c
 
 **Example:**
 ```cpp
-auto d = Domain1D::from_start_and_length(0.0, 10.0);
+auto d = Domain1D::From_Start_And_Length(0.0, 10.0);
 double len = d.Length();  // Exactly 10.0
 
-auto d2 = Domain1D::from_start_and_length(1e16, 3.0);
+auto d2 = Domain1D::From_Start_And_Length(1e16, 3.0);
 double len2 = d2.Length();  // 4.0 after endpoint rounding
 ```
 
@@ -665,14 +665,14 @@ Validate_Bounds(start_coord_, end_coord_);  // Validate second
 
 If validation fails, we've already modified the object to an invalid state!
 
-### Set_Start_Coord and set_End_Coord: Single-Endpoint Updates
+### Set_Start_Coord and Set_End_Coord: Single-Endpoint Updates
 
 ```cpp
 void Domain1D::Set_Start_Coord(double start_coord) { 
     Set_Bounds(start_coord, end_coord_); 
 }
 
-void Domain1D::set_End_Coord(double end_coord) { 
+void Domain1D::Set_End_Coord(double end_coord) { 
     Set_Bounds(start_coord_, end_coord); 
 }
 ```
@@ -808,8 +808,8 @@ Domain1D d1(0.0, 10.0);
 Domain1D d2(0.0, 10.0);
 assert(d1 == d2);  // True: exact same endpoints
 
-Domain1D d3 = Domain1D::from_start_and_length(0.0, 10.0);
-Domain1D d4 = Domain1D::from_start_and_length(0.0, 10.0);
+Domain1D d3 = Domain1D::From_Start_And_Length(0.0, 10.0);
+Domain1D d4 = Domain1D::From_Start_And_Length(0.0, 10.0);
 assert(d3 == d4);  // True: floating-point rounding is deterministic
 
 Domain1D d5(0.0, 10.0);
@@ -853,7 +853,7 @@ Domain1D pipe(5.0);  // [0, 5]
 Domain1D channel(-2.0, 3.0);  // [-2, 3]
 
 // 3. Start + length
-auto rod = Domain1D::from_start_and_length(10.0, 20.0);  // [10, 30]
+auto rod = Domain1D::From_Start_And_Length(10.0, 20.0);  // [10, 30]
 ```
 
 ### Querying Domain Properties
@@ -891,7 +891,7 @@ domain.Set_Bounds(-5.0, 15.0);  // Now [-5, 15]
 domain.Set_Start_Coord(-10.0);  // Now [-10, 15]
 
 // Update just the end
-domain.set_End_Coord(20.0);     // Now [-10, 20]
+domain.Set_End_Coord(20.0);     // Now [-10, 20]
 
 // Update by length (preserving start)
 domain.Set_Length(50.0);        // Now [-10, 40]
@@ -913,7 +913,7 @@ try {
 }
 
 try {
-    auto bad3 = Domain1D::from_start_and_length(0.0, -5.0);  // Throws: negative length
+    auto bad3 = Domain1D::From_Start_And_Length(0.0, -5.0);  // Throws: negative length
 } catch (const std::invalid_argument& e) {
     // Handle error
 }
@@ -981,7 +981,7 @@ bool IsValid() const;  // User must check after construction
 
 ### 3. Why Named Factory for Start + Length?
 
-**Decision:** `from_start_and_length` is a static factory, not a constructor.
+**Decision:** `From_Start_And_Length` is a static factory, not a constructor.
 
 **Rationale:**
 - **Avoids overload ambiguity**: 
@@ -1093,7 +1093,7 @@ bool IsValid() const;  // User must check after construction
 ### ✗ Pitfall: Ignoring Floating-Point Rounding
 
 ```cpp
-(void)Domain1D::from_start_and_length(1e16, 1.0);
+(void)Domain1D::From_Start_And_Length(1e16, 1.0);
 // Throws std::invalid_argument: the rounded end equals the start.
 ```
 
@@ -1102,7 +1102,7 @@ bool IsValid() const;  // User must check after construction
 ### ✗ Pitfall: Assuming Length is Exact
 
 ```cpp
-auto d = Domain1D::from_start_and_length(1.0, 0.3);
+auto d = Domain1D::From_Start_And_Length(1.0, 0.3);
 assert(d.Length() == 0.3);  // Fails: Length() is 0.30000000000000004
 ```
 
@@ -1123,8 +1123,8 @@ domain.Set_Length(20.0);   // Does NOT update mesh!
 ### ✗ Pitfall: Exact Equality for Computed Domains
 
 ```cpp
-auto d1 = Domain1D::from_start_and_length(0.0, 0.3);
-auto d2 = Domain1D::from_start_and_length(0.0, 0.1 + 0.2);
+auto d1 = Domain1D::From_Start_And_Length(0.0, 0.3);
+auto d2 = Domain1D::From_Start_And_Length(0.0, 0.1 + 0.2);
 assert(d1 == d2);  // Fails: the represented endpoints differ
 ```
 
@@ -1146,7 +1146,7 @@ try {
 
 ```cpp
 // Clear intent:
-auto domain = Domain1D::from_start_and_length(100.0, 50.0);
+auto domain = Domain1D::From_Start_And_Length(100.0, 50.0);
 
 // Less clear:
 Domain1D domain(100.0, 150.0);  // Is 150 the end or the length?

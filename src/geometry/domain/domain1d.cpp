@@ -56,7 +56,7 @@ Domain1D::Domain1D(double start_coord, double end_coord)
     Validate_Bounds(start_coord_, end_coord_);
 }
 
-Domain1D Domain1D::from_start_and_length(double start_coord, double domain_length) {
+Domain1D Domain1D::From_Start_And_Length(double start_coord, double domain_length) {
     Validate_Length(domain_length);
     // Store the rounded endpoint; validate overflow/collapse and derive length
     // from those authoritative bounds rather than caching the requested length.
@@ -70,7 +70,7 @@ void Domain1D::Set_Bounds(double start_coord, double end_coord) {
 }
 
 void Domain1D::Set_Start_Coord(double start_coord) { Set_Bounds(start_coord, end_coord_); }
-void Domain1D::set_End_Coord(double end_coord) { Set_Bounds(start_coord_, end_coord); }
+void Domain1D::Set_End_Coord(double end_coord) { Set_Bounds(start_coord_, end_coord); }
 
 void Domain1D::Set_Length(double domain_length) {
     Validate_Length(domain_length);

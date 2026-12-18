@@ -429,7 +429,12 @@ Along a given coordinate direction, the grading type determines how the cell wid
 
 ## 9.1 One-Dimensional Mesh
 
-**C++ Implementation References For One-Dimensional Mesh:** [grading_type.hpp](include/cfd/mesh/grading_type.hpp) . [grading1d.hpp](include/cfd/mesh/mesh1d/grading1d.hpp) . [grading1d.cpp](src/mesh/mesh1d/grading1d.cpp) .[fv_mesh1d.cpp](src/mesh/mesh1d/fv_mesh1d.cpp) . [fv_mesh1d.hpp](include/cfd/mesh/mesh1d/fv_mesh1d.hpp)
+> **C++ implementation References**
+>   - `Grading Type enum class` — [grading_type.hpp](/include/cfd/mesh/grading_type.hpp)
+
+>   - `Grading1D Function` — [grading1d.hpp](/include/cfd/mesh/mesh1d/grading1d.hpp) . [grading1d.cpp](/src/mesh/mesh1d/grading1d.cpp)
+
+>   - `mesh1D Class` — [fv_mesh1d.hpp](/include/cfd/mesh/mesh1d/fv_mesh1d.hpp) . [fv_mesh1d.cpp](/src/mesh/mesh1d/fv_mesh1d.cpp) 
 
 Let $x$ be a Cartesian coordinate along the axis of a fixed domain $\Omega=[a,b]$, with finite endpoints and finite length $L=b-a>0$. The one-dimensional model uses a constant unit cross-sectional area $A_0$ (one square unit of length). Each face is represented by its axial coordinate; its area is the area of the cross section at that coordinate.
 

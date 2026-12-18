@@ -23,7 +23,7 @@ public:
     /// from the request, especially at large coordinate magnitudes. Throws
     /// std::invalid_argument for a nonfinite/nonpositive length, nonfinite bounds
     /// or extent, or an end that rounds back to the start.
-    [[nodiscard]] static Domain1D from_start_and_length(double start_coord, double domain_length);
+    [[nodiscard]] static Domain1D From_Start_And_Length(double start_coord, double domain_length);
 
     [[nodiscard]] constexpr double Start_Coord() const noexcept { return start_coord_; }
     [[nodiscard]] constexpr double End_Coord() const noexcept { return end_coord_; }
@@ -41,7 +41,7 @@ public:
     /// Every rejected update leaves the domain unchanged.
     void Set_Bounds(double start_coord, double end_coord);
     void Set_Start_Coord(double start_coord);
-    void set_End_Coord(double end_coord);
+    void Set_End_Coord(double end_coord);
     /// Preserve the start and compute the end as start() + length.
     /// Endpoints remain authoritative: finite-precision rounding can make
     /// length() differ from the request. Uses the same validation and rounding
