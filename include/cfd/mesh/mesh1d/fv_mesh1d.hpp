@@ -78,9 +78,9 @@ public:
     /// \throws std::logic_error If the mesh is moved-from (empty).
     [[nodiscard]] double Length() const;
 
-    /// Internal faces point from owner to neighbour along +x. Boundary faces
-    /// point outward: -x at face 0 and +x at face N_Cells(). The owner of
-    /// face 0 is cell 0; every other face has owner f - 1.
+    /// Returns the owner cell for face f. The owner is defined as the
+    /// lower-indexed cell adjacent to the face. For face 0 (boundary), the
+    /// owner is cell 0. For all other faces f, the owner is cell (f-1).
     /// Throws std::out_of_range for an invalid face.
     [[nodiscard]] CellId Owner(FaceId f) const
     {
@@ -109,8 +109,11 @@ public:
         return CellId{f};
     }
 
-    /// Dot product of the cell's outward unit normal and the canonical face
-    /// orientation: +1 for the owner and -1 for an internal neighbour.
+    /// Returns the sign of the outward normal from cell p at face f.
+    /// Returns +1.0 when the face normal points outward from cell p
+    /// (face f is the higher-indexed face of cell p, or f is face 0).
+    /// Returns -1.0 when the face normal points inward to cell p
+    /// (face f is the lower-indexed face of cell p, excluding face 0).
     /// Throws std::out_of_range for invalid or non-incident indices.
     [[nodiscard]] double s_f(CellId p, FaceId f) const
     {
@@ -126,9 +129,10 @@ public:
         return (f == 0 || f == p + 1) ? 1.0 : -1.0;
     }
 
-    /// Coordinate component of the unit vector from owner to neighbour.
-    /// Returns +1 for internal faces; boundary or invalid faces throw
-    /// std::out_of_range because no owner-to-neighbour vector exists.
+    /// Returns the coordinate component of the unit vector from owner cell
+    /// to neighbour cell for internal face f. In 1D, this is always +1.0
+    /// because the neighbour cell index is always higher than the owner.
+    /// Throws std::out_of_range for boundary or invalid faces.
     [[nodiscard]] double e_ON(FaceId f) const
     {
         if (f == 0 || f >= N_Cells())

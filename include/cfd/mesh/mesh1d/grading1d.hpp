@@ -15,8 +15,7 @@ namespace cfd::mesh::grading
 /// `total_ratio` means the largest generated cell width divided by the
 /// smallest. The returned ratio is the cell-to-cell growth factor for one
 /// exponent increment, calculated as
-/// `total_ratio^(1 / exponent_span)`. This definition is independent of
-/// physical left-to-right direction: Forward and Backward have the same
+/// `total_ratio^(1 / exponent_span)`. Forward and Backward have the same
 /// exponent span and return the same value for the same inputs.
 ///
 /// @param n_cells Number of cells; must be at least one. Patterns with no

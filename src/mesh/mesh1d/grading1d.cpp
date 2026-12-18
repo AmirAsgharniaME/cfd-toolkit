@@ -80,8 +80,8 @@ namespace
             message.imbue(std::locale::classic());
             message << std::setprecision(std::numeric_limits<double>::max_digits10)
                     << "1D grading cell center is not representable strictly inside cell at index "
-                    << f << " [left=" << faces[f] << ", center=" << center
-                    << ", right=" << faces[f + 1U] << ']';
+                    << f << " [face[" << f << "]=" << faces[f] << ", center=" << center
+                    << ", face[" << (f + 1U) << "]=" << faces[f + 1U] << ']';
             throw std::invalid_argument(message.str());
         }
     }
@@ -214,11 +214,11 @@ std::vector<double> Make_Faces(const geometry::Domain1D& domain,
         }
         break;
     case GradingType::Center: {
-        const std::size_t center_left = (cell_count - 1U) / 2U;
-        const std::size_t center_right = cell_count / 2U;
+        const std::size_t center_lower = (cell_count - 1U) / 2U;
+        const std::size_t center_upper = cell_count / 2U;
         for (std::size_t p = 0; p < cell_count; ++p) {
-            const std::size_t distance = p < center_left ? center_left - p
-                                      : p > center_right ? p - center_right
+            const std::size_t distance = p < center_lower ? center_lower - p
+                                      : p > center_upper ? p - center_upper
                                                          : 0U;
             exponents[p] = static_cast<long double>(distance);
         }

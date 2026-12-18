@@ -2,7 +2,6 @@
 
 > **C++ implementation References**
 >   - `Grading Type enum class` — [grading_type.hpp](/include/cfd/mesh/grading_type.hpp)
-
 >   - `Grading1D Function` — [grading1d.hpp](/include/cfd/mesh/mesh1d/grading1d.hpp) . [grading1d.cpp](/src/mesh/mesh1d/grading1d.cpp)
 
 ## Overview
@@ -212,7 +211,7 @@ Final result is cast back to `double` for storage and return, but the precision 
 exponents = [0, 1, 2, 3, 3, 2, 1, 0]
               ↑                     ↑
            refined                refined
-           at left                at right
+           at start               at end
 ```
 
 **Resulting cell widths (approximate):**

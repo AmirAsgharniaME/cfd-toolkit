@@ -65,25 +65,25 @@ void build_cell_geometry(
 
     for (CellId p = 0; p < n_cells; ++p)
     {
-        const double west_face_coord = face_coords[p];
-        const double east_face_coord = face_coords[p + 1];
+        const double face_p = face_coords[p];           // Lower-indexed face of cell p
+        const double face_p_plus_1 = face_coords[p + 1]; // Higher-indexed face of cell p
 
-        if (!std::isfinite(west_face_coord) || !std::isfinite(east_face_coord))
+        if (!std::isfinite(face_p) || !std::isfinite(face_p_plus_1))
             throw std::invalid_argument(
                 "FvMesh1D: face coordinates must be finite.");
 
-        const double cell_width = east_face_coord - west_face_coord;
+        const double cell_width = face_p_plus_1 - face_p;
 
         if (cell_width <= 0.0 || !std::isfinite(cell_width))
             throw std::invalid_argument(
                 "FvMesh1D: faces must increase strictly with finite cell widths.");
 
         const double cell_center_coord =
-            std::midpoint(west_face_coord, east_face_coord);
+            std::midpoint(face_p, face_p_plus_1);
 
         if (!std::isfinite(cell_center_coord) ||
-            cell_center_coord <= west_face_coord ||
-            cell_center_coord >= east_face_coord)
+            cell_center_coord <= face_p ||
+            cell_center_coord >= face_p_plus_1)
             throw std::invalid_argument(
                 "FvMesh1D: cell has no distinct representable interior center.");
 
@@ -201,7 +201,7 @@ void FvMesh1D::Print_Details(std::ostream& output) const
            << "Domain bounds: [" << Start_Coord() << ", " << End_Coord() << "]\n"
            << "Cells (N):     " << N_Cells() << '\n'
            << "Faces (N+1):   " << N_Faces() << "\n\n"
-           << "Cell    Face_W           Center_P         Face_E           Volume (dx)\n";
+           << "Cell    Face[p]          Center[p]        Face[p+1]        Volume (dx)\n";
 
     for (std::size_t i = 0; i < N_Cells(); ++i)
     {

@@ -83,7 +83,7 @@ Fully developed pipe flow far from inlet effects.
 ### 2️⃣ **Forward** — Start Refinement
 
 ```
-|--|--|----|----|------|  (fine → coarse from left to right)
+|--|--|----|----|------|  (fine → coarse from start to end)
 
 x_start [refined]  →  x_end [coarse]
 ```
@@ -111,7 +111,7 @@ Developing boundary layer over a flat plate; channel inlet region.
 ### 3️⃣ **Backward** — End Refinement
 
 ```
-|------|----|----|--|--| (coarse → fine from left to right)
+|------|----|----|--|--| (coarse → fine from start to end)
 
 x_start [coarse]  →  x_end [refined]
 ```
@@ -224,7 +224,7 @@ FvMesh1D mesh(
    - `Convert_R_To_r()` — transforms total ratio `R` to per-step ratio `r`
    - `Make_Faces()` — generates strictly increasing face coordinates
    
-   See [Grading1D documentation](/Documents/Mesh_CPP/Mesh1D/Grading1D_CPP.md) for mathematical details.
+   See [Grading1D documentation](./GRADING1D.md) for mathematical details.
 
 2. **Domain1D Sets Exact Boundaries**: The domain defines authoritative endpoints. Each mesh captures an independent snapshot of the domain at construction time. Subsequent domain modifications do not invalidate existing meshes; construct a new mesh if domain changes.
 
