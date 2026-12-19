@@ -109,38 +109,57 @@ public:
         return CellId{f};
     }
 
-    /// Returns the sign of the outward normal from cell p at face f.
-    /// Returns +1.0 when the face normal points outward from cell p
-    /// (face f is the higher-indexed face of cell p, or f is face 0).
-    /// Returns -1.0 when the face normal points inward to cell p
-    /// (face f is the lower-indexed face of cell p, excluding face 0).
-    /// Throws std::out_of_range for invalid or non-incident indices.
-    [[nodiscard]] double s_f(CellId p, FaceId f) const
-    {
-        if (p >= N_Cells() ||
-            f >= N_Faces() ||
-            (f != p && f != p + 1))
-        {
-            throw std::out_of_range(
-                "Cell and face are invalid or not incident"
-            );
-        }
-
-        return (f == 0 || f == p + 1) ? 1.0 : -1.0;
-    }
 
     /// Returns the coordinate component of the unit vector from owner cell
-    /// to neighbour cell for internal face f. In 1D, this is always +1.0
-    /// because the neighbour cell index is always higher than the owner.
+    /// to neighbour cell for internal face f.
+    ///
+    /// Convention: e_ON points from owner → neighbour (gradient direction).
+    ///
+    /// In 1D Cartesian:
+    ///   e_ON = (x_neighbour - x_owner) / |x_neighbour - x_owner|
+    ///
+    /// Since x_neighbour > x_owner (enforced by mesh ordering), this is +1.0.
+    ///
+    /// In unstructured meshes (2D/3D):
+    ///   e_ON = (r_neighbour - r_owner) / |r_neighbour - r_owner|
+    ///   becomes a unit direction vector computed from cell center coordinates.
+    ///
+    /// This method computes e_ON from coordinates rather than hardcoding,
+    /// ensuring consistency with Sf and enabling extensibility.
+    ///
     /// Throws std::out_of_range for boundary or invalid faces.
     [[nodiscard]] double e_ON(FaceId f) const
     {
         if (f == 0 || f >= N_Cells())
         {
-            throw std::out_of_range("FvMesh1D: face is not internal.");
+            throw std::out_of_range("FvMesh1D::e_ON: face is not internal.");
         }
-        return 1.0;
+
+        // Owner is the lower-indexed cell, neighbour is the higher-indexed cell
+        CellId owner = f - 1;
+        CellId neighbour = f;
+
+        // Get cell center coordinates
+        double x_owner = cell_center_coords_[owner];
+        double x_neighbour = cell_center_coords_[neighbour];
+
+        // Compute direction vector from owner to neighbour
+        double dx = x_neighbour - x_owner;
+
+        // Mesh validation: neighbour must be strictly greater than owner
+        if (dx <= 0.0)
+        {
+            throw std::logic_error(
+                "FvMesh1D::e_ON: invalid mesh ordering—neighbour cell center must be "
+                "strictly greater than owner cell center");
+        }
+
+        // Unit vector in 1D: e_ON = dx / |dx|
+        // Since dx > 0, |dx| = dx, so e_ON = dx / dx = +1.0
+        double distance = dx;  // In 1D, |dx| = dx when dx > 0
+        return dx / distance;  // Always +1.0 in valid 1D mesh
     }
+
 
 
     // --- Modern span views ---
@@ -204,6 +223,57 @@ public:
     /// Throws std::out_of_range for boundary or invalid faces.
     [[nodiscard]] double d_ON(FaceId f) const;
 
+    /// \brief Returns the surface vector component for internal face f.
+    ///
+    /// The surface vector Sf represents the directed area of a face:
+    ///   Sf = unit_normal × face_area
+    ///
+    /// where unit_normal points from owner cell to neighbour cell.
+    /// In 1D Cartesian, unit_normal = +1.0 and face_area = 1.0, so Sf = +1.0.
+    ///
+    /// This method computes Sf from cell center coordinates, enabling
+    /// generalization to unstructured meshes (2D/3D) where the normal is a
+    /// vector. The underlying logic remains identical: Sf = direction × area.
+    ///
+    /// Verification: ensures x_neighbour > x_owner to confirm proper mesh
+    /// ordering and that the normal direction is well-defined.
+    ///
+    /// \param f Face index identifier.
+    /// \return Surface vector component (1.0 for unit cross-section in 1D).
+    /// \throws std::out_of_range If f is a boundary face or invalid.
+    /// \throws std::logic_error If mesh ordering is invalid (x_neighbour <= x_owner).
+    [[nodiscard]] double Sf(FaceId f) const;
+
+    /// \brief Returns the surface vector from the owner cell perspective.
+    ///
+    /// For flux contributions to the owner cell's FVM equation, use Sf_Owner.
+    /// This returns the surface vector with the sign convention appropriate
+    /// for the owner cell: flux leaving the owner through face f is positive.
+    ///
+    /// In 1D: Sf_Owner(f) = +1.0 (always positive for internal faces).
+    ///
+    /// \param f Face index identifier.
+    /// \return Surface vector component for owner (+1.0 in 1D).
+    /// \throws std::out_of_range If f is a boundary face or invalid.
+    /// \throws std::logic_error If mesh ordering is invalid.
+    [[nodiscard]] double Sf_Owner(FaceId f) const;
+
+    /// \brief Returns the surface vector from the neighbour cell perspective.
+    ///
+    /// For flux contributions to the neighbour cell's FVM equation, use Sf_Neighbour.
+    /// This returns the surface vector with the sign convention appropriate
+    /// for the neighbour cell: flux entering the neighbour from owner is negative.
+    ///
+    /// In 1D: Sf_Neighbour(f) = -1.0 (always negative for internal faces).
+    ///
+    /// Conservation is automatic: flux_out_owner = -flux_in_neighbour.
+    ///
+    /// \param f Face index identifier.
+    /// \return Surface vector component for neighbour (-1.0 in 1D).
+    /// \throws std::out_of_range If f is a boundary face or invalid.
+    /// \throws std::logic_error If mesh ordering is invalid.
+    [[nodiscard]] double Sf_Neighbour(FaceId f) const;
+
     /// \brief Prints a human-readable table of face and cell-center coordinates.
     void Print_Details(std::ostream& output) const;
 
@@ -211,6 +281,7 @@ private:
     std::vector<double> face_coords_;
     std::vector<double> cell_center_coords_;
     std::vector<double> cell_volumes_;
+    std::vector<double> face_areas_;
 };
 
 }  // namespace cfd::mesh
