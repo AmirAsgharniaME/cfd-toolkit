@@ -310,6 +310,280 @@ The coefficient may vary in space or time. It must remain *inside* the divergenc
 Equation (15), the gradient-diffusion model, is a **constitutive assumption**, not a consequence of conservation laws. It is a phenomenological law that works well for many flows, but it is not universal. Some flows exhibit non-Fickian or anisotropic diffusion, requiring more complex models (e.g., tensor diffusivity, non-local effects). For the purposes of this introduction, the linear gradient-diffusion model is sufficient and standard.
 
 
+# 5. The Integral Form of the Scalar Transport Equation
+
+The differential form of the scalar transport equation, Eq. (16), is local: it describes how $\phi$ changes at a single point in space. To build a numerical method, we need a form that is **global**—describing how $\phi$ changes over a finite region. This is the integral form, obtained by integrating the differential equation over a fixed control volume.
+
+## 5.1 Integration over a fixed control volume
+
+Consider a fixed, non-moving control volume $V_P$ with closed boundary $\partial V_P$ and outward unit normal $\mathbf{n}$. Integrating the differential scalar transport equation, Eq. (16), over this volume:
+
+$$
+\int_{V_P}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V + \int_{V_P}\nabla\cdot(\rho\phi\mathbf{u})\,\mathrm{d}V + \int_{V_P}\nabla\cdot\mathbf{j}_\phi\,\mathrm{d}V = \int_{V_P}S_\phi\,\mathrm{d}V  \qquad (17)
+$$
+
+Notice: we have deliberately kept $\mathbf{j}_\phi$ in its general form (not yet substituting the gradient-diffusion model). This will be important when we discretize later.
+
+## 5.2 Applying the divergence theorem
+
+The divergence theorem (Section 2) allows us to convert volume integrals of divergences into surface integrals of fluxes. For the first divergence term (accumulation):
+
+$$
+\int_{V_P}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V = \frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V  \qquad \text{(assuming smooth fields)}
+$$
+
+For the second term (advective flux):
+
+$$
+\int_{V_P}\nabla\cdot(\rho\phi\mathbf{u})\,\mathrm{d}V = \oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A
+$$
+
+For the third term (non-advective or diffusive flux):
+
+$$
+\int_{V_P}\nabla\cdot\mathbf{j}_\phi\,\mathrm{d}V = \oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A
+$$
+
+Substituting these into Eq. (17) gives the **integral (global) form** of the scalar transport equation:
+
+$$
+\boxed{\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V + \oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A + \oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A = \int_{V_P}S_\phi\,\mathrm{d}V}  \qquad (18)
+$$
+
+This equation is the **foundation of the finite-volume method**.
+
+## 5.3 Physical interpretation of the integral form
+
+Equation (18) expresses the balance for a finite volume in the clearest possible way:
+
+$$
+\text{Rate of accumulation} + \text{Advective outflow} + \text{Diffusive outflow} = \text{Source}
+$$
+
+- $\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V$: **Accumulation**—how fast the total amount of $\phi$ (weighted by density) inside the volume is changing.
+
+- $\oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$: **Advective (convective) outflow**—how much $\phi$ is carried out by the flowing fluid. When this is positive, more $\phi$ leaves than enters; when negative, more enters than leaves.
+
+- $\oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A$: **Non-advective (diffusive) outflow**—how much $\phi$ diffuses or conducts through the boundary. This is a flux independent of fluid motion.
+
+- $\int_{V_P}S_\phi\,\mathrm{d}V$: **Integrated source**—the total amount of $\phi$ created or destroyed inside the volume per unit time (by reaction, heat generation, etc.).
+
+## 5.4 Role of the general flux $\mathbf{j}_\phi$
+
+In Eq. (18), we have deliberately written the diffusive flux in its general form $\mathbf{j}_\phi$ rather than substituting $\mathbf{j}_\phi = -\Gamma_\phi\nabla\phi$ (the gradient-diffusion model from Section 4). Why?
+
+1. **Separation of concerns**: The integral form captures the universal principle of conservation. It applies regardless of *how* we model diffusion.
+
+2. **Numerical flexibility**: When we discretize in later sections, it will be convenient to work with $\mathbf{j}_\phi$ as an abstract flux. Only then do we specify how to compute it at mesh faces.
+
+3. **Clarity**: Keeping $\mathbf{j}_\phi$ general makes it obvious that we are dealing with a balance equation, not a specific material model.
+
+The substitution $\mathbf{j}_\phi = -\Gamma_\phi\nabla\phi$ can always be made *after* discretization if needed, but starting with the general form keeps the derivation transparent.
 
 
+---
 
+# 6. Introduction to the Finite-Volume Method
+
+## 6.1 What is the finite-volume method, and why do we use it?
+
+The differential form of the transport equation (Eq. 16) is a *local* equation: it holds at every point in the domain. To solve it numerically, we could try to approximate derivatives directly at each grid point (finite-difference method) or expand the solution in basis functions (finite-element or spectral methods). 
+
+The **finite-volume method** (FVM) takes a different approach: it integrates the transport equation over a large number of small, non-overlapping volumes that tile the domain. Within each volume, the integral equation (Eq. 18) becomes a statement about the fluxes crossing the volume's boundaries and any sources within it. By assembling these volume-wise balances, we construct a system of equations for the volume-averaged values of $\phi$.
+
+**Why choose FVM?**
+
+- **Physical fidelity**: The integral form (Eq. 18) is a direct statement of conservation—no approximation is needed to arrive at it. Mass, momentum, energy, and species are automatically conserved within each volume.
+
+- **Geometric flexibility**: FVM works naturally on unstructured meshes, making it suitable for complex geometries.
+
+- **Intuitive discretization**: At each volume, we ask: "How much $\phi$ flows in, flows out, and is created or destroyed?" This is straightforward to implement.
+
+- **Robustness**: The method is stable and converges reliably on coarse meshes.
+
+## 6.2 Mesh partitioning and cell-centered storage
+
+To apply FVM, we partition the domain into $N_{\text{cell}}$ non-overlapping control volumes (cells). We store the value of $\phi$ at the center of each cell. This is called a **colocated grid** or **cell-centered arrangement**. 
+
+For a one-dimensional mesh, imagine dividing a line segment into $N$ cells. For a three-dimensional mesh, we partition the volume into hexahedra (or tetrahedra, prisms, pyramids, etc.). Each cell $P$ has:
+
+- A cell center (the location where $\phi_P$ is stored)
+- A set of **faces**: the geometric boundaries it shares with neighboring cells
+- Cell neighbors $N$: cells that share a face with cell $P$
+
+For each face shared between cells $P$ and $N$:
+- An outward normal from $P$'s perspective (pointing toward $N$)
+- A face area $A_f$
+- An outward normal from $N$'s perspective (pointing toward $P$)
+
+This connectivity information—which cells neighbor which, and the geometry of shared faces—is essential to FVM and is managed by the mesh data structure.
+
+## 6.3 Discretizing Eq. (18): the basic idea (without details)
+
+Equation (18) holds for any volume $V_P$. When we apply it to a single mesh cell, we obtain a balance equation for that cell. The key steps (which we will develop in detail in later sections) are:
+
+1. **Approximate the volume integral of accumulation**: Replace $\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V$ with an expression involving the time derivative of $\phi_P$ and cell volume.
+
+2. **Approximate the surface integrals over cell faces**: The integral $\oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$ is a sum over the cell's faces. On each face, the integrand is approximated as a function of $\phi$ at that face and cell volumes on either side.
+
+3. **Approximate the source integral**: Replace $\int_{V_P}S_\phi\,\mathrm{d}V$ with an approximation based on $S_\phi$ evaluated at the cell center.
+
+Carrying out these approximations yields a system of **ordinary differential equations (ODEs)** in time:
+
+$$
+V_P \frac{\mathrm{d}}{\mathrm{d}t}(\rho\phi)_P + \sum_{\text{faces of } P} \left[\text{Advective flux} + \text{Diffusive flux}\right] = \text{Source}
+$$
+
+where the sum is over all faces bounding cell $P$. This ODE can then be integrated forward in time using standard time-stepping schemes (Euler, Runge-Kutta, implicit methods, etc.).
+
+## 6.4 Why we keep $\mathbf{j}_\phi$ general during discretization
+
+When we discretize the diffusive flux term $\oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A$, we need to evaluate $\mathbf{j}_\phi$ at the cell face. 
+
+If we had already substituted the gradient-diffusion model $\mathbf{j}_\phi = -\Gamma_\phi\nabla\phi$, the discretization would become cumbersome: we would need to compute gradients at faces, requiring interpolation from cell centers. 
+
+By keeping $\mathbf{j}_\phi$ as a placeholder, the discretization is cleaner:
+
+1. We first develop the structure: how to compute advective flux, how to sum over faces, etc.
+2. Only then do we specify *how* to compute the diffusive flux at a face.
+
+When we need to assemble code or documentation for specific applications (heat conduction, species transport, momentum), we substitute the appropriate constitutive model.
+
+
+# 7. Computational Domain in the CFD Toolkit
+
+Before discretization, the computational domain specifies the region on which the physics is defined. Unlike the mesh , which subdivides this region into cells, the domain specifies only the bounds and validates geometric consistency. The CFD Toolkit represents domains as Cartesian products of one-dimensional intervals, enabling unified handling in 1D, 2D, and 3D cases. Each axis interval is validated independently, ensuring finite extents and strictly increasing bounds.
+
+## 7.1 Domain Geometry
+
+### 7.1.1 One-Dimensional Domain
+
+> **C++ Implementation References**
+>   - `Domain1D Class` — [README](/Documents/Domain_CPP/Domain1D_CPP.md) · [domain1d.hpp](/include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](/src/geometry/domain/domain1d.cpp)
+
+In one dimension, the domain is specified by a single closed coordinate interval:
+
+$$
+\Omega_1=[x_0,x_1],\qquad -\infty<x_0<x_1<+\infty.
+$$
+
+The endpoints have dimensions of length, and their geometric separation is $x_1-x_0>0$. A one-dimensional domain can be constructed in three ways:
+
+1. **From a length alone**, with the starting coordinate taken as zero:
+   $$
+   \Omega_1 = [0, L].
+   $$
+
+2. **From explicit start and end coordinates**:
+   $$
+   \Omega_1 = [x_0, x_1].
+   $$
+
+3. **From a starting coordinate and a requested length**:
+   $$
+   x_1 = \operatorname{fl}(x_0 + L_{\mathrm{req}}),
+   $$
+   where $\operatorname{fl}$ denotes the floating-point result. This construction is detailed in Section 7.2.
+
+### 7.1.2 Two-Dimensional Domain
+
+> **C++ Implementation References**
+>   - `Domain2D Class` — [README](/Documents/Domain_CPP/Domain2D_CPP.md) · [domain2d.hpp](/include/cfd/geometry/domain/domain2d.hpp) · [domain2d.cpp](/src/geometry/domain/domain2d.cpp)
+
+In two dimensions, the domain is a Cartesian product of closed coordinate intervals:
+
+$$
+\Omega_2=[x_0,x_1]\times[y_0,y_1].
+$$
+
+In a Cartesian coordinate frame, this region is an axis-aligned rectangle with geometric area
+
+$$
+A=(x_1-x_0)(y_1-y_0).
+$$
+
+The two-dimensional domain is constructed from independent one-dimensional domains along each axis. Each axis domain retains its own validation and floating-point representation contracts. The 2D domain queries and mutations operate through these axis-domain components.
+
+### 7.1.3 Three-Dimensional Domain
+
+> **C++ Implementation References**
+>   - `Domain3D Class` — [README](/Documents/Domain_CPP/Domain3D_CPP.md) · [domain3d.hpp](/include/cfd/geometry/domain/domain3d.hpp) · [domain3d.cpp](/src/geometry/domain/domain3d.cpp)
+
+In three dimensions, the domain is a Cartesian product of closed coordinate intervals:
+
+$$
+\Omega_3=[x_0,x_1]\times[y_0,y_1]\times[z_0,z_1].
+$$
+
+In a Cartesian coordinate frame, this region is an axis-aligned cuboid with geometric volume
+
+$$
+V=(x_1-x_0)(y_1-y_0)(z_1-z_0).
+$$
+
+As in two dimensions, the three-dimensional domain is constructed from independent one-dimensional domains along each axis. Each axis domain independently validates and represents its coordinate interval.
+
+These formulas describe the geometry implied by the bounds in a Cartesian frame. The domain classes themselves do not compute or store these products; the formulas serve as geometric interpretation of the coordinate intervals. Applications requiring area or volume must compute them separately from the domain bounds. The interval bounds themselves specify neither a metric tensor nor a coordinate transformation.
+
+## 7.2 Represented Bounds and Extents
+
+An axis interval can be specified by its two endpoints or by a starting coordinate and a requested length. When only a length is supplied, the starting coordinate is zero. Given a starting coordinate $x_0$ and a requested length $L_{\mathrm{req}}$, the stored endpoint and the represented extent are
+
+$$
+x_1=\operatorname{fl}(x_0+L_{\mathrm{req}}),
+\qquad
+L_{\mathrm{rep}}=\operatorname{fl}(x_1-x_0),
+$$
+
+where $\operatorname{fl}$ denotes the floating-point result of the enclosed operation. Because the endpoint is rounded before the extent is computed, $L_{\mathrm{rep}}$ can differ from $L_{\mathrm{req}}$.
+
+For each axis, both endpoints and their floating-point difference must be finite, and the upper endpoint must be strictly greater than the lower endpoint. A requested length must also be finite and strictly positive. These conditions reject reversed bounds, non-finite endpoints or extents, and intervals that collapse when the computed endpoint rounds back to the starting coordinate. Such collapse can occur when the starting coordinate magnitude is much larger than the requested length ($|x_0| \gg L_{\mathrm{req}}$), causing the addition to lose precision and produce an endpoint indistinguishable from the start in floating-point representation.
+
+**Example:** Suppose $x_0 = 10^{10}$ and $L_{\mathrm{req}} = 1.0$ (a very small length relative to the starting coordinate magnitude). In IEEE 754 double precision, the representable spacing near $10^{10}$ is approximately $2^{-43} \times 10^{10} \approx 1.14$. Therefore:
+
+$$
+x_1 = \operatorname{fl}(10^{10} + 1.0) = 10^{10},
+$$
+
+because the increment of $1.0$ is smaller than the spacing between representable values at that magnitude. The represented extent is then
+
+$$
+L_{\mathrm{rep}} = \operatorname{fl}(10^{10} - 10^{10}) = 0,
+$$
+
+which violates the constraint $L_{\mathrm{rep}} > 0$. The domain construction is therefore rejected with a validation error. This behavior protects downstream mesh generation from collapsing intervals that would produce zero-width cells or division by zero.
+
+## 7.3 Domain Bounds, Membership, and Boundary Inclusion
+
+A coordinate $x$ belongs to the one-dimensional domain $\Omega_1 = [x_0, x_1]$ if and only if
+
+$$
+x_0 \le x \le x_1.
+$$
+
+Non-finite values (NaN, $\pm\infty$) never belong to the domain. In two and three dimensions, a point belongs to the domain if and only if every coordinate satisfies the corresponding closed-interval comparison:
+
+$$
+\begin{aligned}
+(x, y) &\in \Omega_2 \quad\Longleftrightarrow\quad x \in [x_0, x_1] \;\land\; y \in [y_0, y_1], \\
+(x, y, z) &\in \Omega_3 \quad\Longleftrightarrow\quad x \in [x_0, x_1] \;\land\; y \in [y_0, y_1] \;\land\; z \in [z_0, z_1].
+\end{aligned}
+$$
+
+No geometric tolerance is applied to these comparisons. Membership is determined by exact floating-point inequality tests.
+
+The entire geometric boundary $\partial\Omega$ is therefore included in the domain: the endpoints in one dimension, the edges in two dimensions, and the faces in three dimensions, including their edges and corners. Membership classifies a point relative to the domain as a whole; it does not determine which finite-volume cell contains the point. Likewise, including the boundary does not prescribe a boundary condition, boundary value, or flux. Boundary conditions and their implementation are deferred to the discretized system.
+
+## 7.4 Relationship to Mesh Construction
+
+The domain bounds define the region available for meshing. They do not specify a mesh, a governing equation, or a discrete finite-volume system. When a mesh is constructed from a domain, the mesh captures an independent snapshot of the domain bounds at that moment. Later changes to the original domain object neither synchronize with nor invalidate the existing mesh. To use updated domain bounds, construct a new mesh from the mutated domain.
+
+This snapshot design decouples domain specification from mesh lifecycle. Applications that iterate over different domain configurations can construct and discard multiple meshes without reference-counting or invalidation tracking. The domain object itself remains lightweight and stateless beyond its coordinate intervals.
+
+## 7.5 Domain Mutation
+
+Domain bounds can be updated after construction. Each update validates the new bounds independently using the same constraints described in Section 7.2. Invalid configurations are rejected, leaving the domain unchanged. For updates that specify a new length while preserving a fixed starting coordinate, the endpoint is recomputed and validated using the same floating-point rounding and finite-extent contracts as initial construction.
+
+Domain mutations operate on the domain object itself. As noted in Section 7.4, these mutations do not propagate to previously constructed meshes or other objects that captured the domain bounds at an earlier time. Applications that need to use updated domain bounds must explicitly construct new mesh or solver objects with the mutated domain.
+
+One-dimensional domains support all mutation operations: updating both bounds, updating a single bound, or updating the length while preserving the starting coordinate. Two- and three-dimensional domains support updates to individual axis domains or to all axes simultaneously. All mutation methods re-validate the resulting configuration before committing any changes. If validation fails, the entire mutation is rejected and the domain remains in its prior state.

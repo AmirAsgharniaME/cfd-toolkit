@@ -1,33 +1,4 @@
-# 5. Integral Form of the Scalar Transport Equation
-
-Rearranging the general scalar transport equation in Eq. (19) places the non-advective flux divergence on the left:
-
-$$
-\frac{\partial(\rho\phi)}{\partial t} + \nabla\cdot(\rho\mathbf{u}\phi) + \nabla\cdot\mathbf{j}_\phi = S_\phi  \qquad (27)
-$$
-
-
-Integrating Eq. (27) over an arbitrary fixed three-dimensional control volume $`V_P`$ gives
-
-$$
-\int_{V_P}\frac{\partial(\rho\phi)}{\partial t}\mkern3mu\mathrm{d}V + \int_{V_P}\nabla\cdot(\rho\mathbf{u}\phi)\mkern3mu\mathrm{d}V + \int_{V_P}\nabla\cdot\mathbf{j}_\phi\mkern3mu\mathrm{d}V = \int_{V_P}S_\phi\mkern3mu\mathrm{d}V  \qquad (28)
-$$
-
-
-Let $`\partial V_P`$ be the closed boundary of $`V_P`$ and $\mathbf{n}$ its outward unit normal. Applying the Gauss divergence theorem to both divergence terms in Eq. (28), and interchanging the time derivative and volume integral for sufficiently smooth fields, gives
-
-$$
-\boxed{\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\mkern3mu\mathrm{d}V + \oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\mkern3mu\mathrm{d}A + \oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\mkern3mu\mathrm{d}A = \int_{V_P}S_\phi\mkern3mu\mathrm{d}V}  \qquad (29)
-$$
-
-
-Eq. (29) is the conservation law in its **integral form** and the starting point for the finite-volume method (FVM). Its left-hand side contains accumulation and net outward advective and non-advective fluxes; its right-hand side is the integrated source. The quantity $`\mathbf{j}_\phi\cdot\mathbf{n}`$ is the outward non-advective flux, so fluxes through a shared face enter neighboring cells with opposite signs.
-
-The gradient-diffusion model in Eq. (24) defines $`\mathbf{j}_\phi=-\Gamma_\phi\nabla\phi`$, where $`\Gamma_\phi`$ is the effective diffusion coefficient for the scalar $\phi$. Substituting Eq. (24) into the non-advective surface integral in Eq. (29) gives $`+\oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\mkern3mu\mathrm{d}A=-\oint_{\partial V_P}\Gamma_\phi\nabla\phi\cdot\mathbf{n}\mkern3mu\mathrm{d}A`$. The minus sign comes from the constitutive law for the diffusive flux; it is not a separate sign convention for outward flux.
-
-To numerically evaluate these surface integrals, it is essential first to establish consistent definitions of mesh connectivity and face orientation, as addressed in the following sections.
-
-# 6. Owner and Neighbor Cells
+# Owner and Neighbor Cells
 
 An internal face is shared by two cells. In the mesh's face-connectivity convention, one adjacent cell is designated the **Owner** and the other the **Neighbor**. These names identify the cells adjacent to that face; they do not indicate which cell is physically upstream or imply a particular flow direction. Their identities do not change when writing the balance for the other cell.
 
@@ -35,7 +6,7 @@ When a face orientation is needed, the global face area vector is chosen to poin
 
 A boundary face has an Owner cell but no Neighbor cell inside the computational domain.
 
-# 7. Cell-Based and Face-Based Viewpoints
+# Cell-Based and Face-Based Viewpoints
 
 CFD Toolkit's intended grid is **colocated**, as is OpenFOAM's: primary solution variables such as $\phi$ are stored at cell centers, rather than on faces. Face values and fluxes can be calculated or stored as auxiliary quantities; their presence does not make the grid staggered. On a staggered grid, by contrast, different primary variables are stored at different locations.
 
