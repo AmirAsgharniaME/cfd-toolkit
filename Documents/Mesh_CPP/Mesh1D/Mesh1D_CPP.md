@@ -1,7 +1,7 @@
 # FvMesh1D: 1D Finite-Volume Mesh Structure and Geometry
 
-> **C++ implementation References**
->   - `mesh1D Class` — [fv_mesh1d.hpp](/include/cfd/mesh/mesh1d/fv_mesh1d.hpp) . [fv_mesh1d.cpp](/src/mesh/mesh1d/fv_mesh1d.cpp) 
+> **C++ Implementation References**
+>   - `FvMesh1D Class` — [fv_mesh1d.hpp](/include/cfd/mesh/mesh1d/fv_mesh1d.hpp) . [fv_mesh1d.cpp](/src/mesh/mesh1d/fv_mesh1d.cpp) 
 
 ## Overview
 
@@ -10,7 +10,8 @@
 1. **Face coordinates** — locations where fluxes are computed
 2. **Cell centers** — locations where field variables (pressure, velocity, etc.) are stored
 3. **Cell volumes** — integration measures (cell lengths in 1D; assumes unit cross-section)
-4. **Topological relationships** — owner/neighbour links, cell-face incidence, boundary identification
+4. **Face areas** — cross-sectional areas of faces (1.0 for unit cross-section)
+5. **Topological relationships** — owner/neighbour links, cell-face incidence, boundary identification
 
 The mesh is immutable after construction: it stores a snapshot of geometry, never updated or reassigned. This design eliminates the possibility of a query operating on partially-initialized or stale data.
 
@@ -129,19 +130,21 @@ Uniform is a special case of grading (GradingType::Uniform, grading_ratio = 1.0)
 
 ---
 
-## Data Layout: Three Vectors
+## Data Layout: Four Vectors
 
-FvMesh1D stores three parallel vectors:
+FvMesh1D stores four parallel vectors:
 
 ```
 face_coords_          [f_0, f_1, f_2, ..., f_n]           (n+1 values)
 cell_center_coords_   [c_0, c_1, c_2, ..., c_{n-1}]       (n values)
 cell_volumes_         [dx_0, dx_1, dx_2, ..., dx_{n-1}]   (n values)
+face_areas_           [A_0, A_1, A_2, ..., A_n]            (n+1 values, all 1.0 in 1D)
 ```
 
 Each cell `p` occupies the interval [f_p, f_{p+1}], with:
 - Center at c_p (computed via `std::midpoint()`)
 - Volume (length) dx_p = f_{p+1} - f_p
+- Bounding faces have area A_p and A_{p+1}
 
 **Why not recompute on the fly?**
 
@@ -245,39 +248,32 @@ Scalar flux into neighbour = −(flux out of owner)
 - Row for cell `o`: add `+flux_coefficient` from face `f` (flux leaving owner → positive contribution to source)
 - Row for cell `n`: add `−flux_coefficient` from face `f` (flux entering neighbour → negative contribution, as it arrives from outside)
 
-### Implementation: Signed Components `s_f()` and `e_ON()`
+### Implementation: Signed Components and Unit Normal
 
 Two helper functions encode this geometry:
 
-```cpp
-double s_f(CellId p, FaceId f) {
-    // Outward normal component from cell p through face f
-    // Returns +1.0 or −1.0 for the signed direction
-    if (f == p)         return -1.0;  // face p has lower index
-    if (f == p + 1)     return +1.0;  // face p+1 has higher index
-    throw std::out_of_range("Face not incident to cell");
-}
-```
-
-**Interpretation:**
-- `s_f(p, p)   = −1.0`: outward normal at face[p] of cell p (points in −x, away from p)
-- `s_f(p, p+1) = +1.0`: outward normal at face[p+1] of cell p (points in +x, away from p)
-
-For internal face `f` (0 < f < N_Cells):
-- Owner: cell `f−1`
-- Neighbour: cell `f`
-- Normal direction: from owner to neighbour = from cell `f−1` to cell `f` = **+x**
+**Unit normal from owner to neighbour:** `e_ON(FaceId f)`
 
 ```cpp
-double e_ON(FaceId f) {
-    // Unit normal from owner to neighbour for internal face f
+[[nodiscard]] double e_ON(FaceId f) const {
     if (f == 0 || f >= N_Cells())
-        throw std::out_of_range("Boundary face has no neighbour");
-    return 1.0;  // +1.0 means owner-to-neighbour direction is +x
+        throw std::out_of_range("Face is not internal");
+
+    CellId owner = f - 1;
+    CellId neighbour = f;
+    
+    double x_owner = cell_center_coords_[owner];
+    double x_neighbour = cell_center_coords_[neighbour];
+    double dx = x_neighbour - x_owner;
+    
+    if (dx <= 0.0)
+        throw std::logic_error("Invalid mesh ordering");
+    
+    return dx / dx;  // Always +1.0 in valid 1D mesh
 }
 ```
 
-In 1D, `e_ON()` always returns +1.0 because cell numbering increases with x. In 2D/3D unstructured meshes, you would store the actual unit normal vector.
+In 1D, `e_ON()` always returns +1.0 because cell numbering increases with x and cell centers are strictly ordered. The method computes this from coordinates rather than hardcoding, ensuring consistency and enabling extensibility to unstructured meshes (2D/3D) where the normal is a true unit vector.
 
 ### Example: Flux Computation with Face Orientation
 
@@ -321,8 +317,6 @@ Row for cell 1 (source balance):
         └─────── heat gain (negative loss)
 ```
 
-This is **automatically consistent** without separately checking face direction.
-
 ### Boundary Face Normal
 
 Boundary faces (f = 0 and f = N_Cells) have only an owner, no neighbour. The normal is **outward from the domain**:
@@ -331,15 +325,138 @@ Boundary faces (f = 0 and f = N_Cells) have only an owner, no neighbour. The nor
 Face 0 (lower boundary):
   Owner: cell 0
   Normal: points toward lower coordinates (−x)
-  s_f(0, 0) = −1.0
 
 Face N_Cells (upper boundary):
   Owner: cell N_Cells−1
   Normal: points toward higher coordinates (+x)
-  s_f(N_Cells−1, N_Cells) = +1.0
 ```
 
 Boundary fluxes are prescribed externally (Dirichlet BC, Neumann BC, etc.); the mesh structure just provides the geometric orientation.
+
+---
+
+## Surface Vector Computation: Sf, Sf_Owner, Sf_Neighbour
+
+The **surface vector** represents the directed area of a face, essential for flux computations in finite-volume schemes.
+
+### Surface Vector Definition
+
+For a face, the surface vector is:
+
+```
+Sf = unit_normal × face_area
+```
+
+In 1D Cartesian:
+- `unit_normal` = ±1.0 (direction of normal, from owner to neighbour for internal faces)
+- `face_area` = 1.0 (unit cross-sectional area)
+- `Sf` = ±1.0
+
+### Method: Sf(FaceId f)
+
+```cpp
+[[nodiscard]] double Sf(FaceId f) const
+```
+
+Returns the surface vector component for an internal face.
+
+**Boundary faces (f == 0 or f >= N_Cells):**
+- Face 0: `Sf = -1.0 × face_area` (normal points outward toward -x)
+- Face N: `Sf = +1.0 × face_area` (normal points outward toward +x)
+
+**Internal faces (0 < f < N_Cells):**
+- Computes the direction from owner (cell f-1) to neighbour (cell f)
+- Always `Sf = +1.0 × face_area` (direction is always +x in a correctly ordered mesh)
+- Validates that x_neighbour > x_owner to ensure proper mesh ordering
+
+**Key Design Point:** This method computes Sf from cell center coordinates rather than hardcoding ±1.0, ensuring consistency and enabling generalization to unstructured meshes (2D/3D) where the surface vector is a true vector computed from face geometry.
+
+```cpp
+// Boundary face: start (f == 0)
+if (f == 0) {
+    double area = Face_Area(f);
+    return -1.0 * area;  // Outward = negative direction
+}
+
+// Boundary face: end (f == N_Cells())
+if (f >= N_Cells()) {
+    double area = Face_Area(f);
+    return +1.0 * area;  // Outward = positive direction
+}
+
+// Internal face: owner → neighbour convention
+CellId owner = f - 1;
+CellId neighbour = f;
+double x_owner = cell_center_coords_[owner];
+double x_neighbour = cell_center_coords_[neighbour];
+double dx = x_neighbour - x_owner;
+
+if (dx <= 0.0)
+    throw std::logic_error("Invalid mesh ordering");
+
+double area = Face_Area(f);
+return 1.0 * area;  // Always +1.0 for internal face in 1D
+```
+
+### Method: Sf_Owner(FaceId f)
+
+```cpp
+[[nodiscard]] double Sf_Owner(FaceId f) const
+```
+
+Returns the surface vector from the **owner cell perspective**.
+
+For flux contributions to the owner cell's FVM equation:
+- Flux **leaving** owner through face f is **positive**
+- This returns the surface vector pointing from owner to neighbour
+
+In 1D: `Sf_Owner(f) = +1.0` (always positive for internal faces)
+
+**Use case:**
+```cpp
+// In FVM discretization for owner cell o at internal face f:
+double flux_out_of_owner = Sf_Owner(f) × k × (T_neighbour - T_owner) / d_ON(f);
+// flux_out_of_owner > 0 means heat leaves owner cell
+```
+
+### Method: Sf_Neighbour(FaceId f)
+
+```cpp
+[[nodiscard]] double Sf_Neighbour(FaceId f) const
+```
+
+Returns the surface vector from the **neighbour cell perspective**.
+
+For flux contributions to the neighbour cell's FVM equation:
+- Flux **entering** neighbour from owner is **negative**
+- This returns the negated surface vector
+
+In 1D: `Sf_Neighbour(f) = -1.0` (always negative for internal faces)
+
+**Key property: Conservation**
+
+```cpp
+flux_in_to_neighbour = Sf_Neighbour(f) × k × (T_neighbour - T_owner) / d_ON(f)
+                     = -Sf_Owner(f) × k × (T_neighbour - T_owner) / d_ON(f)
+                     = -flux_out_of_owner
+```
+
+This automatic conservation is enforced by the sign convention: what leaves the owner exactly equals what enters the neighbour.
+
+**Use case:**
+```cpp
+// In FVM discretization for neighbour cell n at internal face f:
+double flux_into_neighbour = Sf_Neighbour(f) × k × (T_neighbour - T_owner) / d_ON(f);
+// flux_into_neighbour < 0 means heat enters neighbour (arriving from outside)
+```
+
+### Why Separate Methods?
+
+A single `Sf(f)` returns the geometric surface vector (+1.0 in 1D). But during matrix assembly:
+- Owner cell row: contributes as `+coefficient`
+- Neighbour cell row: contributes as `-coefficient`
+
+Providing both `Sf_Owner()` and `Sf_Neighbour()` makes the sign convention explicit in solver code, reducing arithmetic errors and improving code readability. The alternative—remembering when to negate—is error-prone.
 
 ---
 
@@ -353,6 +470,7 @@ After face coordinates are generated (by either `make_uniform_faces()` or `gradi
 ```cpp
 cell_center_coords_.resize(n_cells);
 cell_volumes_.resize(n_cells);
+face_areas_.resize(n_faces, 1.0);  // Initialize all to 1.0 for unit cross-section
 ```
 
 **Step 2: For each cell, compute center**
@@ -412,12 +530,52 @@ A single NaN, negative width, or out-of-order center invalidates the entire disc
 
 ## Geometric Query Methods
 
+### Modern Span Views (C++20)
+
+FvMesh1D provides non-owning views into its data via `std::span`:
+
+```cpp
+[[nodiscard]] std::span<const double> Face_Coords() const noexcept {
+    return face_coords_;
+}
+
+[[nodiscard]] std::span<const double> Cell_Center_Coords() const noexcept {
+    return cell_center_coords_;
+}
+
+[[nodiscard]] std::span<const double> Cell_Volumes() const noexcept {
+    return cell_volumes_;
+}
+```
+
+**Advantages of std::span:**
+
+1. **Zero-copy:** Returns a view into the underlying vector without copying
+2. **Bounds-aware:** Span carries size information, enabling range-for loops and `.size()` queries
+3. **Interoperability:** Functions accepting `std::span<const double>` work seamlessly with any contiguous container
+4. **Safety:** `.at()` on a span is bounds-checked; `.operator[]` is not
+
+**Usage example:**
+```cpp
+FvMesh1D mesh = ...;
+
+// Iterate over all cell centers
+for (double center : mesh.Cell_Center_Coords()) {
+    std::cout << center << "\n";
+}
+
+// Pass to a function accepting span
+void compute_fluxes(std::span<const double> centers) { ... }
+compute_fluxes(mesh.Cell_Center_Coords());
+```
+
 ### Cell and Face Coordinates
 
 ```cpp
 double Face_Coord(FaceId f) const { return face_coords_.at(f); }
 double Cell_Center_Coord(CellId p) const { return cell_center_coords_.at(p); }
 double Cell_Volume(CellId p) const { return cell_volumes_.at(p); }
+double Face_Area(FaceId f) const { return face_areas_.at(f); }
 ```
 
 All use `.at()` for bounds checking, throwing `std::out_of_range` on invalid indices.
@@ -451,9 +609,7 @@ Finite-volume schemes evaluate gradients and fluxes at face locations. Three dis
 Distance from the owner cell center to face `f`:
 
 ```cpp
-double Distance_Owner_face(FaceId f) const {
-    return Cell_Face_Distance(Owner(f), f);
-}
+[[nodiscard]] double Distance_Owner_face(FaceId f) const
 ```
 
 For internal face f, Owner(f) = f - 1. For boundary face 0, Owner(0) = 0.
@@ -464,7 +620,7 @@ Cells and faces:
   [   Cell 0   |   Cell 1   ]
   x_0         f_1           x_1
 
-Distance_Owner_face(f_1) = x_0 - f_1  (distance from cell 0 center to face 1)
+Distance_Owner_face(f_1) = |x_0 - f_1|  (distance from cell 0 center to face 1)
 ```
 
 ### 2. Distance_Neighbour_face(FaceId f)
@@ -472,18 +628,14 @@ Distance_Owner_face(f_1) = x_0 - f_1  (distance from cell 0 center to face 1)
 Distance from the neighbour cell center to an **internal** face:
 
 ```cpp
-double Distance_Neighbour_face(FaceId f) const {
-    if (f == 0 || f >= N_Cells())
-        throw std::out_of_range("Face is not internal");
-    return Cell_Face_Distance(*Neighbour(f), f);
-}
+[[nodiscard]] double Distance_Neighbour_face(FaceId f) const
 ```
 
-Throws for boundary faces (no neighbour to measure to).
+Throws `std::out_of_range` for boundary faces (no neighbour).
 
 **Example:**
 ```
-Distance_Neighbour_face(f_1) = f_1 - x_1  (distance from cell 1 center to face 1)
+Distance_Neighbour_face(f_1) = |f_1 - x_1|  (distance from cell 1 center to face 1)
 ```
 
 ### 3. d_ON(FaceId f)
@@ -491,14 +643,15 @@ Distance_Neighbour_face(f_1) = f_1 - x_1  (distance from cell 1 center to face 1
 Total distance between owner and neighbour centers for an internal face:
 
 ```cpp
-double d_ON(FaceId f) const {
-    return Distance_Owner_face(f) + Distance_Neighbour_face(f);
-}
+[[nodiscard]] double d_ON(FaceId f) const
 ```
 
-**Example:**
-```
-d_ON(f_1) = (x_0 - f_1) + (f_1 - x_1) = x_0 - x_1
+This is the fundamental distance for gradient evaluation:
+
+```cpp
+d_ON(f) = Distance_Owner_face(f) + Distance_Neighbour_face(f)
+        = |x_owner - f| + |f - x_neighbour|
+        = |x_owner - x_neighbour|  (for correctly ordered mesh)
 ```
 
 ### Why These Three Metrics?
@@ -509,9 +662,14 @@ Standard finite-volume gradient estimation uses:
 Gradient at face f ≈ (Φ_neighbour - Φ_owner) / d_ON(f)
 ```
 
-If you need the owner-side gradient contribution:
+If you need the owner-side gradient contribution alone:
 ```
 Flux from owner = k × (Φ_owner - Φ_face) / Distance_Owner_face(f)
+```
+
+If you need the neighbour-side contribution alone:
+```
+Flux to neighbour = k × (Φ_face - Φ_neighbour) / Distance_Neighbour_face(f)
 ```
 
 Each metric serves a specific purpose in the FV discretization; having all three available avoids error-prone re-derivation in solver code.
@@ -538,7 +696,7 @@ class NavierStokesSolver {
     
     NavierStokesSolver(const geometry::Domain1D& domain, std::size_t n_cells)
         : mesh_(domain, n_cells),
-          face_coords_(mesh_.Face_Coords())  // bind to mesh's data
+          face_coords_(mesh_.Face_Coords())  // bind to mesh's data via span
     {}
 };
 ```
@@ -548,6 +706,37 @@ If a mesh could be reassigned (via `operator=`), the reference would become inva
 Copy construction is allowed for convenience (e.g., storing a mesh in a container), but it creates a new independent mesh with its own data—no aliasing concerns.
 
 Move construction swaps the three vectors with an rvalue, efficiently transferring ownership to a new FvMesh1D. A moved-from mesh is empty (all vectors cleared), and querying it throws `std::logic_error`.
+
+---
+
+## Debugging: Print_Details()
+
+```cpp
+void Print_Details(std::ostream& output) const
+```
+
+Prints a human-readable table of face and cell-center coordinates with computed volumes:
+
+**Example output:**
+```
+FvMesh1D Geometry Details
+=========================
+Domain bounds: [0.000000, 10.000000]
+Cells (N):     20
+Faces (N+1):   21
+
+Cell    Face[p]          Center[p]        Face[p+1]        Volume (dx)
+   0    0.000000         0.084503         0.169006         1.690060e-01
+   1    0.169006         0.388881         0.608755         4.397495e-01
+   2    0.608755         0.996894         1.385033         7.762784e-01
+  ...
+```
+
+This output is essential for validating mesh geometry:
+- Check that face coordinates are strictly increasing
+- Check that cell centers are strictly interior to their bounding faces
+- Check that cell widths are positive and reasonable relative to domain length
+- Identify anomalies (NaN, Inf, repeated values, ordering problems)
 
 ---
 
@@ -589,10 +778,23 @@ int main() {
     std::size_t f = 10;
     std::cout << "\nFace " << f << ":\n"
               << "  Coordinate: " << mesh.Face_Coord(f) << "\n"
+              << "  Area: " << mesh.Face_Area(f) << "\n"
               << "  Owner cell: " << mesh.Owner(f) << "\n";
     if (auto nb = mesh.Neighbour(f)) {
         std::cout << "  Neighbour cell: " << *nb << "\n";
-        std::cout << "  Distance owner-neighbour: " << mesh.d_ON(f) << "\n";
+        std::cout << "  Distance owner-face: " << mesh.Distance_Owner_face(f) << "\n";
+        std::cout << "  Distance neighbour-face: " << mesh.Distance_Neighbour_face(f) << "\n";
+        std::cout << "  Distance owner-neighbour (d_ON): " << mesh.d_ON(f) << "\n";
+        std::cout << "  Unit normal (e_ON): " << mesh.e_ON(f) << "\n";
+        std::cout << "  Surface vector (Sf): " << mesh.Sf(f) << "\n";
+        std::cout << "  Surface vector (owner perspective): " << mesh.Sf_Owner(f) << "\n";
+        std::cout << "  Surface vector (neighbour perspective): " << mesh.Sf_Neighbour(f) << "\n";
+    }
+    
+    // Modern span iteration
+    std::cout << "\nCell volumes (via span):\n";
+    for (auto [i, vol] : std::views::enumerate(mesh.Cell_Volumes())) {
+        std::cout << "  Cell " << i << ": " << vol << "\n";
     }
     
     // Print full mesh table
@@ -614,21 +816,16 @@ x=5.0 is in cell 7
 
 Face 10:
   Coordinate: 7.814726
+  Area: 1.000000
   Owner cell: 9
   Neighbour cell: 10
-  Distance owner-neighbour: 2.198614
-
-FvMesh1D Geometry Details
-=========================
-Domain bounds: [0.000000, 10.000000]
-Cells (N):     20
-Faces (N+1):   21
-
-Cell    Face[p]          Center[p]        Face[p+1]        Volume (dx)
-   0    0.000000         0.084503         0.169006         1.690060e-01
-   1    0.169006         0.388881         0.608755         4.397495e-01
-   2    0.608755         0.996894         1.385033         7.762784e-01
-  ...
+  Distance owner-face: 0.945823
+  Distance neighbour-face: 0.253091
+  Distance owner-neighbour (d_ON): 1.198914
+  Unit normal (e_ON): 1.000000
+  Surface vector (Sf): 1.000000
+  Surface vector (owner perspective): 1.000000
+  Surface vector (neighbour perspective): -1.000000
 ```
 
 ---

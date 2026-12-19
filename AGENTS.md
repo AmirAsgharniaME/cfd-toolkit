@@ -36,10 +36,24 @@ The current `FvMesh1D` move constructor does not transfer the new `face_areas_` 
 
 # Implementation conventions
 
-- Follow the existing module's style: namespaces generally use `cfd` and lower-case components, class names such as `FvMesh1D` use mixed case, and file names use lower-case underscores. Method naming varies; preserve the local interface rather than imposing a new convention. Headers generally use `#pragma once`, `cfd/...` includes, and forward declarations where appropriate. Document non-obvious contracts with the existing `///` or `//` style.
+- Namespaces generally use `cfd` and lower-case components, class names such as `FvMesh1D` use mixed case, and file names use lower-case underscores. Headers generally use `#pragma once`, `cfd/...` includes, and forward declarations where appropriate.
 - Preserve value ownership through standard containers and RAII. `Field1D` stores values in `std::vector` and exposes `std::span` views; `operator[]` is unchecked and `at()` checks bounds. Its supported value types and location tags are restricted and explicitly instantiated in `src/field/field1d/field1d.cpp`.
 - Fields and `FvMatrix1D` hold mesh references: keep the mesh alive and do not move it while referenced. Fields reject temporary meshes and require the same mesh object for assignment and arithmetic. `FvMesh1D` is constructible by copy or move but is not assignable. Preserve const accessors, reference semantics, and existing `[[nodiscard]]` and `noexcept` contracts.
 - Follow existing validation: invalid inputs generally throw `std::invalid_argument`, invalid indices throw `std::out_of_range`, and unrepresentable numerical contributions can throw `std::overflow_error`. Maintain documented exception guarantees; for example, `Source1D::Apply` validates all contributions before modifying the matrix.
+
+## C++ code naming and organization convention
+
+This convention is mandatory for all new C++ code. Preserve existing names and naming conventions when modifying existing code; do not rename existing interfaces solely to conform. Do not mix conventions in the same file or across files for new code.
+
+- **Private member variables:** Use lowercase snake_case with a trailing underscore, such as `cell_center_coords_`, `cell_volumes_`, `face_coords_`, and `face_areas_`. The trailing underscore identifies private state.
+- **Public member functions:** Use PascalCase with underscores separating logical word groups, such as `Start_Coord()`, `End_Coord()`, `Cell_Center_Coord(CellId p)`, `Cell_Face_Distance(CellId p, FaceId f)`, `Distance_Owner_face(FaceId f)`, `Sf_Owner(FaceId f)`, and `N_Cells()`. Mathematical and count abbreviations may retain their established spelling.
+- **Internal helper functions:** Use lowercase snake_case and place new internal helpers in anonymous namespaces, for example `make_uniform_faces()`, `build_cell_geometry()`, and `make_faces()`.
+- **Public free functions:** In named namespaces, use PascalCase, with underscores where useful for clarity in multi-word operations, such as `Convert_R_To_r` and `Make_Faces`.
+- **Type aliases and enums:** Use PascalCase, such as `CellId`, `FaceId`, and `GradingType`.
+- **Function parameters and local variables:** Use lowercase snake_case, such as `n_cells`, `exponents`, `cell_width`, and `cell_count`. Do not use a trailing underscore for parameters.
+- **Constructors:** Match the class name exactly, such as `FvMesh1D(...)`.
+- **Header organization:** Declare public methods and class-private members and methods in `.hpp` files. A header may have a corresponding `.cpp` implementation; header-only inline methods may be defined in the header, while non-inline public methods are declared in the header and defined in the `.cpp` file.
+- **Comments and documentation:** Preserve existing comment styles and structures. Give new public methods brief descriptive comments or `///` documentation, and comment non-obvious logic in internal helpers.
 
 # Finite-volume contracts
 
