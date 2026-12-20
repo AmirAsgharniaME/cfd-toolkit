@@ -1,4 +1,4 @@
-# Grading Mathematics: Theory and Derivation
+# Grading1D Mathematics: Theory and Derivation
 
 **Mathematical foundations, numerical algorithms, and physical motivation for 1D mesh grading**
 

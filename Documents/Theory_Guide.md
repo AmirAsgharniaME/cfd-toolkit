@@ -590,557 +590,552 @@ One-dimensional domains support all mutation operations: updating both bounds, u
 
 ---
 
-# Section 8: Computational Mesh
+# 8. Computational Mesh in the CFD Toolkit
 
-## 8.1 Finite-Volume Mesh: Discretizing the Continuum
+## 8.1 Overview of Mesh Construction
 
-In Section 7, we introduced the **computational domain**—a bounded spatial region $[x_0, x_1]$ representing the physical extent of our problem. The domain is a continuous geometric object; it contains infinitely many points and admits no notion of discrete storage or computation.
+The **computational mesh** is the discrete representation of the continuous domain. Where the domain (Section 7) specifies the geometric bounds and properties of the problem region, the mesh partitions that region into a finite collection of **control volumes** (cells) over which the integral transport equation is approximated and solved.
 
-To solve the integral form of the transport equation numerically, we must **discretize** this continuum into a finite collection of **control volumes** (cells), each representing a small but finite region of the domain. This discrete structure is called the **computational mesh**.
+### 8.1.1 What is a Computational Mesh?
 
-### Mesh as a Partitioning
+A finite-volume mesh achieves three essential functions:
 
-A finite-volume mesh partitions the domain into $N$ non-overlapping cells:
+1. **Partitioning**: Divides the domain into $N$ non-overlapping cells $\Omega_p$, $p = 0, 1, \ldots, N-1$
+2. **Geometric storage**: Precomputes and stores cell centers, volumes, face positions, and areas
+3. **Topological connectivity**: Encodes which cells are neighbors, which faces are boundaries, and the direction conventions for flux computation
+
+### 8.1.2 Cell-Centered Storage
+
+Field variables (temperature $T$, concentration $c$, velocity $\mathbf{u}$) are stored at **cell centers** $\mathbf{x}_p$, the representative point within each control volume $\Omega_p$:
 
 $$
-[x_0, x_1] = \bigcup_{p=0}^{N-1} \Omega_p
+\phi_p \approx \frac{1}{|\Omega_p|} \int_{\Omega_p} \phi(\mathbf{x}) \, dV
+$$
+
+This **cell-centered** approach is natural for the integral form of the transport equation, where conservation is enforced on each cell individually.
+
+### 8.1.3 Face-Based Flux Computation
+
+Fluxes are computed on **faces**—the geometric surfaces separating adjacent cells. The key efficiency principle is:
+
+> **Flux is computed once per face, not twice per cell pair.**
+
+In a **cell-based** loop, each internal face would be visited twice (once from each neighbor), doubling the cost and risking sign inconsistencies. In the **face-based** loop:
+
+```
+for each internal face f:
+    compute flux_f once
+    add +flux_f to owner cell's balance
+    add -flux_f to neighbor cell's balance
+
+for each boundary face f:
+    apply boundary condition
+    add flux to boundary-adjacent cell
+```
+
+This design guarantees **conservation by construction**: flux out of one cell equals flux into its neighbor, with opposite sign.
+
+### 8.1.4 Mesh Properties
+
+The toolkit constructs **structured meshes** in one, two, and three dimensions:
+
+- **1D**: Line segments; $N$ cells bounded by $N+1$ faces
+- **2D**: Rectangles; cells arranged in a 2D grid; Cartesian tensor-product of 1D meshes
+- **3D**: Rectangular boxes; Cartesian tensor-product of three 1D meshes
+
+Along each coordinate direction, cell spacing can be:
+
+- **Uniform**: All cells equal width
+- **Non-uniform (graded)**: Cell widths follow a geometric progression to match physical scales (boundary layers, shear regions, shocks)
+
+### 8.1.5 Snapshot Design
+
+The mesh captures a **snapshot** of the domain geometry at construction time:
+
+- Domain bounds are read once during mesh construction
+- Face coordinates, cell centers, volumes, and areas are computed and stored
+- The mesh **does not** track the original domain object
+
+**Key consequence:** Mutations to the domain after mesh construction do not affect previously-constructed meshes. This eliminates synchronization bugs and allows multiple independent meshes to coexist.
+
+---
+
+## 8.2 One-Dimensional Mesh (1D)
+
+The simplest and most pedagogically transparent mesh implementation is in one spatial dimension. Many CFD problems—heat conduction, 1D advection-diffusion, pipe flow—are inherently 1D or reduced to 1D for validation and debugging.
+
+### 8.2.1 Introduction to 1D Mesh: Domain to Discrete Cells
+
+#### Reference to Domain1D
+
+In Section 7, we introduced the **Domain1D** object, which specifies:
+
+- Lower bound: $x_0$
+- Upper bound: $x_1$
+- Domain length: $L = x_1 - x_0$
+
+The domain is a continuous geometric object; it defines which points are "inside" and which are "outside," but contains no discrete information.
+
+To solve the integral transport equation numerically over this domain, we must discretize it. A **one-dimensional finite-volume mesh** partitions the domain into $N$ cells:
+
+$$
+[x_0, x_1] = \bigcup_{p=0}^{N-1} \Omega_p, \quad \Omega_p = [x_f^p, x_f^{p+1}]
 $$
 
 where:
-- $\Omega_p$ is the **cell** (control volume) with index $p$
-- Cells do not overlap: $\Omega_p \cap \Omega_q = \emptyset$ for $p \neq q$ (except at shared boundaries of measure zero)
-- Cell interiors cover the entire domain
+- $x_f^p$ is the **left face** of cell $p$
+- $x_f^{p+1}$ is the **right face** of cell $p$
+- Cell faces satisfy: $x_f^0 = x_0$ and $x_f^N = x_1$
 
-Each cell $\Omega_p$ is bounded by **faces**—geometric surfaces where fluxes are computed. In one dimension, a face is simply a point; in higher dimensions, faces are line segments (2D) or polygons (3D).
+#### Face and Cell Numbering
 
-### Cell-Centered Storage
-
-Field variables (temperature, velocity, concentration) are stored at the **cell center** $\mathbf{x}_p$, a representative point within $\Omega_p$. The value $\phi_p$ represents the average or point value of $\phi$ over the cell:
-
-$$
-\phi_p \approx \frac{1}{|\Omega_p|} \int_{\Omega_p} \phi \, dV
-$$
-
-This **cell-centered** approach differs from node-based methods (finite elements, finite differences), where values are stored at vertices or grid points. Cell-centered storage is natural for conservative finite-volume methods because:
-- Cells are the fundamental integration volumes in the integral transport equation
-- Conservation is enforced directly on each cell
-- Fluxes between cells are well-defined without interpolation ambiguity
-
----
-
-## 8.2 Why Face-Based Discretization?
-
-Before detailing the mesh structure, we address a fundamental design choice: should flux computations iterate over **cells** or over **faces**?
-
-### Cell-Based Approach (Traditional)
-
-In a cell-based formulation:
-1. Loop over all cells $p = 0, 1, \ldots, N-1$
-2. For each cell, identify its bounding faces
-3. For each face, compute the flux contribution to cell $p$
-4. Accumulate flux contributions into the cell's balance equation
-
-**Problem:** When two adjacent cells share a face, the flux across that face is computed **twice**—once for each cell. This doubles the computational cost and introduces potential inconsistencies:
-- If the flux computation involves interpolation or gradient reconstruction, slight differences in the two evaluations can violate conservation
-- Maintaining sign consistency (flux out of one cell = flux into the neighbor) requires careful bookkeeping
-
-### Face-Based Approach (Modern FVM)
-
-In a face-based formulation:
-1. Loop over all **internal faces** $f = 1, 2, \ldots, N-1$ (faces shared by two cells)
-2. For each face, compute the flux **once**
-3. Add the flux contribution to both adjacent cells with appropriate signs
-4. Treat boundary faces separately (loop over $f = 0$ and $f = N$)
-
-**Advantages:**
-- **Flux computed once per face:** Factor-of-two speedup for flux-intensive operations (gradient reconstruction, limiter evaluation)
-- **Automatic conservation:** Since the same flux value is added to both cells (with opposite signs), conservation is guaranteed by construction
-- **Unambiguous orientation:** Each face has a designated **normal direction** independent of which cell we are currently processing
-- **Natural boundary treatment:** Boundary faces (with only one adjacent cell) are handled separately, making boundary conditions explicit
-- **Extension to unstructured meshes:** In 2D/3D, faces are irregular polygons, and cell-based iteration becomes unwieldy
-
-The face-based approach is used by OpenFOAM, SU2, and most modern CFD codes. It is the foundation of our toolkit's discretization strategy.
-
----
-
-## 8.3 One-Dimensional Mesh Structure
-
-### Face and Cell Numbering
-
-Consider a one-dimensional domain $[x_0, x_1]$ discretized into $N$ cells. The mesh consists of:
-- **$N+1$ faces**: $f = 0, 1, 2, \ldots, N$
-- **$N$ cells**: $p = 0, 1, 2, \ldots, N-1$
-
-Each cell $p$ occupies the interval $[x_f^p, x_f^{p+1}]$, bounded by faces $f = p$ (left face) and $f = p+1$ (right face):
+Faces are indexed $f = 0, 1, 2, \ldots, N$, while cells are indexed $p = 0, 1, 2, \ldots, N-1$:
 
 ```
 Domain: [x₀, x₁]
 
 Faces:     f=0        f=1        f=2        f=3              f=N
            |          |          |          |                |
-           x₀                                                 x₁
+           x₀         x_f^1      x_f^2      x_f^3            x₁
            
 Cells:        [  p=0  |  p=1   |   p=2   | ··· |  p=N-1  ]
 ```
 
-**Key observations:**
-1. Face $f=0$ is the **lower boundary** (left endpoint $x_0$)
-2. Face $f=N$ is the **upper boundary** (right endpoint $x_1$)
-3. Faces $f=1, 2, \ldots, N-1$ are **internal faces** (shared by two cells)
-4. Cell $p$ is bounded by faces $p$ and $p+1$
+**Classification:**
+- **Boundary faces**: $f = 0$ (lower boundary) and $f = N$ (upper boundary)
+- **Internal faces**: $f = 1, 2, \ldots, N-1$ (shared by two cells)
 
-### Internal vs. Boundary Faces
+**Key relationship:**
+- Cell $p$ is bounded by faces $f = p$ and $f = p+1$
+- Face $f \in \{1, \ldots, N-1\}$ separates cell $p = f-1$ (owner) from cell $p = f$ (neighbor)
 
-The distinction between internal and boundary faces is fundamental:
+#### Cell Center and Volume
 
-**Internal face** $f \in \{1, 2, \ldots, N-1\}$:
-- Shared by two cells: cell $p=f-1$ (lower-indexed) and cell $p=f$ (higher-indexed)
-- Flux across this face contributes to both cells' balance equations
-- Flux is computed from interior field values using gradient approximation
+For each cell $p$:
 
-**Boundary face** $f \in \{0, N\}$:
-- Adjacent to only one cell: cell $p=0$ (for $f=0$) or cell $p=N-1$ (for $f=N$)
-- Flux is determined by the **boundary condition** (Dirichlet, Neumann, Robin, or mixed)
-- May involve prescribed values, external gradients, or coupled physics at the boundary
-
-This classification enables the face-based loop structure:
-```
-for f = 1 to N-1:  // Internal faces
-    compute flux from adjacent cells
-    add to cell[f-1] and cell[f]
-
-for f in {0, N}:   // Boundary faces
-    apply boundary condition
-    add to cell[0] or cell[N-1]
-```
-
----
-
-## 8.4 Owner and Neighbour Convention
-
-To implement face-based discretization, we must designate **which cell is on which side** of each face. This is encoded in the **owner-neighbour relationship**.
-
-### Definitions
-
-For an internal face $f \in \{1, 2, \ldots, N-1\}$:
-
-- **Owner cell**: The cell with the **lower index**, $O(f) = f - 1$
-- **Neighbour cell**: The cell with the **higher index**, $N(f) = f$
-
-For example:
-- Face $f=1$: owner = cell 0, neighbour = cell 1
-- Face $f=2$: owner = cell 1, neighbour = cell 2
-- Face $f=k$: owner = cell $k-1$, neighbour = cell $k$
-
-**Why this choice?** 
-- In a structured 1D mesh with cells numbered left-to-right, the owner is naturally the cell to the left (lower $x$-coordinate) and the neighbour is to the right (higher $x$-coordinate)
-- This convention generalizes to unstructured meshes (2D/3D) where "left" and "right" have no geometric meaning, but "lower index" and "higher index" remain well-defined
-
-### Role in Flux Computation
-
-The owner-neighbour relationship determines:
-
-1. **Flux direction convention**: The face normal vector points **from owner to neighbour**
-2. **Upwinding**: For advection schemes, the upwind direction is determined by the velocity sign relative to the owner → neighbour direction
-3. **Gradient evaluation**: The gradient at the face is approximated as:
-   $$
-   \left. \frac{\partial \phi}{\partial x} \right|_f \approx \frac{\phi_N - \phi_O}{d_{ON}}
-   $$
-   where $d_{ON}$ is the distance between the owner and neighbour cell centers
-
-**Example:**
-
-Consider three cells with temperature distribution:
-
-```
-Cell 0: T₀ = 300 K  |  Cell 1: T₁ = 400 K  |  Cell 2: T₂ = 350 K
-        Face 0            Face 1                   Face 2            Face 3
-     (boundary)         (internal)               (internal)       (boundary)
-```
-
-**At face $f=1$:**
-- Owner = cell 0 ($T_O = 300$ K)
-- Neighbour = cell 1 ($T_N = 400$ K)
-- Gradient: $(T_N - T_O) / d_{01} = (400 - 300) / d_{01} > 0$ (temperature increases from owner to neighbour)
-- Diffusive flux (from Fourier's law): $q = -k \nabla T$ points from high to low temperature, i.e., **from neighbour to owner** (into cell 0, out of cell 1)
-
-**At face $f=2$:**
-- Owner = cell 1 ($T_O = 400$ K)
-- Neighbour = cell 2 ($T_N = 350$ K)
-- Gradient: $(T_N - T_O) / d_{12} = (350 - 400) / d_{12} < 0$
-- Diffusive flux points **from owner to neighbour** (out of cell 1, into cell 2)
-
-The owner-neighbour convention provides an **unambiguous reference frame** for all flux calculations, independent of the physical direction of the flux.
-
----
-
-## 8.5 Face Orientation and Surface Vectors
-
-### Normal Vector Convention
-
-Each face $f$ has an associated **surface normal vector** $\mathbf{S}_f$ that:
-1. Points **from the owner cell to the neighbour cell**
-2. Has magnitude equal to the face area
-
-In one dimension:
-- Direction: Always $+\hat{x}$ (since owner is lower-indexed, hence spatially to the left)
-- Magnitude: Face area $A_f$ (typically 1.0 for unit cross-sectional area)
-- Result: $\mathbf{S}_f = A_f \, \hat{x} = 1.0 \, \hat{x}$ for 1D meshes with unit cross-section
-
-**Why encode both direction and magnitude?**
-- In 2D/3D, the face area and orientation are both geometric properties that vary between faces
-- Combining them into a single vector $\mathbf{S}_f$ simplifies flux formulas: $\text{flux} = \mathbf{j} \cdot \mathbf{S}_f$ automatically includes the area factor
-
-### Owner and Neighbour Perspectives
-
-A single face connects two cells, but each cell perceives the face differently:
-
-- **From the owner's perspective**: The face is an **outflow boundary** (normal points **outward**)
-  - $\mathbf{S}_f^{\text{owner}} = \mathbf{S}_f$ (points away from owner, toward neighbour)
-
-- **From the neighbour's perspective**: The face is an **inflow boundary** (normal points **inward**)
-  - $\mathbf{S}_f^{\text{neighbour}} = -\mathbf{S}_f$ (points into neighbour, away from owner)
-
-This sign flip is **automatic** when assembling the system matrix: a flux term $\mathbf{j} \cdot \mathbf{S}_f$ appears with a **positive sign** in the owner's balance equation (flux leaving the cell) and a **negative sign** in the neighbour's equation (flux entering the cell).
-
-**Flux conservation identity:**
-
-$$
-\text{Flux out of owner} = -(\text{Flux into neighbour})
-$$
-
-This guarantees that the total flux across the face sums to zero when both cells are considered—an exact conservation property.
-
-### Distance Metrics
-
-For gradient and flux computations, we need geometric distances:
-
-1. **$d_{ON}$**: Distance between owner and neighbour cell centers
-   $$
-   d_{ON} = |\mathbf{x}_N - \mathbf{x}_O|
-   $$
-
-2. **$\mathbf{e}_{ON}$**: Unit vector from owner to neighbour
-   $$
-   \mathbf{e}_{ON} = \frac{\mathbf{x}_N - \mathbf{x}_O}{d_{ON}}
-   $$
-   In 1D: $\mathbf{e}_{ON} = +1$ (always points in $+\hat{x}$ direction)
-
-3. **$d_f^O$**: Distance from owner center to face $f$
-4. **$d_f^N$**: Distance from neighbour center to face $f$
-
-These distances appear in gradient approximations and interpolation weights. For uniform meshes, $d_f^O = d_f^N = \Delta x / 2$, but for graded meshes, they differ.
-
-**Example: Gradient at a face**
-
-Using central differencing:
-$$
-\left. \frac{\partial \phi}{\partial x} \right|_f = \frac{\phi_N - \phi_O}{d_{ON}}
-$$
-
-This approximation is second-order accurate for smooth fields: truncation error $\mathcal{O}(\Delta x^2)$.
-
----
-
-## 8.6 Mesh Geometry: Centers, Volumes, and Areas
-
-### Cell Center
-
-The **cell center** $\mathbf{x}_p$ is the representative point where field values are stored. For a one-dimensional cell $[x_f^p, x_f^{p+1}]$, the center is typically the geometric midpoint:
-
+**Cell center** (geometric midpoint):
 $$
 x_p = \frac{x_f^p + x_f^{p+1}}{2}
 $$
 
-**Why the midpoint?**
-- Minimizes truncation error for central-difference gradient approximations
-- Symmetric placement ensures that interpolation from cell centers to faces has balanced weights
-- For arbitrary non-uniform cells, the midpoint is well-defined and stable under IEEE 754 arithmetic (via `std::midpoint()`)
-
-**Alternative definitions** (not used in this toolkit):
-- Volume-weighted centroid (identical to midpoint in 1D)
-- Area-weighted centroid (relevant in 2D/3D for irregular cells)
-
-### Cell Volume
-
-The **cell volume** $V_p$ is the integral measure of the cell:
-
-$$
-V_p = \int_{\Omega_p} dV
-$$
-
-In one dimension with unit cross-sectional area:
-
+**Cell volume** (1D width):
 $$
 V_p = x_f^{p+1} - x_f^p = \Delta x_p
 $$
 
-This is simply the **cell width**. For a mesh with $N$ cells spanning $[x_0, x_1]$:
-
+**Consistency check:**
 $$
 \sum_{p=0}^{N-1} V_p = x_1 - x_0 = L \quad \text{(total domain length)}
 $$
 
-### Face Area
+---
 
-The **face area** $A_f$ is the surface measure of face $f$. In one dimension:
+### 8.1.2 Mesh Discretization Strategies: Uniform vs. Graded
+
+A one-dimensional mesh can be constructed using two primary strategies:
+
+#### Strategy 1: Uniform Mesh
+
+All cells have equal width:
 
 $$
-A_f = 1.0 \quad \text{(unit cross-sectional area)}
+\Delta x_p = \frac{L}{N} \quad \text{for all } p
 $$
 
-This assumes that the domain has uniform cross-section in the transverse directions (like a uniform pipe or channel). For variable cross-sections (e.g., a conical nozzle), $A_f$ would vary with position.
+**Advantages:**
+- Simplest to construct and understand
+- Symmetric treatment of all regions
+- Good for smooth solutions or baseline studies
 
-### Storage and Reuse
+**Disadvantages:**
+- Wastes resolution in smooth regions
+- Under-resolves regions of rapid variation
+- May require excessive cell count for acceptable accuracy
 
-The mesh stores cell centers, volumes, and face areas in parallel arrays:
+**Use case:** Uniform flow, gradual changes, convergence studies.
 
-```
-face_coords[f]        : x-coordinate of face f       (N+1 values)
-cell_centers[p]       : x-coordinate of cell p       (N values)
-cell_volumes[p]       : Volume (width) of cell p     (N values)
-face_areas[f]         : Area of face f               (N+1 values)
-```
+#### Strategy 2: Non-Uniform (Graded) Mesh
 
-**Why precompute?**
-- Geometric queries are frequent: every flux evaluation, every residual computation
-- Precomputed values are **exact** (computed once using high-precision arithmetic) and **consistent** (same value every query)
-- Avoids recomputation overhead in tight loops
+Cell widths are non-uniform, tailored to the expected solution structure:
+
+$$
+\Delta x_0 < \Delta x_1 < \cdots \text{ (or other patterns)}
+$$
+
+**Advantages:**
+- Concentrates resolution where it is needed (boundary layers, shear zones, shocks)
+- Same accuracy with fewer cells → reduced computational cost
+- Reflects physical length scales
+
+**Disadvantages:**
+- More complex to construct and reason about
+- Requires knowledge of where to refine
+- Can introduce numerical errors if grading is too aggressive
+
+**Use case:** Boundary layers, shear layers, shock waves, multi-scale phenomena.
 
 ---
 
-## 8.7 Mesh Grading: Adapting to Physical Scales
+### 8.1.3 Grading Strategy: Geometric Progression and Face Coordinates
 
-### Motivation: Non-Uniform Meshes
+#### Motivation: Physical Scales
 
-In many CFD problems, the solution exhibits **disparate length scales**:
+Many CFD problems exhibit disparate length scales:
 
-- **Boundary layers** near walls: Steep velocity gradients confined to thin regions
-- **Shear layers**: Narrow zones of rapid mixing between streams with different velocities
-- **Shock waves**: Abrupt changes in flow properties over distances much smaller than the domain size
-- **Far-field regions**: Smooth, slowly-varying flow that does not require fine resolution
+- **Boundary layers** (e.g., viscous flow near a wall): velocity gradients confined to a thin boundary layer of thickness $\delta \ll L$
+- **Shear layers** (e.g., mixing layer between two streams): narrow region of rapid property change
+- **Shock waves**: abrupt changes in density, pressure, temperature over distances $\Delta x \ll L$
+- **Far-field regions**: smooth, slowly-varying flow that does not require fine resolution
 
-A **uniform mesh** (all cells equal width) is inefficient:
-- Wastes computational resources by over-resolving the far-field
-- Under-resolves critical regions, leading to poor accuracy or non-convergence
+A **uniform mesh** is inefficient: it over-resolves the far-field while under-resolving critical regions.
 
-A **graded mesh** (variable cell width) concentrates resolution where it is needed. This is achieved through a **geometric progression** of cell widths.
+**Example:** Domain $[0, 10]$ with boundary layer of thickness $\delta = 0.1$ at $x = 0$.
 
-### Geometric Progression
+- Uniform mesh with $N = 1000$ cells: cell width $\Delta x = 0.01$; wastes $\approx 900$ cells in the uniform region
+- Graded mesh with $N = 100$ cells: cells near $x = 0$ have $\Delta x \sim 0.001$; cells in uniform region have $\Delta x \sim 0.1$; total cost $10\times$ lower for comparable accuracy
 
-A graded mesh follows a pattern where consecutive cell widths are related by a constant ratio $r$:
+#### Geometric Progression: Constant Ratio
 
-$$
-\Delta x_{p+1} = r \cdot \Delta x_p
-$$
-
-Starting from an initial cell width $\Delta x_0$, this produces:
+A **graded mesh** follows a geometric progression, where consecutive cell widths differ by a constant factor $r$:
 
 $$
-\Delta x_0, \, r \Delta x_0, \, r^2 \Delta x_0, \, \ldots, \, r^{N-1} \Delta x_0
+\Delta x_p = r \cdot \Delta x_{p-1} \quad \Rightarrow \quad \Delta x_p = r^p \Delta x_0
 $$
 
-The **growth factor** $r$ controls the transition rate:
-- $r = 1$: Uniform mesh (all cells equal)
-- $r > 1$: Cells grow in size (refined at the start, coarse at the end)
-- $r < 1$: Cells shrink in size (coarse at the start, refined at the end)
+**Parameters:**
+- $\Delta x_0$: initial cell width (smallest or largest, depending on direction)
+- $r$: **per-cell growth factor** (or ratio between consecutive cells)
+- $N$: total number of cells
 
 **Total expansion ratio** $R$:
 
-Instead of specifying $r$ directly, users typically specify the **total ratio** $R$—the ratio of the largest cell width to the smallest:
+Practitioners often specify the **total ratio** $R$, the ratio of largest to smallest cell width:
 
 $$
 R = \frac{\Delta x_{\max}}{\Delta x_{\min}}
 $$
 
-For a simple progression (e.g., Forward grading), $R = r^{N-1}$.
+For a simple progression (Forward), $R = r^{N-1}$, so:
+
+$$
+r = R^{1/(N-1)}
+$$
 
 **Example:**
 
-Domain $[0, 1]$, $N = 5$ cells, $R = 10$ (Forward grading):
+Domain $[0, 1]$, $N = 5$ cells, Forward grading with $R = 10$:
 
 ```
-Cell widths:  0.0416, 0.0738, 0.1312, 0.2334, 0.5200
-Ratio:        0.5200 / 0.0416 ≈ 12.5 ≈ 10  (within floating-point precision)
+r = 10^(1/4) ≈ 1.778
+
+Δx₀ = 1 × (1 - r) / (1 - r^N) × ... ≈ 0.0416
+Δx₁ ≈ 0.0416 × 1.778 ≈ 0.074
+Δx₂ ≈ 0.074 × 1.778 ≈ 0.131
+Δx₃ ≈ 0.131 × 1.778 ≈ 0.233
+Δx₄ ≈ 0.233 × 1.778 ≈ 0.415
+
+Check: Δx₄ / Δx₀ ≈ 0.415 / 0.0416 ≈ 10.0 ✓
+Check: Σ ΔxΚ ≈ 0.894 ≈ 1.0 ✓ (within floating-point rounding)
 ```
 
-### Grading Patterns
+#### Grading Types: Five Patterns
 
-The toolkit supports five grading strategies, each tailored to specific physical scenarios:
+The toolkit provides five grading patterns, each tailored to specific physics:
 
-1. **Uniform**: All cells equal width ($R = 1$)
-   - Use: Baseline problems, convergence studies, uniform flow
+**1. Uniform** ($R = 1$)
+```
+|--|--|--|--|  (all equal)
+```
+- Growth factor: $r = 1$
+- Use: baseline problems, convergence studies
 
-2. **Forward**: Cells grow from start to end ($r > 1$)
-   ```
-   |--|----|----|------|  (fine → coarse)
-   ```
-   - Use: Boundary layer at inlet, flow entering from lower boundary
+**2. Forward** ($r > 1$, monotonic increase)
+```
+|--|----|----|------|  (fine → coarse, left-to-right)
+```
+- Cells start small, grow toward the right
+- Use: boundary layer at inlet ($x = x_0$), or any left-boundary phenomenon
 
-3. **Backward**: Cells shrink from start to end ($r < 1$)
-   ```
-   |------|----|----|--|  (coarse → fine)
-   ```
-   - Use: Boundary layer at outlet, flow exiting at upper boundary
+**3. Backward** ($r < 1$, monotonic decrease)
+```
+|------|----|----|--|  (coarse → fine, left-to-right)
+```
+- Cells start large, shrink toward the right
+- Use: boundary layer at outlet ($x = x_1$), or any right-boundary phenomenon
 
-4. **BothEnds**: Refined at both boundaries, coarse in the middle
-   ```
-   |--|----|----|--|  (symmetric V-shape)
-   ```
-   - Use: Channel flow with walls at both ends, boundary layers at both surfaces
+**4. BothEnds** (symmetric, V-shaped)
+```
+|--|---|-----|---|--|  (fine at x₀ and x₁, coarse at center)
+```
+- Refined at both boundaries, coarse in the middle
+- Symmetric about the domain midpoint
+- Use: channel flow with walls at both boundaries, boundary layers at both surfaces
 
-5. **Center**: Refined at the center, coarse at boundaries
-   ```
-   |------|----|----|--|  (symmetric Λ-shape)
-   ```
-   - Use: Interior shear layer, shock wave, flame front at domain center
+**5. Center** (symmetric, Λ-shaped)
+```
+|-----|---|--|-|---|  (coarse at x₀ and x₁, fine at center)
+```
+- Coarse at boundaries, refined in the middle
+- Symmetric about the domain midpoint
+- Use: interior shear layer, shock wave, flame front at domain center
 
-Each pattern is defined by an **exponent sequence** that determines the relative weight of each cell. The mathematical details are beyond the scope of this theory guide (see `GRADING1D_MATHEMATICS.md` for derivations).
+**Decision matrix:**
 
-**Physical guidance:**
-- Choose the pattern based on **where gradients are expected**
-- Use $R = 2$ to $5$ for mild refinement, $R = 10$ to $100$ for strong refinement
-- Avoid extreme ratios ($R > 1000$) unless absolutely necessary—they can introduce numerical errors
+| Grading Type | Physics | Example |
+|---|---|---|
+| Uniform | No preferred length scale | Smooth uniform flow |
+| Forward | Boundary layer at $x = x_0$ | Inlet boundary layer |
+| Backward | Boundary layer at $x = x_1$ | Outlet refinement |
+| BothEnds | Walls at both surfaces | Channel, Couette flow |
+| Center | Interior phenomenon | Shear layer, shock |
+
+#### Face Coordinates: The Core Task
+
+The **central task** of mesh grading is to compute face coordinates $x_f^0, x_f^1, \ldots, x_f^N$ from:
+
+1. Domain bounds: $x_0$, $x_1$
+2. Number of cells: $N$
+3. Grading type and expansion ratio: (type, $R$)
+
+Once face coordinates are known, all other mesh properties (cell centers, volumes, areas) follow deterministically.
+
+**Computational workflow:**
+
+```
+Input: domain [x₀, x₁], N cells, grading type, ratio R
+  ↓
+Step 1: Convert total ratio R → per-cell growth factor r
+  ↓
+Step 2: Generate normalized face coordinates ξ ∈ [0, 1]
+  (geometric progression or weighted pattern)
+  ↓
+Step 3: Map normalized ξ to physical coordinates x_f = x₀ + ξ(x₁ - x₀)
+  ↓
+Output: face coordinates [x_f^0, x_f^1, ..., x_f^N]
+```
+
+This workflow is implemented in the `Grading1D` class (Section 8.1.4).
 
 ---
 
-## 8.8 Mesh Construction and Immutability
+### 8.1.4 Grading Mathematics and Implementation Strategy
 
-### Two Construction Modes
+#### Why Geometric Progression?
 
-The `FvMesh1D` class provides two constructors corresponding to the most common use cases:
+The choice of geometric progression is not arbitrary. It arises naturally from the physics and numerics of CFD:
 
-**1. Uniform mesh:**
+**1. Preserves aspect ratio for anisotropic meshes:**
+
+In multi-dimensional problems, boundary layers have thickness $\delta$ but extent $\ell_\parallel \gg \delta$ in the parallel direction. To maintain mesh quality (cells nearly cubic rather than thin slivers), the refinement in the wall-normal direction must follow a smooth, gradual progression. Geometric progression achieves this.
+
+**2. Minimizes interpolation error:**
+
+When reconstructing gradients at cell faces (Section 9), truncation error depends on the variation in cell spacing. Smooth, monotonic variations minimize this error. Geometric progression is the smoothest monotonic variation.
+
+**3. Relates to physical boundary layers:**
+
+The thickness of a viscous boundary layer grows as $\delta \propto \sqrt{\nu x}$. A geometric mesh with appropriate ratio $R$ approximates this growth.
+
+#### Conversion: Total Ratio $R$ → Per-Cell Factor $r$
+
+Users specify the **total ratio** $R$ (intuitive: "I want the coarsest cell 100× wider than the finest"). The toolkit converts this to per-cell ratio $r$ using:
+
+For **Forward** grading (monotonic increase from $p=0$ to $p=N-1$):
+
+$$
+r = R^{1/(N-1)}
+$$
+
+For **BothEnds** and **Center** patterns (symmetric), the conversion is more involved because the progression is not purely geometric. See [GRADING1D_MATHEMATICS.md](/Documents/Mesh_CPP/Mesh1D/GRADING1D_MATHEMATICS.md) for details.
+
+**Key insight:** The conversion ensures that regardless of the number of cells $N$, an expansion ratio $R = 10$ produces a comparable mesh quality. This makes $R$ a **invariant specification**—independent of discretization resolution.
+
+#### Generating Normalized Face Coordinates
+
+The mesh generation process creates **normalized** face positions $\xi_f \in [0, 1]$, where $\xi_f^0 = 0$ and $\xi_f^N = 1$.
+
+For **Forward** grading:
+
+$$
+\xi_p = \sum_{j=0}^{p-1} \frac{\Delta x_j}{L} = \sum_{j=0}^{p-1} r^j (1-r) / (1 - r^N)
+$$
+
+This is a **geometric series** with closed form:
+
+$$
+\xi_p = \frac{1 - r^p}{1 - r^N}
+$$
+
+**Mapping to physical coordinates:**
+
+$$
+x_f^p = x_0 + \xi_p (x_1 - x_0)
+$$
+
+#### Numerical Stability Considerations
+
+Computing geometric progressions involves:
+- Powers of $r$ (can overflow for large $N$ and $r > 1$, or underflow for $r < 1$)
+- Geometric series sums (susceptible to cancellation error when $r \approx 1$)
+
+The `Grading1D::Make_Faces()` function employs numerically stable algorithms:
+
+1. **Avoid explicit powers**: Accumulate ratios iteratively
+2. **Use stable summation**: Kahan summation or compensated arithmetic for series
+3. **Validate closed-form equivalents**: Check that normalized coordinates sum to domain length
+
+(See `Grading1D_CPP.md` for implementation details.)
+
+---
+
+### 8.1.5 FvMesh1D Implementation: From Faces to Mesh
+
+#### Two Construction Modes
+
+The `FvMesh1D` class provides two constructors:
+
+**Constructor 1: Uniform mesh**
 ```cpp
-FvMesh1D(const Domain1D& domain, std::size_t n_cells)
+FvMesh1D(const Domain1D& domain, std::size_t n_cells);
 ```
-- All cells have equal width $\Delta x = L / N$
-- Simplest and most efficient for homogeneous problems
 
-**2. Graded mesh:**
+All cells have equal width $\Delta x = L / N$.
+
+**Constructor 2: Graded mesh**
 ```cpp
 FvMesh1D(const Domain1D& domain, std::size_t n_cells,
-         GradingType type, double grading_ratio)
+         GradingType type, double expansion_ratio);
 ```
-- Cell widths follow a geometric progression
-- `type` selects the refinement pattern (Uniform, Forward, Backward, BothEnds, Center)
-- `grading_ratio` is the total expansion ratio $R$
 
-**Example:**
+Cell widths follow a geometric progression; `type` selects the refinement pattern; `expansion_ratio` is the total ratio $R$.
+
+#### Internal Workflow
+
+Upon construction, the mesh performs:
+
+1. **Face coordinate generation**
+   - If uniform: $x_f^p = x_0 + p \cdot L / N$
+   - If graded: Call `Grading1D::Make_Faces()` to generate face coordinates using the specified pattern
+
+2. **Cell geometry computation**
+   - Cell centers: $x_p = (x_f^p + x_f^{p+1}) / 2$
+   - Cell volumes: $V_p = x_f^{p+1} - x_f^p$
+
+3. **Face property computation**
+   - Face areas: $A_f = 1.0$ (unit cross-section in 1D)
+
+4. **Topological setup**
+   - For each internal face $f$: owner = $f-1$, neighbor = $f$
+   - Mark boundary faces: $f = 0$ and $f = N$
+
+5. **Storage allocation**
+   - Parallel arrays: `face_coords`, `cell_centers`, `cell_volumes`, `face_areas`
+   - Topological maps: ownership, boundary flags
+
+#### Immutability and Snapshot Design
+
+Once constructed, the mesh is **immutable**:
+- Geometry cannot be modified
+- Domain mutations do not propagate to the mesh
+- Multiple queries always return consistent values
+
+This design eliminates bugs from partially-updated states and allows independent mesh queries from multiple threads.
+
+#### Mesh API: Geometric and Topological Queries
+
+**Size queries:**
 ```cpp
-Domain1D channel(0.0, 10.0);  // [0, 10] meters
-
-// Uniform mesh: 100 cells of equal width 0.1 m
-FvMesh1D mesh_uniform(channel, 100);
-
-// Graded mesh: 50 cells, boundary layers at both ends
-FvMesh1D mesh_graded(channel, 50, GradingType::BothEnds, 20.0);
-//                                    └─ R = 20: boundary cells are 20× finer than center
+std::size_t N_Cells() const;              // Number of cells
+std::size_t N_Internal_Faces() const;    // = N - 1
+std::size_t N_Boundary_Faces() const;    // = 2 (always in 1D)
 ```
 
-### Mesh as a Snapshot
-
-The mesh captures a **snapshot** of the domain geometry at construction time:
-- Face coordinates are computed and stored
-- Cell centers, volumes, and areas are derived from these faces
-- The mesh **does not** track the original domain object
-
-**Implications:**
-1. **Immutability**: After construction, the mesh geometry cannot change. This eliminates bugs from partially-updated or inconsistent states.
-
-2. **Domain independence**: Modifying the domain after mesh construction does not affect the mesh. If the domain changes, construct a new mesh.
-
-3. **Mesh-domain decoupling**: Multiple meshes can reference the same conceptual domain, or different domains, without interference.
-
-This design follows the principle: **construct once, query many times**. Geometric data is precomputed at construction and reused throughout the simulation.
-
-### Internal Representation
-
-The mesh stores four parallel vectors:
-
-```
-face_coords[f]      : Position of face f                  (N+1 values)
-cell_centers[p]     : Position of cell center p           (N values)
-cell_volumes[p]     : Volume (width) of cell p            (N values)
-face_areas[f]       : Area of face f (1.0 in 1D)          (N+1 values)
+**Coordinate queries:**
+```cpp
+double Face_Coord(std::size_t f) const;           // x_f^p
+double Cell_Center_Coord(std::size_t p) const;   // x_p
 ```
 
-**Why vectors?**
-- Contiguous memory layout → cache-friendly access during flux loops
-- Random access by index → $O(1)$ query time
-- Parallel arrays → consistent indexing (cell $p$ is bounded by faces $p$ and $p+1$)
+**Geometric queries:**
+```cpp
+double Cell_Volume(std::size_t p) const;    // V_p = Δx_p
+double Face_Area(std::size_t f) const;      // A_f = 1.0
+```
+
+**Topological queries:**
+```cpp
+std::size_t Owner(std::size_t f) const;                        // Owner cell
+std::optional<std::size_t> Neighbour(std::size_t f) const;   // Neighbor (if internal)
+bool Is_Boundary_Face(std::size_t f) const;
+bool Is_Internal_Face(std::size_t f) const;
+```
+
+**Distance and orientation:**
+```cpp
+double d_ON(std::size_t f) const;              // Distance owner → neighbor centers
+double Distance_Owner_to_Face(std::size_t f) const;
+double Distance_Neighbor_to_Face(std::size_t f) const;
+```
 
 ---
 
-## 8.9 Mesh API: Querying Geometry and Topology
+## 8.2 Two-Dimensional Mesh (2D)
 
-The mesh provides a comprehensive API for discretization algorithms. Here we summarize the key categories (detailed signatures are in the C++ implementation documentation):
+**[To be developed in a future revision]**
 
-### Size Queries
-- `N_Cells()`: Number of cells ($N$)
-- `N_Internal_Faces()`: Number of internal faces ($N - 1$)
-- `N_Boundary_Faces()`: Number of boundary faces (always 2 in 1D)
+The 2D mesh will extend the 1D structure to rectangular cells in the $x$-$y$ plane. It is constructed as a **tensor product** of two independent 1D meshes (one for $x$, one for $y$), allowing independent grading specifications in each direction. Key additions:
 
-### Coordinate Queries
-- `Face_Coord(f)`: Position of face $f$
-- `Cell_Center_Coord(p)`: Position of cell center $p$
-
-### Geometric Queries
-- `Cell_Volume(p)`: Volume (width) of cell $p$
-- `Face_Area(f)`: Area of face $f$
-
-### Topological Queries
-- `Owner(f)`: Owner cell of face $f$
-- `Neighbour(f)`: Neighbour cell of face $f$ (returns `std::optional` for boundary faces)
-- `Is_Boundary_Face(f)`: Check if face $f$ is on the domain boundary
-- `Is_Internal_Face(f)`: Check if face $f$ connects two cells
-
-### Distance and Orientation Queries
-- `d_ON(f)`: Distance between owner and neighbour centers
-- `e_ON(f)`: Unit vector from owner to neighbour
-- `Sf(f)`: Surface vector (direction and area)
-- `Sf_Owner(f)`, `Sf_Neighbour(f)`: Signed surface vectors for each cell's perspective
-- `Distance_Owner_face(f)`, `Distance_Neighbour_face(f)`: Distances from cell centers to face
-
-These queries form the building blocks for discretization schemes (Section 9) and boundary condition implementations (Section 10).
+- Two-cell ownership/neighbor relationships (cell $(i, j)$ has up to 4 neighbors)
+- Face orientation in 2D (normal vector $\mathbf{n}$ varies by face type)
+- Mesh quality metrics (aspect ratio, skewness)
 
 ---
 
-## 8.10 Summary and Forward Look
+## 8.3 Three-Dimensional Mesh (3D)
 
-### Key Concepts Introduced
+**[To be developed in a future revision]**
 
-1. **Finite-volume mesh**: Partitioning of the domain into control volumes (cells)
-2. **Face-based discretization**: Fluxes computed once per face, not twice per cell pair
-3. **Owner-neighbour relationship**: Unambiguous orientation for flux computation
-4. **Face orientation**: Normal vector points from owner to neighbour; flux sign convention
-5. **Mesh geometry**: Precomputed cell centers, volumes, and face areas
-6. **Mesh grading**: Geometric progression of cell widths to match physical scales
-7. **Mesh immutability**: Geometry fixed at construction; snapshot design
+The 3D mesh extends to rectangular boxes in $x$-$y$-$z$. Constructed as a tensor product of three 1D meshes. Key additions:
+
+- Three-cell ownership (cell $(i,j,k)$ has up to 6 neighbors)
+- Face classification (x-faces, y-faces, z-faces)
+- Volume-averaged properties and face interpolation in 3D
+
+---
+
+## 8.4 Summary and Forward Look
+
+### Key Concepts (1D)
+
+1. **Domain discretization**: Partitioning $[x_0, x_1]$ into $N$ cells bounded by $N+1$ faces
+2. **Face-based flux computation**: One computation per face; conservation automatic
+3. **Cell-centered storage**: Field values at cell centers; integral averages represented pointwise
+4. **Geometric progression**: Smooth, monotonic cell-width variation via constant per-cell ratio $r$
+5. **Five grading patterns**: Uniform, Forward, Backward, BothEnds, Center—each suited to specific physics
+6. **Face coordinates**: Central computational task; from domain bounds + ratio $R$ → physical $x_f^p$
+7. **Mesh immutability**: Snapshot design; geometry fixed at construction
 
 ### Pedagogical Flow
 
 We have now completed the geometric foundations:
 
-- **Section 7 (Domain)**: Specified the continuous spatial extent $[x_0, x_1]$
-- **Section 8 (Mesh)**: Partitioned the domain into discrete cells and faces
+- **Section 7 (Domain)**: Defined continuous spatial extent and properties
+- **Section 8 (Mesh)**: Partitioned the domain into discrete cells, faces, and topology
 
-The next sections will use this mesh to discretize the governing equations:
+The next sections will use the mesh to discretize the integral transport equation:
 
 - **Section 9**: Spatial discretization schemes (gradients, interpolation, face fluxes)
 - **Section 10**: Boundary conditions (Dirichlet, Neumann, Robin)
-- **Section 11**: Time integration methods (explicit and implicit)
-- **Section 12**: Worked examples (heat diffusion, species transport)
+- **Section 11**: Time integration (explicit and implicit methods)
+- **Section 12**: Worked examples (heat diffusion, species transport with C++ code)
 
 ### Implementation References
 
-Detailed implementation documentation is provided in separate files:
+For detailed implementation documentation:
 
-- **FvMesh1D Class**: `Mesh1D_CPP.md` — API reference, construction details, internal data layout
-- **Grading Mathematics**: `GRADING1D_MATHEMATICS.md` — Derivation of geometric progressions, ratio conversion formulas, numerical stability analysis
-- **Grading API**: `Grading1D_CPP.md` — `Convert_R_To_r()` and `Make_Faces()` function documentation
-- **Grading Patterns**: `Grading_Type_CPP.md` — Physical motivation and decision matrix for each pattern
+- **Mesh1D_CPP.md**: `FvMesh1D` class API, construction details, internal storage layout
+- **GRADING1D_MATHEMATICS.md**: Geometric progression derivations, ratio conversion, numerical stability
+- **Grading1D_CPP.md**: `Grading1D` functions—`Convert_R_To_r()`, `Make_Faces()`, pattern generation
+- **Grading_Type_CPP.md**: Enumeration of five grading patterns; physical motivation and decision matrix
 
 ---
-
-**Next: Section 9 — Spatial Discretization Schemes**
