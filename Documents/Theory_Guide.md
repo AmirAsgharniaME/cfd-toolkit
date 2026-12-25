@@ -606,7 +606,7 @@ A finite-volume mesh achieves three essential functions:
 
 ### 8.1.2 Cell-Centered Storage
 
-Field variables (temperature $T$, concentration $c$, velocity $\mathbf{u}$) are stored at **cell centers** $\mathbf{x}_p$, the representative point within each control volume $\Omega_p$:
+Field variables (temperature $T$, concentration $c$, velocity $\mathbf{u}$) are stored at **cell centers** $\mathbf{x}^c_p$, the representative point within each control volume $\Omega_p$:
 
 $$
 \phi_p \approx \frac{1}{|\Omega_p|} \int_{\Omega_p} \phi(\mathbf{x}) \, dV
@@ -679,13 +679,13 @@ The domain is a continuous geometric object; it defines which points are "inside
 To solve the integral transport equation numerically over this domain, we must discretize it. A **one-dimensional finite-volume mesh** partitions the domain into $N$ cells:
 
 $$
-[x_0, x_1] = \bigcup_{p=0}^{N-1} \Omega_p, \quad \Omega_p = [x_f^p, x_f^{p+1}]
+[x_0, x_1] = \bigcup_{p=0}^{N-1} \Omega_p, \quad \Omega_p = [x_p, x_{p+1}]
 $$
 
 where:
-- $x_f^p$ is the **left face** of cell $p$
-- $x_f^{p+1}$ is the **right face** of cell $p$
-- Cell faces satisfy: $x_f^0 = x_0$ and $x_f^N = x_1$
+- $x_p$ is the **left face** of cell $p$
+- $x_{p+1}$ is the **right face** of cell $p$
+- The face with $f=0$ sits at the lower domain bound $x_0$; the face with $f=N$ sits at the upper bound $x_1$.
 
 #### Face and Cell Numbering
 
@@ -696,7 +696,7 @@ Domain: [x₀, x₁]
 
 Faces:     f=0        f=1        f=2        f=3              f=N
            |          |          |          |                |
-           x₀         x_f^1      x_f^2      x_f^3            x₁
+           x₀         x_1        x_2        x_3              x₁
            
 Cells:        [  p=0  |  p=1   |   p=2   | ··· |  p=N-1  ]
 ```
@@ -715,12 +715,12 @@ For each cell $p$:
 
 **Cell center** (geometric midpoint):
 $$
-x_p = \frac{x_f^p + x_f^{p+1}}{2}
+x^c_p = \frac{x_p + x_{p+1}}{2}
 $$
 
 **Cell volume** (1D width):
 $$
-V_p = x_f^{p+1} - x_f^p = \Delta x_p
+V_p = x_{p+1} - x_p = \Delta x_p
 $$
 
 **Consistency check:**
@@ -826,16 +826,16 @@ $$
 Domain $[0, 1]$, $N = 5$ cells, Forward grading with $R = 10$:
 
 ```
-r = 10^(1/4) ≈ 1.778
+r = 10^(1/4) ≈ 1.7783
 
-Δx₀ = 1 × (1 - r) / (1 - r^N) × ... ≈ 0.0416
-Δx₁ ≈ 0.0416 × 1.778 ≈ 0.074
-Δx₂ ≈ 0.074 × 1.778 ≈ 0.131
-Δx₃ ≈ 0.131 × 1.778 ≈ 0.233
-Δx₄ ≈ 0.233 × 1.778 ≈ 0.415
+Δx₀ = (1 - r) / (1 - r^N) ≈ 0.04637
+Δx₁ ≈ 0.04637 × 1.7783 ≈ 0.08247
+Δx₂ ≈ 0.08247 × 1.7783 ≈ 0.14665
+Δx₃ ≈ 0.14665 × 1.7783 ≈ 0.26078
+Δx₄ ≈ 0.26078 × 1.7783 ≈ 0.46374
 
-Check: Δx₄ / Δx₀ ≈ 0.415 / 0.0416 ≈ 10.0 ✓
-Check: Σ ΔxΚ ≈ 0.894 ≈ 1.0 ✓ (within floating-point rounding)
+Check: Δx₄ / Δx₀ ≈ 0.46374 / 0.04637 ≈ 10.0 ✓
+Check: Σ Δx_p = 1.0 ✓
 ```
 
 #### Grading Types: Five Patterns
@@ -891,7 +891,7 @@ The toolkit provides five grading patterns, each tailored to specific physics:
 
 #### Face Coordinates: The Core Task
 
-The **central task** of mesh grading is to compute face coordinates $x_f^0, x_f^1, \ldots, x_f^N$ from:
+The **central task** of mesh grading is to compute face coordinates $\{x_f\}_{f=0}^{N}$ from:
 
 1. Domain bounds: $x_0$, $x_1$
 2. Number of cells: $N$
@@ -909,9 +909,9 @@ Step 1: Convert total ratio R → per-cell growth factor r
 Step 2: Generate normalized face coordinates ξ ∈ [0, 1]
   (geometric progression or weighted pattern)
   ↓
-Step 3: Map normalized ξ to physical coordinates x_f = x₀ + ξ(x₁ - x₀)
+Step 3: Map normalized ξ_f to physical coordinates x_f = x₀ + ξ_f(x₁ - x₀)
   ↓
-Output: face coordinates [x_f^0, x_f^1, ..., x_f^N]
+Output: face coordinates [x_0, x_1, ..., x_N]
 ```
 
 This workflow is implemented in the `Grading1D` class (Section 8.1.4).
@@ -952,24 +952,24 @@ For **BothEnds** and **Center** patterns (symmetric), the conversion is more inv
 
 #### Generating Normalized Face Coordinates
 
-The mesh generation process creates **normalized** face positions $\xi_f \in [0, 1]$, where $\xi_f^0 = 0$ and $\xi_f^N = 1$.
+The mesh generation process creates **normalized** face positions $\xi_f \in [0, 1]$, where $\xi_0 = 0$ and $\xi_N = 1$.
 
 For **Forward** grading:
 
 $$
-\xi_p = \sum_{j=0}^{p-1} \frac{\Delta x_j}{L} = \sum_{j=0}^{p-1} r^j (1-r) / (1 - r^N)
+\xi_f = \sum_{j=0}^{f-1} \frac{\Delta x_j}{L} = \sum_{j=0}^{f-1} r^j (1-r)/(1-r^N)
 $$
 
 This is a **geometric series** with closed form:
 
 $$
-\xi_p = \frac{1 - r^p}{1 - r^N}
+\xi_f = \frac{1 - r^f}{1 - r^N}
 $$
 
 **Mapping to physical coordinates:**
 
 $$
-x_f^p = x_0 + \xi_p (x_1 - x_0)
+x_f = x_0 + \xi_f (x_1 - x_0)
 $$
 
 #### Numerical Stability Considerations
@@ -1014,12 +1014,12 @@ Cell widths follow a geometric progression; `type` selects the refinement patter
 Upon construction, the mesh performs:
 
 1. **Face coordinate generation**
-   - If uniform: $x_f^p = x_0 + p \cdot L / N$
+   - If uniform: $x_f = x_0 + f \cdot L / N$
    - If graded: Call `Grading1D::Make_Faces()` to generate face coordinates using the specified pattern
 
 2. **Cell geometry computation**
-   - Cell centers: $x_p = (x_f^p + x_f^{p+1}) / 2$
-   - Cell volumes: $V_p = x_f^{p+1} - x_f^p$
+   - Cell centers: $x^c_p = (x_p + x_{p+1}) / 2$
+   - Cell volumes: $V_p = x_{p+1} - x_p$
 
 3. **Face property computation**
    - Face areas: $A_f = 1.0$ (unit cross-section in 1D)
@@ -1052,8 +1052,8 @@ std::size_t N_Boundary_Faces() const;    // = 2 (always in 1D)
 
 **Coordinate queries:**
 ```cpp
-double Face_Coord(std::size_t f) const;           // x_f^p
-double Cell_Center_Coord(std::size_t p) const;   // x_p
+double Face_Coord(std::size_t f) const;           // x_f
+double Cell_Center_Coord(std::size_t p) const;   // x^c_p
 ```
 
 **Geometric queries:**
@@ -1112,7 +1112,7 @@ The 3D mesh extends to rectangular boxes in $x$-$y$-$z$. Constructed as a tensor
 3. **Cell-centered storage**: Field values at cell centers; integral averages represented pointwise
 4. **Geometric progression**: Smooth, monotonic cell-width variation via constant per-cell ratio $r$
 5. **Five grading patterns**: Uniform, Forward, Backward, BothEnds, Center—each suited to specific physics
-6. **Face coordinates**: Central computational task; from domain bounds + ratio $R$ → physical $x_f^p$
+6. **Face coordinates**: Central computational task; from domain bounds + ratio $R$ → physical $x_f$
 7. **Mesh immutability**: Snapshot design; geometry fixed at construction
 
 ### Pedagogical Flow
