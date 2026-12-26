@@ -1,0 +1,397 @@
+# GradingType: Cell-Width Distribution Strategy
+
+> **C++ implementation References**
+>   - `GradingType enum class` — [grading_type.hpp](/include/cfd/mesh/grading_type.hpp)
+
+`GradingType` names — without quantifying — the spatial pattern by which cell widths vary across a one-dimensional domain; the grading ratio and the coordinate transformation that realise the pattern are the responsibility of the code that consumes the value.
+
+## How to Read This Document
+
+| Layer | Question it answers | Section |
+|---|---|---|
+| **Physics** | How is resolution distributed across a flow domain, and which flow features force each distribution? | [§1](#1-physics-where-resolution-must-be-concentrated) |
+| **Mathematics** | What set is this, which monotonicity and symmetry properties define its elements, and what does the set deliberately leave undetermined? | [§2](#2-mathematics-a-finite-set-of-monotonicity-classes) |
+| **C++** | How is that set represented in code, and why is it an `enum class : std::uint8_t` with these five enumerators? | [§3](#3-c-implementation-the-pattern-names-in-code) |
+
+---
+
+# 1. Physics: Where Resolution Must Be Concentrated
+
+## 1.1 The object named by this file
+
+A finite-volume mesh divides a domain into cells, and a cell is only as informative as its width. `GradingType` answers exactly one physical question: **in which part of the domain must the cells be small?** It is a name for a resolution pattern, not a resolution value and not a mesh. Five patterns are named because five qualitatively different flow situations recur in CFD: gradients concentrated at one boundary, at both boundaries, in the interior, or nowhere in particular (§1.3).
+
+The type is dimension-agnostic by design: the same pattern can be applied along one or more coordinate directions of a mesh, and this file records only the pattern, not the direction to which it is applied (§1.5).
+
+## 1.2 Why a uniform mesh is not enough
+
+The physical fields of a CFD problem — velocity, pressure, temperature, species — have gradients that are not distributed uniformly over the domain. Three situations dominate:
+
+1. **Boundary layers.** At a no-slip wall the normal velocity gradient is steep and confined to a thin region whose thickness scales with $\mathrm{Re}^{-1/2}$ (laminar) or $\mathrm{Re}^{-1/5}$ (turbulent). Resolving it with uniform cells sized for the layer would place cells of the same size in the far field, where the field is nearly linear.
+2. **Inlets and outlets.** Gradients grow or are imposed at a boundary — a developing boundary layer downstream of an inlet, a prescribed profile at an inlet plane, a recirculation zone at an outlet.
+3. **Interior layers.** A free shear layer, a mixing layer, a jet or a flame front stands in the interior of the domain, with nearly uniform flow on both sides.
+
+Because the cell count required by a uniform mesh to resolve the thinnest of these scales grows as the domain-to-layer thickness ratio, the cost of a uniform mesh is set by the smallest scale anywhere in the domain. A graded mesh spends cells where the field varies and coarsens where it does not; for a boundary-layer problem the saving in cell count is typically one to two orders of magnitude at comparable accuracy.
+
+## 1.3 The five physical situations
+
+Each enumerator corresponds to one placement of the fine region. In the table, "start" and "end" are the two domain boundaries; the distinction between them is geometric, not physical — the flow may run in either sense (§1.4).
+
+| Pattern | Fine region | Cell width along the domain | Physical driver | Typical application |
+|---|---|---|---|---|
+| `Uniform` | none | constant | no scale separation; a baseline | validation, grid-convergence studies, fully developed pipe flow far from inlet effects |
+| `Forward` | start boundary | increasing monotonically | gradients prescribed or generated at the start: inlet profile, boundary layer growing from a start wall, a source region | developing boundary layer over a flat plate; channel inlet region |
+| `Backward` | end boundary | decreasing monotonically | gradients imposed at the end: outlet plane, end wall, an outflow region with expected recirculation | channel outlet region; nozzle exit |
+| `BothEnds` | both boundaries | smallest at both ends, largest in the interior, symmetric | a wall boundary layer on each of two opposite boundaries | channel flow between parallel walls; cavity; duct |
+| `Center` | interior | smallest in the interior, largest at both boundaries, symmetric | a shear or mixing layer, a jet, a wake core or a flame front away from walls | free shear layer between two streams; symmetric impinging jet; flame front |
+
+The two symmetric patterns (`BothEnds`, `Center`) are required by geometry, not by a flow assumption: a distribution that is fine at both walls of a channel is the only one consistent with two identical boundary layers, and the same argument fixes `Center` for an interior layer standing in the middle of the domain.
+
+## 1.4 What this file does not describe
+
+`GradingType` is a **name**, and the following are deliberately outside it:
+
+- **The grading ratio.** How much wider the coarsest cell is than the finest is a numerical parameter, chosen per problem; the enum does not carry it (§2.6).
+- **The coordinate transformation.** Which function of the logical index produces the face coordinates — a geometric progression in width, a stretched-coordinate map, a hyperbolic tangent — is an implementation choice of the mesh generator.
+- **The cell count.** The number of cells is independent of the pattern; the same pattern can be applied with ten or ten thousand cells.
+- **The direction of application.** "Forward" means start → end along the direction in which the generator sweeps the domain. Whether that direction coincides with the flow direction is the caller's decision, and this file makes no assumption about flow direction: a channel with its inlet at the end of the coordinate range is a `Backward` case.
+- **The boundaries themselves.** The endpoints of the domain are not named, stored or checked here; the domain type owns them (§3.8).
+- **The mesh.** No object is created, no array is allocated, no face coordinate exists at this stage.
+
+## 1.5 A strategy name, not a mesh
+
+The header states the intent in one sentence: *"This dimension-agnostic strategy type names the spatial pattern of cell sizes. A mesh generator may apply the pattern along one or more coordinate directions; the enum itself does not prescribe a grading ratio or a particular coordinate transformation."* Two consequences follow for the physical reading:
+
+1. **One value, several directions.** A two- or three-dimensional mesh may apply the same pattern along more than one direction; nothing in this file restricts the pattern to a single axis.
+2. **Resolution allocation is a separate step.** Deciding *where* the cells are small (this file) and computing *how small* and *where exactly* (the grading algorithm) are distinct responsibilities, and the boundary between them is drawn at this type.
+
+---
+
+# 2. Mathematics: A Finite Set of Monotonicity Classes
+
+## 2.1 The set
+
+The type denotes the set
+
+$$\mathcal{G} = \{\, \text{Uniform},\ \text{Forward},\ \text{Backward},\ \text{BothEnds},\ \text{Center} \,\}, \qquad |\mathcal{G}| = 5 .$$
+
+It is finite, ordered only by declaration (§2.7), and has no arithmetic structure: the elements are not numbers and are not added, compared or averaged (§2.8).
+
+## 2.2 Formalisation of a cell-width distribution
+
+Let a domain be partitioned into $N$ cells indexed $p = 0, \dots, N-1$ in order from the start boundary to the end boundary, with cell widths
+
+$$h_p = x^c_{p+1} - x^c_p \quad \text{equivalently} \quad h_p = \xi_{p+1} - \xi_p, \qquad h_p > 0 .$$
+
+A *grading pattern* is a statement about the sequence $(h_0, \dots, h_{N-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in §2.3. Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class (§2.6).
+
+## 2.3 The elements as properties of the width sequence
+
+| Element | Property of $(h_0, \dots, h_{N-1})$ | Formal statement |
+|---|---|---|
+| `Uniform` | all widths equal | $h_p = h$ for all $p$; $h_p / h_q = 1$ |
+| `Forward` | non-decreasing, and not constant | $h_0 \le h_1 \le \dots \le h_{N-1}$, with $h_0 < h_{N-1}$ |
+| `Backward` | non-increasing, and not constant | $h_0 \ge h_1 \ge \dots \ge h_{N-1}$, with $h_0 > h_{N-1}$ |
+| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $h_p = h_{N-1-p}$ for all $p$, with $h_p$ non-decreasing for $p < N/2$ and non-increasing for $p \ge N/2$ |
+| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $h_p = h_{N-1-p}$ for all $p$, with $h_p$ non-increasing for $p < N/2$ and non-decreasing for $p \ge N/2$ |
+
+`Forward` and `Backward` are the two orientations of one monotone class: reversing the index, $h_p \mapsto h_{N-1-p}$, interchanges them. `BothEnds` and `Center` are the two orientations of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
+
+The symmetry in the last two rows is an involution on the index set,
+
+$$\sigma(p) = N - 1 - p, \qquad \sigma \circ \sigma = \mathrm{id},$$
+
+and the condition is the invariance of $h$ under it, $h \circ \sigma = h$. For $N$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
+
+## 2.4 Invariants
+
+The type has one invariant, in the sense of §2.2 of the documentation rules: a state is valid if and only if it holds a value of the enumerator list.
+
+| ID | Condition | Mathematical content | Consequence of violation |
+|---|---|---|---|
+| V1 | the stored value is one of the five enumerators | $g \in \mathcal{G}$ | a pattern that no consumer can interpret; the value is representable in the underlying type but is not an element of $\mathcal{G}$ (§3.7) |
+| V2 | the pattern is interpreted for one direction at a time | the pattern applies to a single index sequence per application | — the type holds no direction and no per-direction state |
+| V3 | the pattern does not imply a ratio | $r$ is not a function of $g$ | $g$ alone never determines the widths; $N$ and $r$ must be supplied by the consumer (§2.6) |
+
+V1 is the only invariant the language helps to enforce, and only partly: `enum class` prevents implicit conversion from integers, not explicit `static_cast` (§3.7).
+
+## 2.5 What the set deliberately leaves undetermined
+
+An element $g \in \mathcal{G}$ determines the *order* of the widths but not their *values*. The degrees of freedom left open are:
+
+1. **The ratio.** For the monotone classes, the natural one-parameter family is the geometric one,
+   $$h_{p+1} = r\, h_p \quad \Longleftrightarrow \quad h_p = h_0 r^{p}, \qquad r > 0,$$
+   with $r = 1$ the `Uniform` member of the family, and with the ratio convention $R = h_{N-1}/h_0 = r^{N-1}$ for the total ratio over the mesh. Choosing $r$ is a separate decision made by the consumer, from the physics of the layer to be resolved ($\S1.3$).
+2. **The transformation family.** Whether $h_p$ is geometric, or follows a stretched coordinate such as $x = L\,\tanh(\eta)/\tanh(1)$, is not fixed; the classes in §2.3 are satisfied by both.
+3. **The cell count $N$.** Unconstrained by the pattern.
+4. **The ratio convention for the symmetric classes.** For `BothEnds` and `Center` the progression is mirrored, so the ratio applies from the boundary to the centre; how that is expressed in terms of a single parameter is the consumer's convention.
+
+This is not an omission: it is the reason the type can be shared by every grading algorithm in the codebase while each algorithm keeps its own parameterisation.
+
+## 2.6 The elements are names, not numbers
+
+The enumerators have no numerical content. Their underlying values (0–4) record declaration order only and are never the pattern's position in a continuum: `Forward` is not "more" than `Uniform` and the midpoint of `Forward` and `Backward` is meaningless. The set is a finite partition of the qualitative cases, so the correct operations on it are comparison for identity and dispatch, not arithmetic: an element is tested with `==` or a `switch`, and passed to a consumer as a selection.
+
+## 2.7 Representation count
+
+Five values need $\lceil \log_2 5 \rceil = 3$ bits; the smallest standard unsigned type, `std::uint8_t`, provides eight. The representation therefore holds 256 values, of which 5 are enumerators and 251 are unnamed (§3.7). The choice of one byte is an implementation decision discussed at §3.4.
+
+---
+
+# 3. C++ Implementation: The Pattern Names in Code
+
+## 3.1 Location and language level
+
+| Item | Value |
+|---|---|
+| Header | `include/cfd/mesh/grading_type.hpp` |
+| Implementation file | none — the type is header-only |
+| Namespace | `cfd::mesh` |
+| Language level required | C++17 (nested namespace definition `namespace cfd::mesh`; the header also needs `<cstdint>`) |
+
+The header contains no declaration that requires a definition in a translation unit, so there is no `.cpp`. Because the type is a class definition, the one-definition rule permits the identical definition in every translation unit that includes the header; `#pragma once` prevents multiple inclusion within one translation unit.
+
+## 3.2 The header in full
+
+```cpp
+#pragma once
+#include <cstdint>
+namespace cfd::mesh
+{
+
+/// Describes how cell widths are distributed across a mesh domain.
+///
+/// This dimension-agnostic strategy type names the spatial pattern of cell
+/// sizes. A mesh generator may apply the pattern along one or more coordinate
+/// directions; the enum itself does not prescribe a grading ratio or a
+/// particular coordinate transformation.
+enum class GradingType : std::uint8_t
+{
+    /// Use equal-width cells throughout the domain.
+    ///
+    /// The cell width is constant from one boundary to the other, giving
+    /// uniform spatial resolution with no preferential clustering.
+    Uniform,
+
+    /// Cluster cells at the domain start and expand toward the end.
+    ///
+    /// Cell widths increase monotonically from the start boundary toward the
+    /// end boundary. This provides finer resolution near the start, for
+    /// example near an inlet or a wall where steep solution gradients are
+    /// expected, while using progressively coarser cells downstream.
+    Forward,
+
+    /// Cluster cells at the domain end and expand toward the start.
+    ///
+    /// Cell widths decrease monotonically from the start boundary toward the
+    /// end boundary. This provides progressively finer resolution approaching
+    /// the end, for example near an outlet or a wall where steep solution
+    /// gradients are expected.
+    Backward,
+
+    /// Cluster cells symmetrically at both domain boundaries.
+    ///
+    /// Cell widths are smallest near the start and end boundaries and grow
+    /// toward a maximum near the domain center. The mirrored distribution is
+    /// commonly used for wall-bounded flows, such as channel flow, when strong
+    /// gradients near both walls require fine near-wall resolution.
+    BothEnds,
+
+    /// Cluster cells symmetrically around the domain center.
+    ///
+    /// Cell widths are smallest near the center and grow toward both domain
+    /// boundaries, where they are largest. This mirrored distribution is
+    /// useful for shear layers and mixing layers when the strongest gradients
+    /// are expected in the interior and the outer regions can use coarser
+    /// resolution.
+    Center
+};
+
+}  // namespace cfd::mesh
+```
+
+The comments are the normative description of each element: for `Forward` and `Backward` they state monotonicity in the direction of increasing coordinate, and for `BothEnds` and `Center` they state both symmetry and the location of the extreme width — matching the formal statements of §2.3 element by element.
+
+## 3.3 The map
+
+| C++ element | Physics | Mathematics | Implementation role |
+|---|---|---|---|
+| `namespace cfd::mesh` | — | — | mesh-layer scope; the type belongs with the mesh, not with the domain |
+| `enum class GradingType` | §1.1, §1.5 | §2.1, §2.6 | declares the finite set $\mathcal{G}$ |
+| `: std::uint8_t` | — | §2.7 | fixes the representation at one byte |
+| `Uniform` | §1.3 | §2.3 | $h_p = h$ |
+| `Forward` | §1.3 | §2.3 | $h$ non-decreasing |
+| `Backward` | §1.3 | §2.3 | $h$ non-increasing |
+| `BothEnds` | §1.3, §1.4 | §2.3, §2.5 | mirror-symmetric, minimum at $\partial\Omega$ |
+| `Center` | §1.3 | §2.3, §2.5 | mirror-symmetric, maximum at $\partial\Omega$ |
+| doc comment on the type | §1.4, §1.5 | §2.5 | records the degrees of freedom left to the consumer |
+| doc comment per enumerator | §1.3 | §2.3 | the property of the width sequence, in physical words |
+
+## 3.4 Underlying type `std::uint8_t`
+
+| Aspect | Consequence |
+|---|---|
+| size | 1 byte; five values occupy 3 bits, the other 5 are unused |
+| standard | `std::uint8_t` exists only where an 8-bit unsigned type exists, and is then exactly 8 bits with no padding bits |
+| platform independence | the object size and representation are the same on every platform that has the type (§2.7) |
+| serialisation | a `GradingType` has a stable byte representation, so it can be written to and read from a binary buffer without conversion |
+| no accident of interpretation | the stored scalar cannot be mistaken for a ratio or a cell count, since the type system distinguishes it from `double` and `int` |
+| enumerator values | declaration order gives `Uniform` = 0 … `Center` = 4, all within 0–255 |
+
+The alternative, a `double` or an `int` carrying the same five choices, would allow arithmetic on the pattern and would accept every value of a much larger range; the narrow unsigned type makes the intent explicit and bounds the valid states.
+
+## 3.5 `enum class` rather than plain `enum`
+
+| Property | `enum class` (used here) | plain `enum` |
+|---|---|---|
+| implicit conversion to integer | none | yes — `GradingType::Uniform == 0` compiles |
+| scope | `GradingType::Uniform` only; `Uniform` does not leak into `cfd::mesh` | enumerators injected into the enclosing scope and can collide with other names, e.g. with `Center` |
+| forward declaration | possible | possible only with a fixed underlying type |
+| overload resolution | distinct type, participates as `GradingType` | participates through integer promotion, so overloads can be ambiguous |
+| conversion from an integer | explicit `static_cast` required | implicit |
+
+The scoped form is the reason `switch` on a parameter `GradingType` cannot silently mix with an `int` parameter of an unrelated function, and the reason the enumerator `Center` does not collide with any other `Center` in the namespace.
+
+## 3.6 Values, representation and unnamed states
+
+The enumerators are implicitly numbered from 0 in declaration order. The underlying type holds 256 values, of which 251 are not enumerators. `static_cast<GradingType>(7)` is well-formed for a scoped enumeration with a fixed underlying type: the result has a value that is representable in the underlying type but is not one of the five enumerators (V1, §2.4).
+
+The practical consequences are:
+
+- a `switch (g)` that lists the five enumerators still has no case for an unnamed value; a `default` branch is defensive, not redundant, so that an explicitly cast value is diagnosed rather than passed on;
+- comparisons `g == GradingType::Forward` on unnamed values are `false`, silently — the value is neither rejected nor interpreted;
+- no unnamed value arises from normal use; it requires an explicit `static_cast` or a cast from an unvalidated integer read from input.
+
+Validation of a value arriving from outside the program is therefore the responsibility of the consumer; this header performs no check, which is consistent with it holding no function.
+
+## 3.7 Relationships to other components
+
+This file defines a name that other components consume, and depends on none. What the project documentation records about the consumers:
+
+| Component | Relationship | Note |
+|---|---|---|
+| `Grading1D` | consumes a `GradingType` and the ratio $r$; its documented interface names `Convert_R_To_r()` and `Make_Faces()` for the ratio conversion and the face generation | the mathematical content of §2.3 and §2.5 is realised there; see the project's `Grading1D` documentation |
+| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, the cell count and the ratio | exact signature belongs to the `FvMesh1D` documentation |
+| `Domain1D` | supplies the endpoints; the mesh constructor takes a snapshot of them | the domain does not pass through this type (§1.4) |
+
+Two statements recorded in the project notes belong to the consumers, not to this file, and are repeated here only to prevent misreading:
+
+1. a grading ratio inconsistent with the pattern — the project note gives `Uniform` with $r \ne 1$ — is rejected by the grading code with `std::invalid_argument`;
+2. changing a `Domain1D` after a mesh is built does not update the mesh, since the mesh took a snapshot of the endpoints at construction.
+
+## 3.8 Design decisions
+
+| Decision | Alternative not taken | Why |
+|---|---|---|
+| `enum class` | plain `enum` | no leak of `Uniform`, `Center`, … into `cfd::mesh`, no implicit integer conversion (§3.5) |
+| fixed underlying type `std::uint8_t` | default `int` | one byte, stable representation, type clearly a selection (§3.4) |
+| the type names the pattern only | a `struct` with pattern and ratio | one responsibility per type; the ratio is a problem parameter, not a strategy (§2.5) |
+| five named cases | a continuous "skew" parameter | the physical situations of §1.3 are qualitatively distinct; a skew parameter would require conventions to name them |
+| no functions | static helpers such as `Is_Symmetric(g)` | a query over five enumerators belongs with the consumer; the header stays declaration-only |
+| no `.cpp` | out-of-line definitions | nothing to define (§3.1) |
+
+## 3.9 Pitfalls and best practices
+
+**Pitfall 1 — using the ordinal as data.**
+
+```cpp
+int k = static_cast<int>(GradingType::BothEnds);   // 3, by declaration order
+// k is not a parameter of the pattern; 3 has no meaning in the mathematics of §2.3
+```
+
+*Best practice:* treat a `GradingType` as an indivisible tag; if a value must cross a serialisation boundary, use the enumerator explicitly and validate on read (V1, §2.4).
+
+**Pitfall 2 — assuming the pattern fixes the ratio.**
+
+```cpp
+GradingType g = GradingType::Forward;
+// g says only that h is non-decreasing; it says nothing about h_{p+1}/h_p (§2.5)
+```
+
+*Best practice:* pass the ratio alongside the pattern, and let the consumer check the combination (§3.7).
+
+**Pitfall 3 — unhandled unnamed value.**
+
+```cpp
+GradingType g = static_cast<GradingType>(7);   // well-formed, not an enumerator
+switch (g) {
+case GradingType::Uniform:  /* … */ break;
+case GradingType::Forward:  /* … */ break;
+case GradingType::Backward: /* … */ break;
+case GradingType::BothEnds: /* … */ break;
+case GradingType::Center:   /* … */ break;
+}   // no branch taken; nothing is reported
+```
+
+*Best practice:* validate values read from input, or add a `default` that reports the value (§3.6).
+
+**Pitfall 4 — reading "Forward" as the flow direction.**
+
+```cpp
+// inlet at x = x₁ and outlet at x = x₀, but the mesh is Forward:
+// fine cells are at x₀, the outlet — not at the inlet (§1.4)
+```
+
+*Best practice:* choose the enumerator from the geometric position of the region to be refined, after checking the span of the coordinate along which the pattern is applied.
+
+## 3.10 Usage examples
+
+Selecting a pattern from the physics:
+
+```cpp
+#include "cfd/mesh/grading_type.hpp"
+
+cfd::mesh::GradingType pattern_for(bool inlet_gradients, bool wall_layers,
+                                   bool interior_layer, bool symmetric)
+{
+    if (wall_layers)
+        return cfd::mesh::GradingType::BothEnds;    // §1.3
+    if (interior_layer)
+        return cfd::mesh::GradingType::Center;      // §1.3
+    if (inlet_gradients)
+        return cfd::mesh::GradingType::Forward;     // §1.3
+    return cfd::mesh::GradingType::Uniform;         // baseline
+}
+```
+
+Comparison and dispatch:
+
+```cpp
+#include <string>
+#include "cfd/mesh/grading_type.hpp"
+
+std::string name(cfd::mesh::GradingType g)
+{
+    switch (g) {
+    case cfd::mesh::GradingType::Uniform:  return "uniform width";
+    case cfd::mesh::GradingType::Forward:  return "fine at start";
+    case cfd::mesh::GradingType::Backward: return "fine at end";
+    case cfd::mesh::GradingType::BothEnds: return "fine at both boundaries";
+    case cfd::mesh::GradingType::Center:   return "fine in the interior";
+    }
+    return "unnamed value";   // reachable only via static_cast (§3.6)
+}
+```
+
+The type is used together with a domain, a cell count and a ratio in mesh construction; the pattern is one argument of that call:
+
+```cpp
+Domain1D channel(0.0, 1.0);                       // the two walls: §1.3, BothEnds
+
+FvMesh1D mesh(
+    channel,                                      // endpoints (snapshotted)
+    100,                                          // N
+    GradingType::BothEnds,                        // where the cells are small
+    3.0                                           // how much smaller: the consumer's r
+);
+```
+
+The parameter list shown is illustrative; the signatures of `FvMesh1D` and of the grading routines are documented with those types, and this file contributes only the third argument.
+
+## Summary
+
+- **Physics:** the type names where in a flow domain resolution must be concentrated — at one boundary, at both, in the interior, or nowhere in particular — because gradients are not uniformly distributed.
+- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(h_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and the cell count open.
+- **C++:** `enum class GradingType : std::uint8_t` in `cfd::mesh`, header-only, no functions and no state; the underlying type makes it one byte and the scoped form makes it a distinct type with no implicit arithmetic.
+
+Key points: the pattern is a name, not a number (V1, §2.4); the ratio $r$ is a separate parameter (§2.5); a value obtained by `static_cast` may be unnamed (§3.6); "Forward" and "Backward" refer to the coordinate direction, not the flow direction (§1.4).
