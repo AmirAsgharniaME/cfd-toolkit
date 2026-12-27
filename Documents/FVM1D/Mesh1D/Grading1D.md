@@ -6,7 +6,7 @@
 
 **Grading1D** is the pair of free functions that turns the grading pattern selected in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) and the interval supplied by [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) into the face coordinates of a one-dimensional mesh, under the constraint that the faces are finite, strictly increasing doubles that start and end exactly on the domain endpoints and enclose a representable centre in every cell. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) consumes that face sequence to assemble the finite-volume mesh.
 
-It implements the mathematical algorithms that convert a high-level grading strategy (Uniform, Forward, Backward, BothEnds, Center) into precise mesh face coordinates. It bridges the gap between user intent (expressed in `GradingType` and total cell-width ratio `R`) and the actual mesh geometry computed in `FvMesh1D` (the direct `FvMesh1D` constructor takes the per-step ratio, not `R`; see §3.11).
+It implements the mathematical algorithms that convert a high-level grading strategy (Uniform, Forward, Backward, BothEnds, Center) into precise mesh face coordinates. It bridges the gap between user intent (expressed in `GradingType` and total cell-width ratio `R`) and the actual mesh geometry computed in `FvMesh1D` (the direct `FvMesh1D` constructor takes the per-step ratio, not `R`; see [Section 3.11](#311-relationships-to-other-components)).
 
 The module handles two critical computational challenges:
 
@@ -17,11 +17,11 @@ The module handles two critical computational challenges:
 
 | Layer | Question it answers | Section |
 |---|---|---|
-| **1. Physics** | What does grading distribute, and why is it constrained this way? | §1 |
-| **2. Mathematics** | What sequences, invariants and arithmetic describe it? | §2 |
-| **3. C++** | How is that description realised in code, and why is each detail there? | §3 |
+| **1. Physics** | What does grading distribute, and why is it constrained this way? | [Section 1](#1-physics-the-distribution-of-resolution) |
+| **2. Mathematics** | What sequences, invariants and arithmetic describe it? | [Section 2](#2-mathematics-geometric-progressions-on-an-interval) |
+| **3. C++** | How is that description realised in code, and why is each detail there? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
-The **map in §3.2** links every C++ element to the paragraph that justifies it. The five pattern names are described in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md), and all grading mathematics needed by this document is contained in §2 below.
+The **map in [Section 3.2](#32-map)** links every C++ element to the paragraph that justifies it. The five pattern names are described in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md), and all grading mathematics needed by this document is contained in [Section 2](#2-mathematics-geometric-progressions-on-an-interval) below.
 
 ---
 
@@ -97,7 +97,7 @@ $$
 h_p = h_{\min}\, r^{e_p}, \qquad R = \frac{h_{\max}}{h_{\min}} = r^{m}, \qquad r = R^{1/m} \quad (m > 0).
 $$
 
-The widths sum to $L$. For the monotone patterns with $r > 1$ this is $L = h_{\min}(r^N - 1)/(r - 1)$, and for $r = 1$ it is $L = N h_{\min}$. All equalities between widths and ratios hold in exact arithmetic; represented widths carry rounding (§2.7).
+The widths sum to $L$. For the monotone patterns with $r > 1$ this is $L = h_{\min}(r^N - 1)/(r - 1)$, and for $r = 1$ it is $L = N h_{\min}$. All equalities between widths and ratios hold in exact arithmetic; represented widths carry rounding ([Section 2.7](#27-floating-point-facts)).
 
 ## 2.3 Exponent patterns and spans
 
@@ -193,7 +193,7 @@ fraction[p] = cumulative_weight[p] / sum_of_all_weights
 coordinate[p] = start + length * fraction[p]
 ```
 
-The map is partial: it is defined only where the invariants of §2.6 hold. Both functions are pure; a failure returns nothing and modifies no argument.
+The map is partial: it is defined only where the invariants of [Section 2.6](#26-invariants) hold. Both functions are pure; a failure returns nothing and modifies no argument.
 
 ## 2.6 Invariants
 
@@ -252,14 +252,14 @@ The header declares the two public functions and their contracts. The `.cpp` hol
 
 ## 3.2 Map
 
-| C++ element | Physics (§1) | Mathematics (§2) | Implementation role |
+| C++ element | Physics ([Section 1](#1-physics-the-distribution-of-resolution)) | Mathematics ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)) | Implementation role |
 |---|---|---|---|
-| `Convert_R_To_r` | stating the contrast (§1.1) | $r = R^{1/m}$, V1–V7 (§2.4) | public conversion of `R` to `r` |
-| `Make_Faces` | placing the faces (§1.1) | weights and faces, V8–V12 (§2.5) | public generator; builds `exponents` and `log_r` |
-| `make_faces` (internal) | face constraints (§1.3) | V13–V17 (§2.5–2.6) | normalise, accumulate, validate |
-| `exponents` | pattern (§1.2) | $e_p$ (§2.3) | `std::vector<long double>` |
-| `max_exponent` | contrast (§1.1) | $m$ (§2.3) | exponent span |
-| `weights`, `weight_sum` | relative widths (§1.1) | $w_p$, $W$ (§2.5) | temporary storage |
+| `Convert_R_To_r` | stating the contrast ([Section 1.1](#11-what-grading-is)) | $r = R^{1/m}$, V1–V7 ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) | public conversion of `R` to `r` |
+| `Make_Faces` | placing the faces ([Section 1.1](#11-what-grading-is)) | weights and faces, V8–V12 ([Section 2.5](#25-face-generation-as-a-partial-map)) | public generator; builds `exponents` and `log_r` |
+| `make_faces` (internal) | face constraints ([Section 1.3](#13-why-the-faces-are-constrained)) | V13–V17 ([Section 2.5](#25-face-generation-as-a-partial-map)–2.6) | normalise, accumulate, validate |
+| `exponents` | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_p$ ([Section 2.3](#23-exponent-patterns-and-spans)) | `std::vector<long double>` |
+| `max_exponent` | contrast ([Section 1.1](#11-what-grading-is)) | $m$ ([Section 2.3](#23-exponent-patterns-and-spans)) | exponent span |
+| `weights`, `weight_sum` | relative widths ([Section 1.1](#11-what-grading-is)) | $w_p$, $W$ ([Section 2.5](#25-face-generation-as-a-partial-map)) | temporary storage |
 
 The two functions separate the user-visible parameter `R` from the internal parameter `r`.
 
@@ -430,14 +430,14 @@ The algorithm has four phases:
 
 | Phase | Work | Where |
 |---|---|---|
-| 1. Exponent generation | `exponents[p]` for cells `p = 0 … n_cells-1` (§2.3) | `Make_Faces` |
+| 1. Exponent generation | `exponents[p]` for cells `p = 0 … n_cells-1` ([Section 2.3](#23-exponent-patterns-and-spans)) | `Make_Faces` |
 | 2. Weight normalization | raw exponents to scaled weights | `make_faces` |
 | 3. Coordinate calculation | cumulative weights to fractions of the length | `make_faces` |
 | 4. Validation | finite, strictly increasing faces; representable interior centres | `make_faces` |
 
 ## 3.5 `Make_Faces`: input checks and exponents
 
-The definition is shown without its leading comment block on literal suffixes and `long double`, whose content is covered in §3.7.
+The definition is shown without its leading comment block on literal suffixes and `long double`, whose content is covered in [Section 3.7](#37-why-long-double).
 
 ```cpp
 std::vector<double> Make_Faces(const geometry::Domain1D& domain,
@@ -603,13 +603,13 @@ V13–V15 are defensive: a valid `Domain1D` and the checked `r` already make the
 weight[p] = exp(exponent[p] * log(r) - largest_log_weight)
 ```
 
-The `-largest_log_weight` term prevents overflow of `exp()` for large exponents and large `r`, does not change the relative weights (they are divided by their sum), and maintains precision across the range (§2.5).
+The `-largest_log_weight` term prevents overflow of `exp()` for large exponents and large `r`, does not change the relative weights (they are divided by their sum), and maintains precision across the range ([Section 2.5](#25-face-generation-as-a-partial-map)).
 
 **Phase 3.** Treating each cell as a weight handles all five patterns with one accumulation loop, including the symmetric ones, which are not a single geometric series. Only the interior faces use the formula.
 
 **Phase 4.** It verifies that all faces are finite, that `faces[i] < faces[i+1]` (equality is rejected), and that every cell midpoint is representable strictly inside its cell. This protects the cell geometry computed in `FvMesh1D` from numerical pathologies.
 
-**Diagnostics.** The V17 message is imbued with `std::locale::classic()`, so the decimal point does not depend on the user's locale, and uses `std::setprecision(max_digits10)` (17), so distinct doubles print distinctly. On the two-ULP domain of §2.7 the message is:
+**Diagnostics.** The V17 message is imbued with `std::locale::classic()`, so the decimal point does not depend on the user's locale, and uses `std::setprecision(max_digits10)` (17), so distinct doubles print distinctly. On the two-ULP domain of [Section 2.7](#27-floating-point-facts) the message is:
 
 ```
 1D grading cell center is not representable strictly inside cell at index 0 [face[0]=1, center=1, face[1]=1.0000000000000002]
@@ -623,7 +623,7 @@ Intermediate calculations use `long double` (typically 80- or 128-bit) instead o
 2. **Fraction evaluation:** the division `cumulative_weight / weight_sum` benefits from extra precision.
 3. **Exact endpoint anchoring:** `faces[0] = start` and `faces[n_cells] = end` are assigned directly, so rounding error is confined to the interior faces, where it is acceptable and controlled.
 
-Each result is cast back to `double`; the extra intermediate precision reduces truncation error at the `double` level. The benefit depends on the platform format (§2.7).
+Each result is cast back to `double`; the extra intermediate precision reduces truncation error at the `double` level. The benefit depends on the platform format ([Section 2.7](#27-floating-point-facts)).
 
 ## 3.8 Qualifiers
 
@@ -635,7 +635,7 @@ Each result is cast back to `double`; the extra intermediate precision reduces t
 | no `noexcept` | invalid input and allocation failure are reported by exceptions |
 | no `constexpr` | the functions are run-time only |
 
-The mutation pattern is trivial: there is no object state. A failed call returns no vector and leaves the arguments unchanged (§2.5).
+The mutation pattern is trivial: there is no object state. A failed call returns no vector and leaves the arguments unchanged ([Section 2.5](#25-face-generation-as-a-partial-map)).
 
 ## 3.9 Guarantees after success
 
@@ -654,18 +654,18 @@ The previous revision states that these guarantees are essential because `FvMesh
 
 | Decision | Alternative not taken | Why (see also) |
 |---|---|---|
-| Two-function interface | one function taking `R` | isolates the user-visible `R` from the internal `r`, allows caching or validation at a higher level, makes the transformation explicit (§2.4) |
-| Private `make_faces()` in an anonymous namespace | public helper | hides the algorithm and keeps the public API small (§3.6) |
-| Exponent array plus one generator | one formula per pattern | a single weight algorithm serves all patterns (§2.5) |
-| `long double` intermediates | `double` only | less truncation error, notably for many cells, at a negligible runtime cost per the previous revision (most modern hardware supports fast `long double`) (§3.7) |
-| Largest-weight normalisation | raw powers | no overflow (§2.7) |
-| Exact endpoint assignment | accumulate to the end | error is bounded to interior faces and predictable (§1.3) |
-| Logarithmic conversion | direct power | numerical stability (§2.7) |
-| Exhaustive validation | trust the progression | geometric progressions can yield non-finite or collapsed values for unlucky `R`, `n_cells`, `r`; early detection prevents cascading errors in cell geometry (§2.6) |
+| Two-function interface | one function taking `R` | isolates the user-visible `R` from the internal `r`, allows caching or validation at a higher level, makes the transformation explicit ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) |
+| Private `make_faces()` in an anonymous namespace | public helper | hides the algorithm and keeps the public API small ([Section 3.6](#36-make_faces-weights-coordinates-validation)) |
+| Exponent array plus one generator | one formula per pattern | a single weight algorithm serves all patterns ([Section 2.5](#25-face-generation-as-a-partial-map)) |
+| `long double` intermediates | `double` only | less truncation error, notably for many cells, at a negligible runtime cost per the previous revision (most modern hardware supports fast `long double`) ([Section 3.7](#37-why-long-double)) |
+| Largest-weight normalisation | raw powers | no overflow ([Section 2.7](#27-floating-point-facts)) |
+| Exact endpoint assignment | accumulate to the end | error is bounded to interior faces and predictable ([Section 1.3](#13-why-the-faces-are-constrained)) |
+| Logarithmic conversion | direct power | numerical stability ([Section 2.7](#27-floating-point-facts)) |
+| Exhaustive validation | trust the progression | geometric progressions can yield non-finite or collapsed values for unlucky `R`, `n_cells`, `r`; early detection prevents cascading errors in cell geometry ([Section 2.6](#26-invariants)) |
 
 ## 3.11 Relationships to other components
 
-- **`GradingType`** selects the exponent rule (§2.3).
+- **`GradingType`** selects the exponent rule ([Section 2.3](#23-exponent-patterns-and-spans)).
 - **`Domain1D`** supplies the endpoints and length.
 - **`FvMesh1D`** graded constructor calls `Make_Faces` and passes its `grading_ratio` argument **unchanged as `r`**. It does not call `Convert_R_To_r`. Its header comment describes the argument as the ratio between end-cell and start-cell widths, which does not match this behaviour.
 - A successful result is only a face vector; centres, volumes and areas are built by `FvMesh1D`.
@@ -706,7 +706,7 @@ FvMesh1D mesh(Domain1D(0.0, 1.0), 5, GradingType::Forward, 16.0);
 // r = 16, so the largest/smallest width ratio is 16^4 = 65536, not 16
 ```
 
-*Best practice:* pass `grading::Convert_R_To_r(5, GradingType::Forward, 16.0)`, which is `2` (§2.4, §3.11).
+*Best practice:* pass `grading::Convert_R_To_r(5, GradingType::Forward, 16.0)`, which is `2` ([Section 2.4](#24-ratio-conversion-as-a-partial-map), [Section 3.11](#311-relationships-to-other-components)).
 
 ### Pitfall: a ratio that a symmetric pattern cannot express
 
@@ -715,7 +715,7 @@ auto faces = grading::Make_Faces(Domain1D(0.0, 1.0), 2, GradingType::Center, 3.0
 // succeeds with {0, 0.5, 1}: both exponents are 0, so r has no effect
 ```
 
-*Best practice:* use `Convert_R_To_r`, which rejects a non-unity `R` when `m = 0` (§2.4).
+*Best practice:* use `Convert_R_To_r`, which rejects a non-unity `R` when `m = 0` ([Section 2.4](#24-ratio-conversion-as-a-partial-map)).
 
 ### Pitfall: assuming Uniform rejects a ratio in `Make_Faces`
 
@@ -724,7 +724,7 @@ auto faces = grading::Make_Faces(Domain1D(0.0, 1.0), 2, GradingType::Uniform, 0.
 // succeeds with {0, 0.5, 1}; only Convert_R_To_r requires R == 1
 ```
 
-*Best practice:* do not rely on `Make_Faces` to detect an unintended ratio with Uniform (§2.5).
+*Best practice:* do not rely on `Make_Faces` to detect an unintended ratio with Uniform ([Section 2.5](#25-face-generation-as-a-partial-map)).
 
 ### Pitfall: extreme ratios and many cells
 
@@ -737,7 +737,7 @@ The fine cells of `a` lie near `0`, where doubles are dense; those of `b` lie ne
 
 The previous revision describes this regime as follows: for very large `R` (e.g. `R > 10⁶`) with many cells, the step ratio becomes close to 1 (`r ≈ 1 + ε`), rounding errors accumulate, and the code detects non-finite or non-increasing faces and throws. Its recommendation is to avoid `R > 1000` or use fewer cells, and for extreme refinement to decompose the domain into sub-domains with moderate ratios. Two qualifications apply: `r = R^(1/m)` is close to 1 only when `m` is large compared with $\ln R$, and the code imposes no `R > 1000` limit; acceptance depends on the represented faces (V16, V17).
 
-*Best practice:* check the pattern, cell count, ratio and domain position together and handle the exception (§2.7).
+*Best practice:* check the pattern, cell count, ratio and domain position together and handle the exception ([Section 2.7](#27-floating-point-facts)).
 
 ### Pitfall: expecting exact ratios or symmetry
 
@@ -746,7 +746,7 @@ auto faces = grading::Make_Faces(Domain1D(0.0, 1.0), 6, GradingType::Center, 2.0
 // mirrored widths and ratios are subject to rounding
 ```
 
-*Best practice:* compare computed widths with a tolerance; only the endpoints are exact (§2.7).
+*Best practice:* compare computed widths with a tolerance; only the endpoints are exact ([Section 2.7](#27-floating-point-facts)).
 
 ## 3.13 Worked example: BothEnds with 8 cells and R = 20
 
@@ -841,9 +841,9 @@ The module has no higher-dimensional form; a caller applies it to one coordinate
 
 ## Summary
 
-- **Physics:** grading decides where a segment is resolved finely while keeping its ends and positive control volumes (§1).
-- **Mathematics:** widths are $h_{\min} r^{e_p}$, with $R = r^{m}$ and invariants V1–V17 (§2).
-- **C++:** `Convert_R_To_r` converts `R` to `r`; `Make_Faces` builds exponents and delegates weights, faces and validation to `make_faces` (§3).
+- **Physics:** grading decides where a segment is resolved finely while keeping its ends and positive control volumes ([Section 1](#1-physics-the-distribution-of-resolution)).
+- **Mathematics:** widths are $h_{\min} r^{e_p}$, with $R = r^{m}$ and invariants V1–V17 ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)).
+- **C++:** `Convert_R_To_r` converts `R` to `r`; `Make_Faces` builds exponents and delegates weights, faces and validation to `make_faces` ([Section 3](#3-c-implementation-physics-and-mathematics-in-code)).
 
 **Key takeaways:**
 

@@ -7,13 +7,13 @@
 
 ## How to Read This Document
 
-The class is described in three layers. Each layer answers a different question, and every public operation appears in the map in §3.2 and is justified in §1 and §2.
+The class is described in three layers. Each layer answers a different question, and every public operation appears in the map in [Section 3.2](#32-map-every-public-operation-and-key-implementation-element) and is justified in [Section 1](#1-physics-control-volumes-and-faces-on-a-one-dimensional-region) and [Section 2](#2-mathematics-faces-cells-topology-and-signed-geometry).
 
 | Layer | Question it answers | Section |
 |---|---|---|
-| **1. Physics** | What finite-volume object does the class represent, and why do its cells, faces and orientations have this form? | §1 |
-| **2. Mathematics** | What face sequence, cell geometry, topology and signed quantities describe that object, and which conditions keep them valid? | §2 |
-| **3. C++** | How is that description realised in the implementation, including its exact diagnostics and current move defect? | §3 |
+| **1. Physics** | What finite-volume object does the class represent, and why do its cells, faces and orientations have this form? | [Section 1](#1-physics-control-volumes-and-faces-on-a-one-dimensional-region) |
+| **2. Mathematics** | What face sequence, cell geometry, topology and signed quantities describe that object, and which conditions keep them valid? | [Section 2](#2-mathematics-faces-cells-topology-and-signed-geometry) |
+| **3. C++** | How is that description realised in the implementation, including its exact diagnostics and current move defect? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
 This is the final stage of the documented one-dimensional pipeline:
 
@@ -81,7 +81,7 @@ In one dimension the internal owner-to-neighbour direction is positive and the t
 
 The mesh is constructed once and then queried. It takes a snapshot of the domain bounds and the face sequence. Later changes to the domain do not alter an existing mesh; a different spatial extent requires a new mesh.
 
-The mesh also does not support assignment after construction. Fields and matrices hold references to a mesh, and non-owning views into its stored coordinates can outlive a local expression. Forbidding assignment prevents replacing the storage underneath an existing mesh reference. Copy construction produces an independent mesh; move construction transfers storage, subject to the implementation defect recorded in §2.9 and §3.13.
+The mesh also does not support assignment after construction. Fields and matrices hold references to a mesh, and non-owning views into its stored coordinates can outlive a local expression. Forbidding assignment prevents replacing the storage underneath an existing mesh reference. Copy construction produces an independent mesh; move construction transfers storage, subject to the implementation defect recorded in [Section 2.9](#29-copy-and-move-states) and [Section 3.13](#313-copy-and-move-construction).
 
 ## 1.6 What the mesh deliberately does not describe
 
@@ -193,7 +193,7 @@ $$
 h_p=f_{p+1}-f_p,\qquad f_p<c_p<f_{p+1},\qquad A_f=1
 $$
 
-hold for every applicable index. After construction there is no public operation that changes a coordinate, volume or area. The move-constructor defect in §2.9 can nevertheless leave the destination's area sequence empty, which is why the post-move invariants must be considered separately.
+hold for every applicable index. After construction there is no public operation that changes a coordinate, volume or area. The move-constructor defect in [Section 2.9](#29-copy-and-move-states) can nevertheless leave the destination's area sequence empty, which is why the post-move invariants must be considered separately.
 
 ## 2.3 Construction maps
 
@@ -221,7 +221,7 @@ $$
 
 which can differ from $L/N$ through rounding and through the separate endpoint anchoring.
 
-The construction is a partial map defined only where the count checks and geometry invariants of §2.4 hold. It fails without producing a mesh if a count is invalid or if the represented faces cannot enclose valid centres.
+The construction is a partial map defined only where the count checks and geometry invariants of [Section 2.4](#24-geometry-invariants-in-source-order) hold. It fails without producing a mesh if a count is invalid or if the represented faces cannot enclose valid centres.
 
 ### 2.3.2 Graded construction
 
@@ -469,43 +469,43 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 
 ## 3.2 Map: every public operation and key implementation element
 
-| C++ element | Physics (§1) | Mathematics (§2) | Implementation role |
+| C++ element | Physics ([Section 1](#1-physics-control-volumes-and-faces-on-a-one-dimensional-region)) | Mathematics ([Section 2](#2-mathematics-faces-cells-topology-and-signed-geometry)) | Implementation role |
 |---|---|---|---|
-| `face_coords_` | face locations (§1.2) | $(f_0,\dots,f_N)$ (§2.1–2.2) | authoritative coordinate sequence |
-| `cell_center_coords_` | cell storage locations (§1.2) | $(c_0,\dots,c_{N-1})$ (§2.2) | validated midpoint sequence |
-| `cell_volumes_` | control-volume integration measures (§1.2) | $(h_0,\dots,h_{N-1})$ (§2.2) | represented face differences |
-| `face_areas_` | cross-sectional flux areas (§1.2) | $(A_0,\dots,A_N)=(1,\dots,1)$ (§2.2) | initialized unit areas; omitted by the current move constructor |
-| `FvMesh1D(domain, n_cells)` | uniform subdivision (§1.1–1.2) | uniform face map followed by V1–V7 (§2.3.1, §2.4) | delegates faces to `make_uniform_faces()`, then builds geometry |
-| `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision (§1.1–1.2) | `Make_Faces(domain,N,g,r)` followed by V3–V7 (§2.3.2, §2.4) | delegates to `grading::Make_Faces()` and passes `grading_ratio` unchanged as $r$ |
-| copy constructor | independent mesh value (§1.5) | componentwise copy of all four sequences (§2.9) | defaulted |
-| move constructor | transfer of mesh storage (§1.5) | intended transfer, with the documented missing-area defect (§2.9) | custom `noexcept`; swaps three vectors only |
-| copy and move assignment | forbidden rebinding of mesh storage (§1.5) | state cannot be replaced after binding (§2.9) | deleted |
-| `N_Cells()` | number of control volumes (§1.2) | $N$ from centre count (§2.2) | inline, `noexcept` |
-| `N_Faces()` | number of bounding faces (§1.2) | $N+1$ from face count (§2.2) | inline, `noexcept` |
-| `Start_Coord()` | start of the meshed region (§1.1) | $f_0$ (§2.2) | checked front of face sequence |
-| `End_Coord()` | end of the meshed region (§1.1) | $f_N$ (§2.2) | checked back of face sequence |
-| `Length()` | represented extent (§1.1) | $f_N-f_0$ (§2.2) | difference of the two extent queries |
-| `Owner(f)` | lower-side cell of every face (§1.3) | owner map (§2.5) | checked inline index map |
-| `Neighbour(f)` | cell across an internal face (§1.3) | partial neighbour map (§2.5) | checked inline map returning `std::optional` |
-| `e_ON(f)` | internal owner-to-neighbour direction (§1.4) | $\Delta x_f/\lvert\Delta x_f\rvert=1$ (§2.8) | checked coordinate-derived unit component |
-| `Face_Coords()` | face-location access (§1.7) | sequence $(f_0,\dots,f_N)$ (§2.6) | non-owning `std::span` view |
-| `Cell_Center_Coords()` | centre access (§1.7) | sequence $(c_0,\dots,c_{N-1})$ (§2.6) | non-owning `std::span` view |
-| `Cell_Volumes()` | volume access (§1.7) | sequence $(h_0,\dots,h_{N-1})$ (§2.6) | non-owning `std::span` view |
-| `Face_Area(f)` | flux cross-section (§1.2) | $A_f$ (§2.6) | checked face-index query into the area vector |
-| `Face_Coord(f)` | one face location (§1.2) | $f_f$ (§2.6) | checked indexed access |
-| `Cell_Center_Coord(p)` | one cell centre (§1.2) | $c_p$ (§2.6) | checked indexed access |
-| `Cell_Volume(p)` | one cell volume (§1.2) | $h_p$ (§2.6) | checked indexed access |
-| `Cell_Faces(p)` | the two bounding faces (§1.3) | $\{p,p+1\}$ (§2.5) | checked incidence query |
-| `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance (§1.2) | $D(p,f)$ (§2.7) | checks incidence, then selects lower or upper difference |
-| `Distance_Owner_face(f)` | owner-centre-to-face distance (§1.7) | $D_{\mathrm{OF}}(f)$ (§2.7) | delegates to incidence query for `Owner(f)` |
-| `Distance_Neighbour_face(f)` | neighbour-centre-to-face distance (§1.7) | $D_{\mathrm{NF}}(f)$ (§2.7) | internal-face check, then incidence query |
-| `d_ON(f)` | owner-to-neighbour centre distance (§1.7) | $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ (§2.7) | sum of the two centre-face distances |
-| `Sf(f)` | signed directed face area (§1.4) | $S_f$ (§2.8) | boundary signs and checked internal orientation |
-| `Sf_Owner(f)` | surface vector from owner side (§1.4) | $S_f^{\mathrm{owner}}$ (§2.8) | delegates to `Sf(f)` |
-| `Sf_Neighbour(f)` | surface vector from neighbour side (§1.4) | $S_f^{\mathrm{neighbour}}=-S_f$ (§2.8) | negates `Sf(f)` |
-| `Print_Details(output)` | readable geometry inspection (§1.7) | table of $f_p,c_p,f_{p+1},h_p$ (§2.10) | checked, format-preserving output |
-| `make_uniform_faces` (internal) | uniform subdivision (§1.1) | face map and V1–V2 (§2.3.1, §2.4) | anonymous-namespace helper |
-| `build_cell_geometry` (internal) | cells, centres, volumes and areas (§1.2) | V3–V7 and construction of $(c_p,h_p,A_f)$ (§2.2, §2.4) | anonymous-namespace helper shared by both constructors |
+| `face_coords_` | face locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(f_0,\dots,f_N)$ ([Section 2.1](#21-symbols-and-the-valid-mesh)–2.2) | authoritative coordinate sequence |
+| `cell_center_coords_` | cell storage locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(c_0,\dots,c_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | validated midpoint sequence |
+| `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(h_0,\dots,h_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
+| `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_N)=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
+| `FvMesh1D(domain, n_cells)` | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | uniform face map followed by V1–V7 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates faces to `make_uniform_faces()`, then builds geometry |
+| `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces(domain,N,g,r)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces()` and passes `grading_ratio` unchanged as $r$ |
+| copy constructor | independent mesh value ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | componentwise copy of all four sequences ([Section 2.9](#29-copy-and-move-states)) | defaulted |
+| move constructor | transfer of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | intended transfer, with the documented missing-area defect ([Section 2.9](#29-copy-and-move-states)) | custom `noexcept`; swaps three vectors only |
+| copy and move assignment | forbidden rebinding of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | state cannot be replaced after binding ([Section 2.9](#29-copy-and-move-states)) | deleted |
+| `N_Cells()` | number of control volumes ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N$ from centre count ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
+| `N_Faces()` | number of bounding faces ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N+1$ from face count ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
+| `Start_Coord()` | start of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $f_0$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked front of face sequence |
+| `End_Coord()` | end of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $f_N$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked back of face sequence |
+| `Length()` | represented extent ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $f_N-f_0$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | difference of the two extent queries |
+| `Owner(f)` | lower-side cell of every face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | owner map ([Section 2.5](#25-face-to-cell-topology)) | checked inline index map |
+| `Neighbour(f)` | cell across an internal face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | partial neighbour map ([Section 2.5](#25-face-to-cell-topology)) | checked inline map returning `std::optional` |
+| `e_ON(f)` | internal owner-to-neighbour direction ([Section 1.4](#14-orientation-and-flux-conservation)) | $\Delta x_f/\lvert\Delta x_f\rvert=1$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | checked coordinate-derived unit component |
+| `Face_Coords()` | face-location access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(f_0,\dots,f_N)$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Cell_Center_Coords()` | centre access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(c_0,\dots,c_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Cell_Volumes()` | volume access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(h_0,\dots,h_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Face_Area(f)` | flux cross-section ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $A_f$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked face-index query into the area vector |
+| `Face_Coord(f)` | one face location ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $f_f$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Center_Coord(p)` | one cell centre ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $c_p$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $h_p$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Faces(p)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{p,p+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
+| `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(p,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects lower or upper difference |
+| `Distance_Owner_face(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner(f)` |
+| `Distance_Neighbour_face(f)` | neighbour-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{NF}}(f)$ ([Section 2.7](#27-distances)) | internal-face check, then incidence query |
+| `d_ON(f)` | owner-to-neighbour centre distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ ([Section 2.7](#27-distances)) | sum of the two centre-face distances |
+| `Sf(f)` | signed directed face area ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | boundary signs and checked internal orientation |
+| `Sf_Owner(f)` | surface vector from owner side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{owner}}$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | delegates to `Sf(f)` |
+| `Sf_Neighbour(f)` | surface vector from neighbour side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{neighbour}}=-S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | negates `Sf(f)` |
+| `Print_Details(output)` | readable geometry inspection ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | table of $f_p,c_p,f_{p+1},h_p$ ([Section 2.10](#210-detail-printing)) | checked, format-preserving output |
+| `make_uniform_faces` (internal) | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | face map and V1–V2 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper |
+| `build_cell_geometry` (internal) | cells, centres, volumes and areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | V3–V7 and construction of $(c_p,h_p,A_f)$ ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper shared by both constructors |
 
 ## 3.3 Private state and invariants
 
@@ -517,11 +517,11 @@ private:
     std::vector<double> face_areas_;
 ```
 
-The four vectors are the stored sequences of §2.2. Keeping them private makes the construction path the only way to create ordinary mesh geometry and prevents callers from independently changing a face without rebuilding its cell centre and volume.
+The four vectors are the stored sequences of [Section 2.2](#22-stored-state-and-derived-quantities). Keeping them private makes the construction path the only way to create ordinary mesh geometry and prevents callers from independently changing a face without rebuilding its cell centre and volume.
 
-There is no public mutator. Once construction returns, an ordinary mesh keeps the same coordinates, centres, volumes and areas for its lifetime. Assignment is deleted because components hold mesh references and non-owning views (§1.5).
+There is no public mutator. Once construction returns, an ordinary mesh keeps the same coordinates, centres, volumes and areas for its lifetime. Assignment is deleted because components hold mesh references and non-owning views ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)).
 
-The class does not enforce all relations in a dedicated `Validate()` query after construction. It relies on the validating construction helpers and on ordinary copy construction. The current move constructor breaks the relation for `face_areas_`, so the nominal class invariant is not preserved by every constructor currently present in the source (§2.9).
+The class does not enforce all relations in a dedicated `Validate()` query after construction. It relies on the validating construction helpers and on ordinary copy construction. The current move constructor breaks the relation for `face_areas_`, so the nominal class invariant is not preserved by every constructor currently present in the source ([Section 2.9](#29-copy-and-move-states)).
 
 ## 3.4 Uniform construction
 
@@ -583,7 +583,7 @@ std::vector<double> make_uniform_faces(
 
 The zero-count branch implements V1 and throws `std::invalid_argument` with `"FvMesh1D: cell count must be at least one."`. The `max_size()` branch implements V2 and throws `std::length_error` with `"FvMesh1D: requested face count is too large."`. The check is against the vector size limit; an allocation inside that limit can still fail with `std::bad_alloc`.
 
-The generator assigns `front()` and `back()` directly from the domain endpoints, implementing exact endpoint anchoring in §2.3.1. Every interior face uses `long double` arithmetic for the weighted position and is then cast back to `double`, implementing the rounded map of §2.3.1. `FaceId` is a `std::size_t` alias, so the loop index has the same type as the face count.
+The generator assigns `front()` and `back()` directly from the domain endpoints, implementing exact endpoint anchoring in [Section 2.3.1](#231-uniform-construction). Every interior face uses `long double` arithmetic for the weighted position and is then cast back to `double`, implementing the rounded map of [Section 2.3.1](#231-uniform-construction). `FaceId` is a `std::size_t` alias, so the loop index has the same type as the face count.
 
 ## 3.5 Graded construction
 
@@ -623,7 +623,7 @@ FvMesh1D::FvMesh1D(
 
 `grading_ratio` is passed unchanged as the fourth argument of `Make_Faces()`. In the notation of [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), that fourth argument is the per-step factor $r$. The constructor performs no `Convert_R_To_r()` call.
 
-This creates a documented mismatch with the header parameter comment, which calls it the ratio between end-cell and start-cell widths. The implementation contract is authoritative: callers must pass $r$ when they want $r$ to be the per-step factor, or compute $r$ from their intended total ratio $R$ first. The mismatch is also recorded in §3.11 of [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
+This creates a documented mismatch with the header parameter comment, which calls it the ratio between end-cell and start-cell widths. The implementation contract is authoritative: callers must pass $r$ when they want $r$ to be the per-step factor, or compute $r$ from their intended total ratio $R$ first. The mismatch is also recorded in [Section 3.11](Grading1D.md#311-relationships-to-other-components) of [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
 
 The grading function checks the cell count, vector size limit, factor, pattern and representability of the generated faces. Its exact checks and messages are documented in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md). The mesh constructor then applies V3–V7 again while constructing cell geometry.
 
@@ -681,7 +681,7 @@ void build_cell_geometry(
 }
 ```
 
-The helper is shared so the two constructors cannot produce different centre and volume conventions from the same face sequence (§2.2). Its branches implement V3–V7 in the order of §2.4:
+The helper is shared so the two constructors cannot produce different centre and volume conventions from the same face sequence ([Section 2.2](#22-stored-state-and-derived-quantities)). Its branches implement V3–V7 in the order of [Section 2.4](#24-geometry-invariants-in-source-order):
 
 | Check | Invariant | Exception and exact message |
 |---|---|---|
@@ -691,9 +691,9 @@ The helper is shared so the two constructors cannot produce different centre and
 | midpoint is non-finite or not strictly interior | V6 | `std::invalid_argument`: `FvMesh1D: cell has no distinct representable interior center.` |
 | current centre is not greater than the previous one | V7 | `std::invalid_argument`: `FvMesh1D: cell centers must be strictly increasing.` |
 
-The width check orders `cell_width <= 0.0` before `!std::isfinite(cell_width)`; either a collapsed/reversed interval or an overflowed finite difference reaches the same exception. The centre uses `std::midpoint()`, implementing the midpoint map in §2.1 without forming `(lower + upper) / 2.0`, which can overflow for large same-sign coordinates.
+The width check orders `cell_width <= 0.0` before `!std::isfinite(cell_width)`; either a collapsed/reversed interval or an overflowed finite difference reaches the same exception. The centre uses `std::midpoint()`, implementing the midpoint map in [Section 2.1](#21-symbols-and-the-valid-mesh) without forming `(lower + upper) / 2.0`, which can overflow for large same-sign coordinates.
 
-`face_areas.resize(n_faces, 1.0)` initializes every newly appended area to one, implementing $A_f=1$ in §2.1. The helper writes each centre and volume only after all checks for that cell pass. If a later cell fails, the temporary output vectors may already contain earlier values, but they belong to a constructor whose object never completes and are not observable as a valid mesh.
+`face_areas.resize(n_faces, 1.0)` initializes every newly appended area to one, implementing $A_f=1$ in [Section 2.1](#21-symbols-and-the-valid-mesh). The helper writes each centre and volume only after all checks for that cell pass. If a later cell fails, the temporary output vectors may already contain earlier values, but they belong to a constructor whose object never completes and are not observable as a valid mesh.
 
 The helper has no public declaration. Its anonymous-namespace placement keeps both the validation order and the geometry construction local to `fv_mesh1d.cpp`.
 
@@ -711,7 +711,7 @@ The helper has no public declaration. Its anonymous-namespace placement keeps bo
 }
 ```
 
-These inline queries implement $N$ and $N+1$ in §2.2 by reporting the stored sizes. They are `noexcept` because `std::vector::size()` cannot throw. On an ordinary moved-from mesh they both return zero; on the current moved-to mesh they return the transferred counts while `face_areas_` remains empty (§2.9).
+These inline queries implement $N$ and $N+1$ in [Section 2.2](#22-stored-state-and-derived-quantities) by reporting the stored sizes. They are `noexcept` because `std::vector::size()` cannot throw. On an ordinary moved-from mesh they both return zero; on the current moved-to mesh they return the transferred counts while `face_areas_` remains empty ([Section 2.9](#29-copy-and-move-states)).
 
 The extent queries are
 
@@ -738,7 +738,7 @@ double FvMesh1D::Length() const
 }
 ```
 
-`Start_Coord()` and `End_Coord()` return $f_0$ and $f_N$ when a face sequence exists. An empty face sequence throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. `Length()` calls both endpoints, so it inherits the same rejection and otherwise returns the represented length $f_N-f_0$ of §2.2. It does not cache or return a requested length.
+`Start_Coord()` and `End_Coord()` return $f_0$ and $f_N$ when a face sequence exists. An empty face sequence throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. `Length()` calls both endpoints, so it inherits the same rejection and otherwise returns the represented length $f_N-f_0$ of [Section 2.2](#22-stored-state-and-derived-quantities). It does not cache or return a requested length.
 
 ## 3.8 Owner and neighbour topology
 
@@ -769,7 +769,7 @@ double FvMesh1D::Length() const
 }
 ```
 
-These inline functions implement the maps of §2.5. Both first compare the face index with `N_Faces()`, so an index outside $0,\dots,N$ throws `std::out_of_range` with `"Invalid face index"`.
+These inline functions implement the maps of [Section 2.5](#25-face-to-cell-topology). Both first compare the face index with `N_Faces()`, so an index outside $0,\dots,N$ throws `std::out_of_range` with `"Invalid face index"`.
 
 `Owner(f)` always returns a cell for a valid face. At face zero it returns cell zero; otherwise it returns $f-1$, including at the end boundary $f=N$. `Neighbour(f)` returns `std::nullopt` at faces zero and $N$, and cell $f$ at every internal face. The optional result makes the absent neighbour an explicit state rather than a sentinel cell index.
 
@@ -796,7 +796,7 @@ The three non-owning views are
 }
 ```
 
-Each returns a view over its stored vector without copying, implementing the sequence access of §2.6. The views are `const`, so they do not permit mutation through the returned span. They are `noexcept` because constructing a span from a vector does not throw.
+Each returns a view over its stored vector without copying, implementing the sequence access of [Section 2.6](#26-indexed-geometry-and-non-owning-views). The views are `const`, so they do not permit mutation through the returned span. They are `noexcept` because constructing a span from a vector does not throw.
 
 These views do not expose `face_areas_`. Areas are queried by index through `Face_Area()`. The spans remain tied to the mesh's storage: they are valid only while the referenced mesh remains alive and is not moved.
 
@@ -821,7 +821,7 @@ The indexed queries are
 }
 ```
 
-The coordinate, centre and volume queries implement the corresponding indexed maps in §2.6 using `std::vector::at()`, so an out-of-range index throws `std::out_of_range`. They do not add a second explicit check or change the diagnostic produced by the vector.
+The coordinate, centre and volume queries implement the corresponding indexed maps in [Section 2.6](#26-indexed-geometry-and-non-owning-views) using `std::vector::at()`, so an out-of-range index throws `std::out_of_range`. They do not add a second explicit check or change the diagnostic produced by the vector.
 
 The area definition is
 
@@ -836,7 +836,7 @@ double FvMesh1D::Face_Area(FaceId f) const
 }
 ```
 
-The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge N+1$ in an ordinary mesh. It then uses the checked vector access for the valid index. This two-step check has an observable consequence for the current move defect: a moved-to mesh has $N+1$ faces but an empty area vector, so a face index smaller than `N_Faces()` passes the explicit check and then throws from `face_areas_.at(f)` (§2.9). A moved-from mesh has zero faces, so even index zero fails the explicit check.
+The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge N+1$ in an ordinary mesh. It then uses the checked vector access for the valid index. This two-step check has an observable consequence for the current move defect: a moved-to mesh has $N+1$ faces but an empty area vector, so a face index smaller than `N_Faces()` passes the explicit check and then throws from `face_areas_.at(f)` ([Section 2.9](#29-copy-and-move-states)). A moved-from mesh has zero faces, so even index zero fails the explicit check.
 
 ## 3.10 Cell-face incidence and distances
 
@@ -860,9 +860,9 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
 }
 ```
 
-`Cell_Faces()` implements $\{p,p+1\}$ from §2.5. An invalid cell throws `std::out_of_range` with `"FvMesh1D: cell index out of range."`. The returned array is ordered by increasing face index and coordinate.
+`Cell_Faces()` implements $\{p,p+1\}$ from [Section 2.5](#25-face-to-cell-topology). An invalid cell throws `std::out_of_range` with `"FvMesh1D: cell index out of range."`. The returned array is ordered by increasing face index and coordinate.
 
-`Cell_Face_Distance()` first obtains the bounding pair and rejects a face that is not incident to the cell with `std::out_of_range` and `"FvMesh1D: face is not incident to cell."`. This check also rejects an invalid face for a valid cell. For the lower face it returns $c_p-f_p$; for the upper face it returns $f_{p+1}-c_p$, implementing the two cases of $D(p,f)$ in §2.7.
+`Cell_Face_Distance()` first obtains the bounding pair and rejects a face that is not incident to the cell with `std::out_of_range` and `"FvMesh1D: face is not incident to cell."`. This check also rejects an invalid face for a valid cell. For the lower face it returns $c_p-f_p$; for the upper face it returns $f_{p+1}-c_p$, implementing the two cases of $D(p,f)$ in [Section 2.7](#27-distances).
 
 The owner and neighbour distances are
 
@@ -890,7 +890,7 @@ The owner and neighbour distances are
 
 `Distance_Neighbour_face()` implements $D_{\mathrm{NF}}$ only on $1\le f<N$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour()`, which is known to hold a cell because the face is internal.
 
-`d_ON()` implements the sum $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ from §2.7. Its internal-face restriction comes from `Distance_Neighbour_face()`, so a boundary call throws that function's diagnostic rather than adding an independent check.
+`d_ON()` implements the sum $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ from [Section 2.7](#27-distances). Its internal-face restriction comes from `Distance_Neighbour_face()`, so a boundary call throws that function's diagnostic rather than adding an independent check.
 
 ## 3.11 Internal unit direction
 
@@ -1036,7 +1036,7 @@ The implementation is
 }
 ```
 
-The branches implement the piecewise map of §2.8:
+The branches implement the piecewise map of [Section 2.8](#28-unit-direction-and-signed-surface-vectors):
 
 | Index | Branch | Result |
 |---|---|---|
@@ -1077,7 +1077,7 @@ The perspective helpers are
 }
 ```
 
-These implement $S_f^{\mathrm{owner}}=S_f$ and $S_f^{\mathrm{neighbour}}=-S_f$ in §2.8. Neither helper contains a separate internal-face check. Consequently both accept boundaries through `Sf()`, contrary to their header comments describing internal use and boundary rejection. At an internal face, their values are opposite; at either boundary, the neighbour helper returns the negation of the outward boundary vector even though the face has no neighbour.
+These implement $S_f^{\mathrm{owner}}=S_f$ and $S_f^{\mathrm{neighbour}}=-S_f$ in [Section 2.8](#28-unit-direction-and-signed-surface-vectors). Neither helper contains a separate internal-face check. Consequently both accept boundaries through `Sf()`, contrary to their header comments describing internal use and boundary rejection. At an internal face, their values are opposite; at either boundary, the neighbour helper returns the negation of the outward boundary vector even though the face has no neighbour.
 
 ## 3.13 Copy and move construction
 
@@ -1091,7 +1091,7 @@ FvMesh1D& operator=(FvMesh1D&&) = delete;
 ~FvMesh1D() = default;
 ```
 
-Copy construction is defaulted and therefore copies `face_coords_`, `cell_center_coords_`, `cell_volumes_` and `face_areas_` componentwise. The copy owns independent vectors and represents the same valid mesh (§2.9).
+Copy construction is defaulted and therefore copies `face_coords_`, `cell_center_coords_`, `cell_volumes_` and `face_areas_` componentwise. The copy owns independent vectors and represents the same valid mesh ([Section 2.9](#29-copy-and-move-states)).
 
 The move definition is
 
@@ -1111,9 +1111,9 @@ The constructor swaps the face, centre and volume vectors. It does not swap `fac
 | destination | old source faces | old source centres | old source volumes | empty |
 | source | empty | empty | empty | old source areas |
 
-This is the implementation defect described in §2.9. `N_Cells()` and `N_Faces()` report the transferred counts on the destination and zero on the source, while `Face_Area()` on the destination reaches `face_areas_.at(f)` with an empty vector. The source retains an area vector whose size no longer agrees with its reported zero faces. Copy construction does not have this defect.
+This is the implementation defect described in [Section 2.9](#29-copy-and-move-states). `N_Cells()` and `N_Faces()` report the transferred counts on the destination and zero on the source, while `Face_Area()` on the destination reaches `face_areas_.at(f)` with an empty vector. The source retains an area vector whose size no longer agrees with its reported zero faces. Copy construction does not have this defect.
 
-Both assignment operators are deleted. A mesh may be constructed by copy or move, but an existing mesh cannot be rebound to another mesh's storage. This supports the lifetime rule in §1.5: components may hold a mesh reference or a span into its vectors for the mesh object's lifetime without assignment silently changing the referenced data.
+Both assignment operators are deleted. A mesh may be constructed by copy or move, but an existing mesh cannot be rebound to another mesh's storage. This supports the lifetime rule in [Section 1.5](#15-a-snapshot-with-stable-query-relationships): components may hold a mesh reference or a span into its vectors for the mesh object's lifetime without assignment silently changing the referenced data.
 
 The destructor is defaulted and destroys all four vectors normally.
 
@@ -1152,7 +1152,7 @@ void FvMesh1D::Print_Details(std::ostream& output) const
 }
 ```
 
-The function records the stream's formatting flags and precision before changing them and restores both at the end. Coordinates and centres use `std::fixed` with precision six; each volume switches to `std::scientific` with precision six. `std::setw(4)` and `std::setw(14)` set field widths for the following insertion only, implementing the column layout described in §2.10.
+The function records the stream's formatting flags and precision before changing them and restores both at the end. Coordinates and centres use `std::fixed` with precision six; each volume switches to `std::scientific` with precision six. `std::setw(4)` and `std::setw(14)` set field widths for the following insertion only, implementing the column layout described in [Section 2.10](#210-detail-printing).
 
 The empty-face check throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. On a current moved-to mesh the face sequence is present, so printing succeeds without accessing the missing area vector.
 
@@ -1167,8 +1167,8 @@ returned views remain tied to the mesh:
 | `const` | Every query and `Print_Details` is a const member. A query does not change the stored vectors. |
 | `noexcept` | `N_Cells()`, `N_Faces()`, the three span accessors and the move constructor are declared `noexcept`. The coordinate, topology, geometry and printing operations are not, because they validate indices or throw on an empty mesh. |
 | `= default` on copy construction and destruction | Copy construction copies the four vectors into a new object. Destruction releases the vectors normally. |
-| Custom move construction | The declaration is `noexcept`, but the definition transfers only three of the four vectors (§2.9, §3.13). |
-| Deleted copy and move assignment | Neither form of assignment exists, so an existing object cannot rebind its storage (§1.5). |
+| Custom move construction | The declaration is `noexcept`, but the definition transfers only three of the four vectors ([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)). |
+| Deleted copy and move assignment | Neither form of assignment exists, so an existing object cannot rebind its storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)). |
 
 Construction can fail in `make_uniform_faces()`, `grading::Make_Faces()` or
 `build_cell_geometry()`. A failed constructor produces no object. There are no
@@ -1203,14 +1203,14 @@ indices to `std::vector::at()`. They throw `std::out_of_range`, but the
 standard library supplies `what()`; this source does not define that text.
 `Face_Area()` adds its own face check before calling `face_areas_.at(f)`. A
 move-constructed destination can therefore pass the face-count check and then
-throw from `std::vector::at()` because its area vector is empty (§2.9).
+throw from `std::vector::at()` because its area vector is empty ([Section 2.9](#29-copy-and-move-states)).
 
 `Distance_Owner_face()` delegates to `Owner()` and
 `Cell_Face_Distance()`. `d_ON()` delegates to both face-distance operations,
 so an invalid face reaches the owner error first and a boundary face reaches
 the neighbour error after the owner distance succeeds. `Sf_Owner()` and
 `Sf_Neighbour()` delegate to `Sf()` without an additional check. These paths
-are consequences of the definitions in §3.10–§3.12.
+are consequences of the definitions in [Section 3.10](#310-cell-face-incidence-and-distances)–[Section 3.12](#312-signed-surface-vectors).
 
 `Print_Details()` does not format numeric error text. It sets `std::fixed` or
 `std::scientific` and precision six, and restores the stream's flags and
@@ -1225,18 +1225,18 @@ reached.
 
 | Decision | Alternative not taken | Why (see also) |
 |---|---|---|
-| Store faces, centres, volumes and areas | Recompute all derived geometry from face coordinates on every query | Construction performs the representability checks once and indexed queries return stored values. The four arrays must remain mutually consistent (§2.2, §2.4). |
-| Use face indices to define topology | Store an explicit owner-neighbour table or a cell-to-face container | In one dimension, face `f` has owner `f - 1` and internal neighbour `f`, while faces `0` and `N` are boundaries. The arrays already encode this order (§2.5). |
-| Make the lower-indexed adjacent cell the owner | Choose ownership independently of index order | A single index convention fixes both topology and orientation. For an internal face, the owner is left of the face and the neighbour is right of it (§1.3, §2.5). |
-| Validate orientation from cell-centre coordinates | Hard-code `e_ON` and `Sf` without checking order | The code checks that the neighbour centre is strictly to the right before deriving the unit direction. This preserves the owner-to-neighbour contract and exposes inconsistent geometry (§2.8). |
-| Check strict face and centre ordering without a tolerance | Accept small negative widths or coincident centres | A tolerance changes which face sequences form a valid mesh. Positive width and distinct interior centres are the stated invariants V1–V7 (§2.4). |
-| Return `std::span<const double>` views | Return the private vectors or copy an array on every call | A span gives zero-copy read access and keeps ownership in the mesh. The view is valid only while the owning mesh object lives and its storage is not replaced (§1.5, §2.6). |
-| Store a unit area for every face | Omit face area because this class is one-dimensional | Flux expressions retain the face-area factor used by the finite-volume formulation. The value is still stored and queried as a geometric field (§1.2, §2.2). |
-| Permit copy construction | Delete every copy operation | A copy owns independent arrays and represents the same valid mesh, so it does not alias the original mesh's storage (§2.9). |
-| Delete both assignment operators | Permit an existing mesh to be rebound | Fields, matrices and spans may refer to a mesh. Assignment would replace the vectors behind an established reference or view (§1.5, §3.17). |
-| Provide a hand-written move constructor | Default the move constructor | The source provides no justification for the custom swaps. A defaulted move would transfer all four vectors; the current custom definition omits `face_areas_` and creates the defect in §2.9. |
-| Share `build_cell_geometry()` after either face generator | Duplicate centre, volume, area and validation logic in both constructors | Both construction paths must apply the same V1–V7 checks and produce the same stored quantities for an accepted face sequence (§2.3, §2.4). |
-| Keep grading and flux work outside the class | Add boundary conditions, interpolation or discretisation to `FvMesh1D` | The class represents geometry and topology. Flux expressions consume its quantities, but choosing a scheme or boundary condition belongs to later components (§1.6). |
+| Store faces, centres, volumes and areas | Recompute all derived geometry from face coordinates on every query | Construction performs the representability checks once and indexed queries return stored values. The four arrays must remain mutually consistent ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)). |
+| Use face indices to define topology | Store an explicit owner-neighbour table or a cell-to-face container | In one dimension, face `f` has owner `f - 1` and internal neighbour `f`, while faces `0` and `N` are boundaries. The arrays already encode this order ([Section 2.5](#25-face-to-cell-topology)). |
+| Make the lower-indexed adjacent cell the owner | Choose ownership independently of index order | A single index convention fixes both topology and orientation. For an internal face, the owner is left of the face and the neighbour is right of it ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships), [Section 2.5](#25-face-to-cell-topology)). |
+| Validate orientation from cell-centre coordinates | Hard-code `e_ON` and `Sf` without checking order | The code checks that the neighbour centre is strictly to the right before deriving the unit direction. This preserves the owner-to-neighbour contract and exposes inconsistent geometry ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)). |
+| Check strict face and centre ordering without a tolerance | Accept small negative widths or coincident centres | A tolerance changes which face sequences form a valid mesh. Positive width and distinct interior centres are the stated invariants V1–V7 ([Section 2.4](#24-geometry-invariants-in-source-order)). |
+| Return `std::span<const double>` views | Return the private vectors or copy an array on every call | A span gives zero-copy read access and keeps ownership in the mesh. The view is valid only while the owning mesh object lives and its storage is not replaced ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.6](#26-indexed-geometry-and-non-owning-views)). |
+| Store a unit area for every face | Omit face area because this class is one-dimensional | Flux expressions retain the face-area factor used by the finite-volume formulation. The value is still stored and queried as a geometric field ([Section 1.2](#12-faces-cells-and-control-volume-data), [Section 2.2](#22-stored-state-and-derived-quantities)). |
+| Permit copy construction | Delete every copy operation | A copy owns independent arrays and represents the same valid mesh, so it does not alias the original mesh's storage ([Section 2.9](#29-copy-and-move-states)). |
+| Delete both assignment operators | Permit an existing mesh to be rebound | Fields, matrices and spans may refer to a mesh. Assignment would replace the vectors behind an established reference or view ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 3.17](#317-relationships-in-the-one-dimensional-pipeline)). |
+| Provide a hand-written move constructor | Default the move constructor | The source provides no justification for the custom swaps. A defaulted move would transfer all four vectors; the current custom definition omits `face_areas_` and creates the defect in [Section 2.9](#29-copy-and-move-states). |
+| Share `build_cell_geometry()` after either face generator | Duplicate centre, volume, area and validation logic in both constructors | Both construction paths must apply the same V1–V7 checks and produce the same stored quantities for an accepted face sequence ([Section 2.3](#23-construction-maps), [Section 2.4](#24-geometry-invariants-in-source-order)). |
+| Keep grading and flux work outside the class | Add boundary conditions, interpolation or discretisation to `FvMesh1D` | The class represents geometry and topology. Flux expressions consume its quantities, but choosing a scheme or boundary condition belongs to later components ([Section 1.6](#16-what-the-mesh-deliberately-does-not-describe)). |
 
 ## 3.17 Relationships in the one-dimensional pipeline
 
@@ -1258,7 +1258,7 @@ The construction chain is:
 
 The graded constructor does not interpret `grading_ratio` as the total
 contrast $R$. It passes the argument unchanged as $r$. The caller must call
-`grading::Convert_R_To_r()` first when starting from $R$ (§2.3, §3.5).
+`grading::Convert_R_To_r()` first when starting from $R$ ([Section 2.3](#23-construction-maps), [Section 3.5](#35-graded-construction)).
 
 The mesh is a snapshot of the domain bounds. Changing the domain after
 construction does not update the mesh. Conversely, `FvMesh1D` owns its four
@@ -1271,12 +1271,12 @@ const mesh reference. Those components use the mesh by reference and require
 the mesh object to outlive them. This is why assignment is forbidden and why
 the move-area defect matters: moving the referenced mesh or calling
 `Face_Area()` on the destination can invalidate or break the geometry those
-consumers expect (§1.5, §2.9).
+consumers expect ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.9](#29-copy-and-move-states)).
 
 `FvMesh1D` does not apply boundary conditions, evaluate fluxes, assemble a
 matrix, choose interpolation, store material properties or advance time. It
 provides the geometry, topology and orientation on which those later
-operations depend (§1.6).
+operations depend ([Section 1.6](#16-what-the-mesh-deliberately-does-not-describe)).
 
 ## 3.18 Pitfalls and best practices
 
@@ -1299,7 +1299,7 @@ const double r =
 FvMesh1D mesh(domain, 5, GradingType::Forward, r);
 ```
 
-See §2.3.2 and [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
+See [Section 2.3.2](#232-graded-construction) and [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
 
 ### 3.18.2 Expecting a mesh to follow later domain changes
 
@@ -1314,7 +1314,7 @@ The mesh stores the face coordinates produced at construction and has no link
 that tracks later domain mutations.
 
 *Best practice:* construct a new mesh after changing the domain, and rebuild
-any component that references the old mesh. See §1.5 and §3.4–§3.5.
+any component that references the old mesh. See [Section 1.5](#15-a-snapshot-with-stable-query-relationships) and [Section 3.4](#34-uniform-construction)–[Section 3.5](#35-graded-construction).
 
 ### 3.18.3 Calling `.at()` on a span
 
@@ -1327,8 +1327,8 @@ A `std::span` has `operator[]` and `size()`, but no checked `.at()` member.
 Its `operator[]` does not perform the range check of `std::vector::at()`.
 
 *Best practice:* use an index loop with `p < mesh.N_Cells()` for a span, or
-call `mesh.Cell_Volume(p)` when a checked indexed query is wanted. See §2.6
-and §3.9.
+call `mesh.Cell_Volume(p)` when a checked indexed query is wanted. See [Section 2.6](#26-indexed-geometry-and-non-owning-views)
+and [Section 3.9](#39-span-views-and-indexed-geometry-queries).
 
 ### 3.18.4 Using `Face_Area()` after move construction
 
@@ -1344,7 +1344,7 @@ faces yet has no stored areas.
 
 *Best practice:* do not move an `FvMesh1D` that will be queried through
 `Face_Area()` until the source defect is corrected. Copy construction
-transfers all four vectors correctly. See §2.9 and §3.13.
+transfers all four vectors correctly. See [Section 2.9](#29-copy-and-move-states) and [Section 3.13](#313-copy-and-move-construction).
 
 ### 3.18.5 Treating a boundary face as an internal face
 
@@ -1361,8 +1361,8 @@ boundaries, despite comments in the header that describe only internal use.
 
 *Best practice:* test `Neighbour(f)` before asking for an owner-to-neighbour
 direction or neighbour perspective. Treat `Sf()` as boundary-aware geometry,
-and do not call `Sf_Neighbour()` where no neighbour exists. See §2.5 and
-§2.8.
+and do not call `Sf_Neighbour()` where no neighbour exists. See [Section 2.5](#25-face-to-cell-topology) and
+[Section 2.8](#28-unit-direction-and-signed-surface-vectors).
 
 ### 3.18.6 Assuming stored lengths equal requested lengths
 
@@ -1378,7 +1378,7 @@ Floating-point addition and subtraction can round an endpoint or a difference.
 The domain endpoints and the mesh's face coordinates are authoritative.
 
 *Best practice:* query the represented values from the domain or mesh instead
-of reusing a requested length as though it were exact. See §2.3 and §2.4.
+of reusing a requested length as though it were exact. See [Section 2.3](#23-construction-maps) and [Section 2.4](#24-geometry-invariants-in-source-order).
 
 ### 3.18.7 Indexing a span without checking its size
 
@@ -1391,7 +1391,7 @@ The span accessor supplies a non-owning view. Subscripting does not validate
 the index.
 
 *Best practice:* keep the index below `N_Cells()` in a loop, or use
-`Cell_Volume(p)` for a checked indexed query. See §2.6 and §3.9.
+`Cell_Volume(p)` for a checked indexed query. See [Section 2.6](#26-indexed-geometry-and-non-owning-views) and [Section 3.9](#39-span-views-and-indexed-geometry-queries).
 
 ## 3.19 Complete C++20 usage example
 
@@ -1506,7 +1506,7 @@ terminate the example. The code never assigns the mesh and does not use
 The material in this section records content from the earlier version of this
 document so that no fact, numeric value, message or example is lost. It is
 historical documentation. Where an entry is labelled **superseded**, the
-current contract is the one stated in §1–§3.19.
+current contract is the one stated in [Section 1](#1-physics-control-volumes-and-faces-on-a-one-dimensional-region)–[Section 3.19](#319-complete-c20-usage-example).
 
 ### 3.20.1 Earlier graded-construction example
 
@@ -1548,11 +1548,11 @@ The displayed cell widths also do not agree with the displayed normalized
 weights: the last listed width is `0.5200`, while the listed normalized last
 weight is `0.4150`. The listed `12.5` contrast is not equal to `10` within
 rounding at that precision. The current construction and validation rules are
-in §2.3.2 and §3.5.
+in [Section 2.3.2](#232-graded-construction) and [Section 3.5](#35-graded-construction).
 
 The earlier rationale for having both constructors was retained in the
 current design: the uniform path avoids grading parameter overhead and
-expresses the common equal-width case directly (§3.4, §3.16). The old text
+expresses the common equal-width case directly ([Section 3.4](#34-uniform-construction), [Section 3.16](#316-design-decisions)). The old text
 also stated that a caller could generate face coordinates manually and pass
 them to `FvMesh1D`:
 
@@ -1598,12 +1598,12 @@ that copy construction creates independent data. It also said:
 > transferring ownership to a new FvMesh1D. A moved-from mesh is empty (all
 > vectors cleared), and querying it throws `std::logic_error`.
 
-The ownership and lifetime rationale remains valid (§1.5, §2.9, §3.13,
-§3.17). The statement that the moved-from mesh has **all vectors cleared** is
+The ownership and lifetime rationale remains valid ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction),
+[Section 3.17](#317-relationships-in-the-one-dimensional-pipeline)). The statement that the moved-from mesh has **all vectors cleared** is
 **superseded** by the current implementation. The move constructor swaps the
 face, centre and volume vectors and does not swap `face_areas_`. The source
 therefore retains the old area vector, while the destination has no areas
-(§2.9, §3.13).
+([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)).
 
 The earlier document also asked why `FvMesh1D` is not copy-assignable and gave
 this scenario:
@@ -1621,8 +1621,8 @@ class Solver {
 
 The lifetime argument remains accurate. Assignment is forbidden because it
 could replace storage behind an existing reference or span. The source's
-deleted copy and move assignment operators implement that constraint (§1.5,
-§3.13, §3.17).
+deleted copy and move assignment operators implement that constraint ([Section 1.5](#15-a-snapshot-with-stable-query-relationships),
+[Section 3.13](#313-copy-and-move-construction), [Section 3.17](#317-relationships-in-the-one-dimensional-pipeline)).
 
 ### 3.20.3 Earlier span explanation
 
@@ -1640,7 +1640,7 @@ they avoid a copy, carry a size and interoperate with contiguous storage.
 The fourth statement is **superseded and incorrect**: `std::span` has no
 `.at()` member. Its `operator[]` is unchecked. The checked indexed queries in
 the class are `Face_Coord()`, `Cell_Center_Coord()`, `Cell_Volume()` and
-`Face_Area()` (§2.6, §3.9).
+`Face_Area()` ([Section 2.6](#26-indexed-geometry-and-non-owning-views), [Section 3.9](#39-span-views-and-indexed-geometry-queries)).
 
 The earlier document also showed this C++23 iteration:
 
@@ -1652,7 +1652,7 @@ for (auto [i, vol] : std::views::enumerate(mesh.Cell_Volumes())) {
 
 The expression is preserved as an earlier-revision snippet, but it is not a
 C++20 example: `std::views::enumerate` is a C++23 facility. The complete
-C++20 example in §3.19 uses an index loop.
+C++20 example in [Section 3.19](#319-complete-c20-usage-example) uses an index loop.
 
 ### 3.20.4 Earlier diagnostics and header snippets
 
@@ -1674,9 +1674,9 @@ if (dx <= 0.0)
 ```
 
 Those message strings are **superseded**. The current source uses the longer
-messages quoted in §3.15. The earlier `Sf()` description called the operation
+messages quoted in [Section 3.15](#315-qualifiers-and-diagnostics). The earlier `Sf()` description called the operation
 an internal-face query even though the same section described the two
-boundary branches. The current source and §2.8 establish that `Sf()` accepts
+boundary branches. The current source and [Section 2.8](#28-unit-direction-and-signed-surface-vectors) establish that `Sf()` accepts
 both boundary faces.
 
 The earlier document listed the following includes:
@@ -1688,7 +1688,7 @@ The earlier document listed the following includes:
 
 Those paths are **superseded**. The current files are
 `cfd/geometry/domain/domain1d.hpp` and
-`cfd/mesh/mesh1d/fv_mesh1d.hpp`, as used in §3.19.
+`cfd/mesh/mesh1d/fv_mesh1d.hpp`, as used in [Section 3.19](#319-complete-c20-usage-example).
 
 The earlier query summary said all indexed operations used `.at()`, including
 the inline expression:
@@ -1699,7 +1699,7 @@ double Face_Area(FaceId f) const { return face_areas_.at(f); }
 
 That simplified snippet is retained as an earlier revision. In the current
 implementation, `Face_Area()` first checks `f >= N_Faces()` and then calls
-`face_areas_.at(f)` (§3.9).
+`face_areas_.at(f)` ([Section 3.9](#39-span-views-and-indexed-geometry-queries)).
 
 ### 3.20.5 Earlier printed output
 
@@ -1720,10 +1720,10 @@ Cell    Face[p]          Center[p]        Face[p+1]        Volume (dx)
 ```
 
 The table layout matches the current `Print_Details()` implementation
-(§2.10, §3.14). The earlier explanation listed the intended checks: strictly
+([Section 2.10](#210-detail-printing), [Section 3.14](#314-geometry-detail-printing)). The earlier explanation listed the intended checks: strictly
 increasing face coordinates, centres interior to their bounding faces,
 positive widths and detection of `NaN`, `Inf`, repeated values or ordering
-problems. Those remain the purposes of the construction checks in §2.4; the
+problems. Those remain the purposes of the construction checks in [Section 2.4](#24-geometry-invariants-in-source-order); the
 printing operation itself only displays the stored values.
 
 ### 3.20.6 Earlier usage example and output
@@ -1824,7 +1824,7 @@ factor $r$, so the example and its printed numbers belong to the earlier
 interpretation and must not be used as a current reference output. The
 queries, topology results, unit area, distances, unit direction and signs in
 the output remain consistent with the current query definitions for the
-geometry that produced those numbers (§2.5–§2.8).
+geometry that produced those numbers ([Section 2.5](#25-face-to-cell-topology)–[Section 2.8](#28-unit-direction-and-signed-surface-vectors)).
 
 ### 3.20.7 Earlier orientation rationale and links
 
@@ -1833,11 +1833,11 @@ flux is computed once per face, the owner-to-neighbour normal is unambiguous,
 flux leaving the owner is the negative of flux entering the neighbour,
 owner/neighbour orientation supports extension to unstructured meshes, and
 matrix assembly obtains one face contribution for a cell pair. These are the
-reasons reflected in §1.4 and §2.5–§2.8.
+reasons reflected in [Section 1.4](#14-orientation-and-flux-conservation) and [Section 2.5](#25-face-to-cell-topology)–[Section 2.8](#28-unit-direction-and-signed-surface-vectors).
 
 It also explained that `e_ON()` derives the direction from coordinates rather
 than hard-coding a sign, so the same geometric relation can be extended to
-higher dimensions. That rationale remains in §2.8 and §3.11. The source's
+higher dimensions. That rationale remains in [Section 2.8](#28-unit-direction-and-signed-surface-vectors) and [Section 3.11](#311-internal-unit-direction). The source's
 current validation requires the neighbour centre to be strictly greater than
 the owner centre before returning the one-dimensional direction.
 
@@ -1869,7 +1869,7 @@ The earlier revision also recorded this rationale for `std::midpoint()`:
 > - For extreme coordinates (e.g., one face near 1e308, the other near -1e308), direct arithmetic would overflow; midpoint handles it
 
 The finite-precision role of the midpoint and its failure conditions are
-stated in §2.1, §2.4 and §3.6. The quoted paragraph is retained as an
+stated in [Section 2.1](#21-symbols-and-the-valid-mesh), [Section 2.4](#24-geometry-invariants-in-source-order) and [Section 3.6](#36-shared-geometry-construction-and-validation). The quoted paragraph is retained as an
 earlier-revision record.
 
 **Earlier block 1 — “Constructor 1: Uniform Mesh”.**
