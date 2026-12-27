@@ -139,7 +139,7 @@ $$
 with width or one-dimensional volume
 
 $$
-h_p = f_{p+1} - f_p > 0,
+Δx_p = f_{p+1} - f_p > 0,
 $$
 
 and represented centre
@@ -172,7 +172,7 @@ The implementation stores four finite sequences:
 |---|---|---|
 | face coordinates | $(f_0,\dots,f_N)$ | $N+1$ |
 | cell centres | $(c_0,\dots,c_{N-1})$ | $N$ |
-| cell volumes | $(h_0,\dots,h_{N-1})$ | $N$ |
+| cell volumes | $(Δx_0,\dots,Δx_{N-1})$ | $N$ |
 | face areas | $(A_0,\dots,A_N)=(1,\dots,1)$ | $N+1$ |
 
 Counts, extent and length are derived from these sequences:
@@ -190,7 +190,7 @@ The representation is not minimal. A width can be recovered from two faces, a ce
 For a fully valid state the relations
 
 $$
-h_p=f_{p+1}-f_p,\qquad f_p<c_p<f_{p+1},\qquad A_f=1
+Δx_p=f_{p+1}-f_p,\qquad f_p<c_p<f_{p+1},\qquad A_f=1
 $$
 
 hold for every applicable index. After construction there is no public operation that changes a coordinate, volume or area. The move-constructor defect in [Section 2.9](#29-copy-and-move-states) can nevertheless leave the destination's area sequence empty, which is why the post-move invariants must be considered separately.
@@ -216,7 +216,7 @@ $$
 where $\operatorname{ld}(\cdot)$ promotes a value to `long double`, the intermediate expression is evaluated in that type, and $\operatorname{fl}_{64}(\cdot)$ rounds the result to `double`. The end faces are assigned directly from the domain, so they are exact. The interior faces are not accumulated from cell widths; each is evaluated from the start, the extent and its index. The requested nominal width is $L/N$, but a represented cell has width
 
 $$
-h_p=f_{p+1}-f_p,
+Δx_p=f_{p+1}-f_p,
 $$
 
 which can differ from $L/N$ through rounding and through the separate endpoint anchoring.
@@ -271,7 +271,7 @@ The constructor path checks these conditions before a mesh state can be observed
 | **V2** | `n_cells < faces.max_size()` | $N+1$ faces fit the vector size domain | requested face count cannot be represented by the container |
 | **V3** | at least two faces are supplied to geometry construction | $N+1\ge 2$ | no cell can be formed |
 | **V4** | both bounding face coordinates are finite | $f_p,f_{p+1}\in\mathbb{R}$ | a non-finite location cannot bound a cell |
-| **V5** | width is finite and strictly positive | $0<h_p<\infty$ | a collapsed or reversed cell, or an unrepresentable difference |
+| **V5** | width is finite and strictly positive | $0<Δx_p<\infty$ | a collapsed or reversed cell, or an unrepresentable difference |
 | **V6** | midpoint is finite and strictly between its faces | $f_p<c_p<f_{p+1}$ and $c_p\in\mathbb{R}$ | no representable interior centre |
 | **V7** | centres are strictly increasing | $c_{p-1}<c_p$ | cell ordering is not represented |
 
@@ -332,7 +332,7 @@ $$
 $$
 
 $$
-\operatorname{Cell\_Volume}(p)=h_p,
+\operatorname{Cell\_Volume}(p)=Δx_p,
 \qquad
 \operatorname{Face\_Area}(f)=A_f.
 $$
@@ -340,7 +340,7 @@ $$
 The span views return the stored sequences in order:
 
 $$
-(f_0,\dots,f_N),\qquad(c_0,\dots,c_{N-1}),\qquad(h_0,\dots,h_{N-1}).
+(f_0,\dots,f_N),\qquad(c_0,\dots,c_{N-1}),\qquad(Δx_0,\dots,Δx_{N-1}).
 $$
 
 They do not copy the arrays. Indexed access and span access are different contracts: the indexed queries are bounds-checked, while a span's `operator[]` is not. The C++ standard span interface has no `.at()` member, so code using a span must check `size()` before unchecked indexing when the index is not known to be valid.
@@ -473,7 +473,7 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 |---|---|---|---|
 | `face_coords_` | face locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(f_0,\dots,f_N)$ ([Section 2.1](#21-symbols-and-the-valid-mesh)–2.2) | authoritative coordinate sequence |
 | `cell_center_coords_` | cell storage locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(c_0,\dots,c_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | validated midpoint sequence |
-| `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(h_0,\dots,h_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
+| `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(Δx_0,\dots,Δx_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
 | `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_N)=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
 | `FvMesh1D(domain, n_cells)` | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | uniform face map followed by V1–V7 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates faces to `make_uniform_faces()`, then builds geometry |
 | `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces(domain,N,g,r)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces()` and passes `grading_ratio` unchanged as $r$ |
@@ -490,11 +490,11 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `e_ON(f)` | internal owner-to-neighbour direction ([Section 1.4](#14-orientation-and-flux-conservation)) | $\Delta x_f/\lvert\Delta x_f\rvert=1$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | checked coordinate-derived unit component |
 | `Face_Coords()` | face-location access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(f_0,\dots,f_N)$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
 | `Cell_Center_Coords()` | centre access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(c_0,\dots,c_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
-| `Cell_Volumes()` | volume access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(h_0,\dots,h_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Cell_Volumes()` | volume access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(Δx_0,\dots,Δx_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
 | `Face_Area(f)` | flux cross-section ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $A_f$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked face-index query into the area vector |
 | `Face_Coord(f)` | one face location ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $f_f$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
 | `Cell_Center_Coord(p)` | one cell centre ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $c_p$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $h_p$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $Δx_p$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
 | `Cell_Faces(p)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{p,p+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
 | `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(p,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects lower or upper difference |
 | `Distance_Owner_face(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner(f)` |
@@ -503,9 +503,9 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `Sf(f)` | signed directed face area ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | boundary signs and checked internal orientation |
 | `Sf_Owner(f)` | surface vector from owner side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{owner}}$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | delegates to `Sf(f)` |
 | `Sf_Neighbour(f)` | surface vector from neighbour side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{neighbour}}=-S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | negates `Sf(f)` |
-| `Print_Details(output)` | readable geometry inspection ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | table of $f_p,c_p,f_{p+1},h_p$ ([Section 2.10](#210-detail-printing)) | checked, format-preserving output |
+| `Print_Details(output)` | readable geometry inspection ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | table of $f_p,c_p,f_{p+1},Δx_p$ ([Section 2.10](#210-detail-printing)) | checked, format-preserving output |
 | `make_uniform_faces` (internal) | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | face map and V1–V2 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper |
-| `build_cell_geometry` (internal) | cells, centres, volumes and areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | V3–V7 and construction of $(c_p,h_p,A_f)$ ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper shared by both constructors |
+| `build_cell_geometry` (internal) | cells, centres, volumes and areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | V3–V7 and construction of $(c_p,Δx_p,A_f)$ ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper shared by both constructors |
 
 ## 3.3 Private state and invariants
 

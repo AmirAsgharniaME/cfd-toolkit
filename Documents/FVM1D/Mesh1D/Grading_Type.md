@@ -81,23 +81,23 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 
 Let the domain be $\Omega = [x_0, x_1]$, let it be partitioned by the faces $f_0, \dots, f_N$ with $f_0 = x_0$ and $f_N = x_1$, and index the $N$ cells by $p = 0, \dots, N-1$ from the start boundary to the end boundary. The cell widths are
 
-$$h_p = f_{p+1} - f_p > 0 .$$
+$$Δx_p = f_{p+1} - f_p > 0 .$$
 
 The same symbols are used in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $m = \max_p e_p$ is the exponent span.
 
-A *grading pattern* is a statement about the sequence $(h_0, \dots, h_{N-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence). Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class ([Section 2.6](#26-the-elements-are-names-not-numbers)).
+A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence). Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 
 ## 2.3 The elements as properties of the width sequence
 
-| Element | Property of $(h_0, \dots, h_{N-1})$ | Formal statement |
+| Element | Property of $(Δx_0, \dots, Δx_{N-1})$ | Formal statement |
 |---|---|---|
-| `Uniform` | all widths equal | $h_p = h$ for all $p$; $h_p / h_q = 1$ |
-| `Forward` | non-decreasing, and not constant | $h_0 \le h_1 \le \dots \le h_{N-1}$, with $h_0 < h_{N-1}$ |
-| `Backward` | non-increasing, and not constant | $h_0 \ge h_1 \ge \dots \ge h_{N-1}$, with $h_0 > h_{N-1}$ |
-| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $h_p = h_{N-1-p}$ for all $p$, with $h_p$ non-decreasing for $p < N/2$ and non-increasing for $p \ge N/2$ |
-| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $h_p = h_{N-1-p}$ for all $p$, with $h_p$ non-increasing for $p < N/2$ and non-decreasing for $p \ge N/2$ |
+| `Uniform` | all widths equal | $Δx_p = Δx$ for all $p$; $Δx_p / Δx_q = 1$ |
+| `Forward` | non-decreasing, and not constant | $Δx_0 \le Δx_1 \le \dots \le Δx_{N-1}$, with $Δx_0 < Δx_{N-1}$ |
+| `Backward` | non-increasing, and not constant | $Δx_0 \ge Δx_1 \ge \dots \ge Δx_{N-1}$, with $Δx_0 > Δx_{N-1}$ |
+| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $Δx_p = Δx_{N-1-p}$ for all $p$, with $Δx_p$ non-decreasing for $p < N/2$ and non-increasing for $p \ge N/2$ |
+| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $Δx_p = Δx_{N-1-p}$ for all $p$, with $Δx_p$ non-increasing for $p < N/2$ and non-decreasing for $p \ge N/2$ |
 
-`Forward` and `Backward` are the two orientations of one monotone class: reversing the index, $h_p \mapsto h_{N-1-p}$, interchanges them. `BothEnds` and `Center` are the two orientations of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
+`Forward` and `Backward` are the two orientations of one monotone class: reversing the index, $Δx_p \mapsto Δx_{N-1-p}$, interchanges them. `BothEnds` and `Center` are the two orientations of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
 
 For a growth factor $r>1$, these properties describe the generated widths. The implementation also accepts $r=1$ for every graded pattern; then all widths are equal even though the selected enumerator names a graded class. The enum therefore names the intended spatial class, while the ratio decides whether a non-uniform member of that class is present.
 
@@ -105,7 +105,7 @@ The symmetry in the last two rows is an involution on the index set,
 
 $$\sigma(p) = N - 1 - p, \qquad \sigma \circ \sigma = \mathrm{id},$$
 
-and the condition is the invariance of $h$ under it, $h \circ \sigma = h$. For $N$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
+and the condition is the invariance of $Δx$ under it, $Δx \circ \sigma = Δx$. For $N$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
 
 ## 2.4 Invariants
 
@@ -124,9 +124,9 @@ V1 is the only invariant the language helps to enforce, and only partly: `enum c
 An element $g \in \mathcal{G}$ determines the *order* of the widths but not their *values*. The degrees of freedom left open are:
 
 1. **The ratio.** For a geometric width progression,
-   $$h_p = h_{\min} r^{e_p}, \qquad R = \frac{h_{\max}}{h_{\min}} = r^m,$$
+   $$Δx_p = Δx_{\min} r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^m,$$
    where $r=1$ produces equal widths and $m$ is the largest exponent in the selected pattern. For `Forward` and `Backward`, $m=N-1$; for `BothEnds` and `Center`, $m=\lfloor (N-1)/2\rfloor$. The type does not choose either $R$ or $r$. The grading interface first converts a requested total ratio $R$ to the per-step factor $r$, then generates the widths; see [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) for the complete exponent and conversion rules. Choosing the contrast is a separate decision made by the consumer, from the physics of the layer to be resolved ([Section 1.3](#13-the-five-physical-situations)).
-2. **The transformation family.** Whether $h_p$ is geometric, or follows a stretched coordinate such as $x = L\,\tanh(\eta)/\tanh(1)$, is not fixed; the classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
+2. **The transformation family.** Whether $Δx_p$ is geometric, or follows a stretched coordinate such as $x = L\,\tanh(\eta)/\tanh(1)$, is not fixed; the classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
 3. **The cell count $N$.** Unconstrained by the pattern.
 4. **The ratio convention for the symmetric classes.** For `BothEnds` and `Center` the progression is mirrored, so the ratio applies from the boundary to the centre; how that is expressed in terms of a single parameter is the consumer's convention.
 
@@ -223,9 +223,9 @@ The comments are the normative description of each element: for `Forward` and `B
 | `namespace cfd::mesh` | — | — | mesh-layer scope; the type belongs with the mesh, not with the domain |
 | `enum class GradingType` | [Section 1.1](#11-the-object-named-by-this-file), [Section 1.5](#15-a-strategy-name-not-a-mesh) | [Section 2.1](#21-the-set), [Section 2.6](#26-the-elements-are-names-not-numbers) | declares the finite set $\mathcal{G}$ |
 | `: std::uint8_t` | — | [Section 2.7](#27-representation-count) | fixes the representation at one byte |
-| `Uniform` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $h_p = h$ |
-| `Forward` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $h$ non-decreasing |
-| `Backward` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $h$ non-increasing |
+| `Uniform` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx_p = Δx$ |
+| `Forward` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx$ non-decreasing |
+| `Backward` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx$ non-increasing |
 | `BothEnds` | [Section 1.3](#13-the-five-physical-situations), [Section 1.4](#14-what-this-file-does-not-describe) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence), [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) | mirror-symmetric, minimum at $\partial\Omega$ |
 | `Center` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence), [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) | mirror-symmetric, maximum at $\partial\Omega$ |
 | doc comment on the type | [Section 1.4](#14-what-this-file-does-not-describe), [Section 1.5](#15-a-strategy-name-not-a-mesh) | [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) | records the degrees of freedom left to the consumer |
@@ -428,7 +428,7 @@ $R=3.0$ must use `Convert_R_To_r()` as in the current example above.
 ## Summary
 
 - **Physics:** the type names where in a flow domain resolution must be concentrated — at one boundary, at both, in the interior, or nowhere in particular — because gradients are not uniformly distributed.
-- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(h_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and the cell count open.
+- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(Δx_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and the cell count open.
 - **C++:** `enum class GradingType : std::uint8_t` in `cfd::mesh`, header-only, no functions and no state; the underlying type makes it one byte and the scoped form makes it a distinct type with no implicit arithmetic.
 
 Key points: the pattern is a name, not a number (V1, [Section 2.4](#24-invariants)); the ratio $r$ is a separate parameter ([Section 2.5](#25-what-the-set-deliberately-leaves-undetermined)); a value obtained by `static_cast` may be unnamed ([Section 3.6](#36-values-representation-and-unnamed-states)); "Forward" and "Backward" refer to the coordinate direction, not the flow direction ([Section 1.4](#14-what-this-file-does-not-describe)).

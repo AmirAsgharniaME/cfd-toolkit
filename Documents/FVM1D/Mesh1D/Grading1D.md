@@ -77,7 +77,7 @@ Grading has no boundary conditions, discretisation, material data, time or units
 Let $\Omega = [x₀, x₁]$, $L = x₁ - x₀ > 0$, and $N$ the number of cells, indexed $p = 0,\dots,N-1$. The result is a face sequence
 
 $$
-f_0 = x₀ < f_1 < \dots < f_N = x₁, \qquad h_p = f_{p+1} - f_p > 0 .
+f_0 = x₀ < f_1 < \dots < f_N = x₁, \qquad Δx_p = f_{p+1} - f_p > 0 .
 $$
 
 $R$ is the **total** ratio (largest width over smallest), $r$ the **per-step** growth factor, $e_p$ the integer exponent of cell $p$, and $m = \max_p e_p$ the exponent span.
@@ -94,10 +94,10 @@ r = R^(1 / max_exponent)
 Here `max_exponent` is $m$:
 
 $$
-h_p = h_{\min}\, r^{e_p}, \qquad R = \frac{h_{\max}}{h_{\min}} = r^{m}, \qquad r = R^{1/m} \quad (m > 0).
+Δx_p = Δx_{\min}\, r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^{m}, \qquad r = R^{1/m} \quad (m > 0).
 $$
 
-The widths sum to $L$. For the monotone patterns with $r > 1$ this is $L = h_{\min}(r^N - 1)/(r - 1)$, and for $r = 1$ it is $L = N h_{\min}$. All equalities between widths and ratios hold in exact arithmetic; represented widths carry rounding ([Section 2.7](#27-floating-point-facts)).
+The widths sum to $L$. For the monotone patterns with $r > 1$ this is $L = Δx_{\min}(r^N - 1)/(r - 1)$, and for $r = 1$ it is $L = N Δx_{\min}$. All equalities between widths and ratios hold in exact arithmetic; represented widths carry rounding ([Section 2.7](#27-floating-point-facts)).
 
 ## 2.3 Exponent patterns and spans
 
@@ -842,7 +842,7 @@ The module has no higher-dimensional form; a caller applies it to one coordinate
 ## Summary
 
 - **Physics:** grading decides where a segment is resolved finely while keeping its ends and positive control volumes ([Section 1](#1-physics-the-distribution-of-resolution)).
-- **Mathematics:** widths are $h_{\min} r^{e_p}$, with $R = r^{m}$ and invariants V1–V17 ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)).
+- **Mathematics:** widths are $Δx_{\min} r^{e_p}$, with $R = r^{m}$ and invariants V1–V17 ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)).
 - **C++:** `Convert_R_To_r` converts `R` to `r`; `Make_Faces` builds exponents and delegates weights, faces and validation to `make_faces` ([Section 3](#3-c-implementation-physics-and-mathematics-in-code)).
 
 **Key takeaways:**
