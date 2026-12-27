@@ -46,7 +46,7 @@ Two physical operations are involved:
 | Both ends | at both boundaries | two opposite walls |
 | Center | in the interior | shear layer, mixing layer, flame front |
 
-"Start" and "end" refer to the coordinate direction, not to the flow direction.
+"Start" and "end" identify the boundaries at faces 0 and $N$; flow may run in either sense.
 
 ## 1.3 Why the faces are constrained
 
@@ -74,10 +74,10 @@ Grading has no boundary conditions, discretisation, material data, time or units
 
 ## 2.1 Symbols and the result set
 
-Let $\Omega = [x₀, x₁]$, $L = x₁ - x₀ > 0$, and $N$ the number of cells, indexed $p = 0,\dots,N-1$. The result is a face sequence
+Let $\Omega = [x_0, x_1]$, $L = x_1 - x_0 > 0$, and $N$ the number of cells, indexed $p = 0,\dots,N-1$. The result is a face sequence
 
 $$
-f_0 = x₀ < f_1 < \dots < f_N = x₁, \qquad Δx_p = f_{p+1} - f_p > 0 .
+x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N} = x_1, \qquad Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .
 $$
 
 $R$ is the **total** ratio (largest width over smallest), $r$ the **per-step** growth factor, $e_p$ the integer exponent of cell $p$, and $m = \max_p e_p$ the exponent span.
@@ -175,22 +175,22 @@ Requires R = 1.0, produces uniform mesh ✓
 
 ## 2.5 Face generation as a partial map
 
-`Make_Faces` realises $(\Omega, N, g, r) \longmapsto (f_0, \dots, f_N)$. With $M = \max_p (e_p \ln r)$:
+`Make_Faces` realises $(\Omega, N, g, r) \longmapsto (x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N})$. With $M = \max_p (e_p \ln r)$:
 
 $$
 w_p = \exp(e_p \ln r - M), \qquad W = \sum_{p=0}^{N-1} w_p, \qquad
-f_k = \operatorname{fl}\!\Big(x₀ + L\, \frac{\sum_{p<k} w_p}{W}\Big), \quad 0<k<N,
+x^{\mathrm{face}}_{f} = \operatorname{fl}\!\Big(x_0 + L\, \frac{\sum_{p<f} w_p}{W}\Big), \quad 0<f<N,
 $$
 
-with $f_0 = x₀$ and $f_N = x₁$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_p / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_p = 0$, so $r$ has no effect.
+with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N} = x_1$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_p / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_p = 0$, so $r$ has no effect.
 
 ```
 cumulative_weight[0] = 0
-cumulative_weight[p] = sum of weights[0..p-1]
+cumulative_weight[f] = sum of weights[0..f-1]
 
-fraction[p] = cumulative_weight[p] / sum_of_all_weights
+fraction[f] = cumulative_weight[f] / sum_of_all_weights
 
-coordinate[p] = start + length * fraction[p]
+coordinate[f] = start + length * fraction[f]
 ```
 
 The map is partial: it is defined only where the invariants of [Section 2.6](#26-invariants) hold. Both functions are pure; a failure returns nothing and modifies no argument.
@@ -218,11 +218,11 @@ The map is partial: it is defined only where the invariants of [Section 2.6](#26
 | **V10** | $r$ finite and $r > 0$ | not a growth factor |
 | **V11** | $g \ne$ Uniform $\Rightarrow r \ge 1$ | the pattern would be inverted |
 | **V12** | $g$ is a supported pattern | no exponent rule |
-| **V13** | $x₀, x₁, L$ finite and $L > 0$ | no region |
+| **V13** | $x_0, x_1, L$ finite and $L > 0$ | no region |
 | **V14** | every $e_p \ln r$ finite | weights undefined (finite precision) |
 | **V15** | $W$ finite and $W > 0$ | widths cannot be normalised (finite precision) |
-| **V16** | every $f_k$, $k \ge 1$, finite and $> f_{k-1}$ | collapsed cell (finite precision) |
-| **V17** | $f_p < \operatorname{midpoint}(f_p, f_{p+1}) < f_{p+1}$, finite | no representable interior centre (finite precision) |
+| **V16** | every $x^{\mathrm{face}}_{f}$, $f \ge 1$, finite and $> x^{\mathrm{face}}_{f-1}$ | collapsed cell (finite precision) |
+| **V17** | $x^{\mathrm{face}}_{p} < \operatorname{midpoint}(x^{\mathrm{face}}_{p}, x^{\mathrm{face}}_{p+1}) < x^{\mathrm{face}}_{p+1}$, finite | no representable interior centre (finite precision) |
 
 ## 2.7 Floating-point facts
 
@@ -672,10 +672,10 @@ The previous revision states that these guarantees are essential because `FvMesh
 
 The complete handoff is therefore:
 
-1. [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) supplies $[x₀,x₁]$ and $L$.
+1. [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) supplies $[x_0,x_1]$ and $L$.
 2. [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) selects the pattern $g$.
 3. `Convert_R_To_r()` turns a requested total ratio $R$ into the per-step factor $r$.
-4. `Make_Faces()` turns $(\Omega,N,g,r)$ into $f_0,\dots,f_N$.
+4. `Make_Faces()` turns $(\Omega,N,g,r)$ into $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$.
 5. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) turns that face sequence into cells, centres, volumes, areas, orientation and topology.
 
 The previous revision presented the following as the usage pattern "from `FvMesh1D`". It is a caller-side sequence, not what the constructor does:
@@ -788,15 +788,15 @@ Cell 7: width = 0.0540  (r^0 = 1)
 ```
 
 ```
-f[0] = 0.0000  (start)
-f[1] = 0.0540
-f[2] = 0.1361
-f[3] = 0.2609
-f[4] = 0.4507  (domain center, by symmetry)
-f[5] = 0.6405
-f[6] = 0.7653
-f[7] = 0.8474
-f[8] = 1.0000  (end)
+x^{\mathrm{face}}_{0} = 0.0000  (start)
+x^{\mathrm{face}}_{1} = 0.0540
+x^{\mathrm{face}}_{2} = 0.1361
+x^{\mathrm{face}}_{3} = 0.2609
+x^{\mathrm{face}}_{4} = 0.4507  (domain center, by symmetry)
+x^{\mathrm{face}}_{5} = 0.6405
+x^{\mathrm{face}}_{6} = 0.7653
+x^{\mathrm{face}}_{7} = 0.8474
+x^{\mathrm{face}}_{8} = 1.0000  (end)
 ```
 
 ## 3.14 Usage example

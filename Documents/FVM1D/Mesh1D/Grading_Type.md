@@ -54,7 +54,7 @@ The two symmetric patterns (`BothEnds`, `Center`) are required by geometry, not 
 - **The grading ratio.** How much wider the coarsest cell is than the finest is a numerical parameter, chosen per problem; the enum does not carry it ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 - **The coordinate transformation.** Which function of the logical index produces the face coordinates — a geometric progression in width, a stretched-coordinate map, a hyperbolic tangent — is an implementation choice of the mesh generator.
 - **The cell count.** The number of cells is independent of the pattern; the same pattern can be applied with ten or ten thousand cells.
-- **The direction of application.** "Forward" means start → end along the direction in which the generator sweeps the domain. Whether that direction coincides with the flow direction is the caller's decision, and this file makes no assumption about flow direction: a channel with its inlet at the end of the coordinate range is a `Backward` case.
+- **The index order.** `Forward` means widths are non-decreasing as the cell index increases. The flow may enter at either boundary: a channel with its inlet at face $N$ and refinement at that inlet is a `Backward` case.
 - **The boundaries themselves.** The endpoints of the domain are not named, stored or checked here; the domain type owns them ([Section 3.8](#38-design-decisions)).
 - **The mesh.** No object is created, no array is allocated, no face coordinate exists at this stage.
 
@@ -79,9 +79,9 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 
 ## 2.2 Formalisation of a cell-width distribution
 
-Let the domain be $\Omega = [x_0, x_1]$, let it be partitioned by the faces $f_0, \dots, f_N$ with $f_0 = x_0$ and $f_N = x_1$, and index the $N$ cells by $p = 0, \dots, N-1$ from the start boundary to the end boundary. The cell widths are
+Let the domain be $\Omega = [x_0, x_1]$, let it be partitioned by the faces $x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}$ with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N} = x_1$, and index the $N$ cells by $p = 0, \dots, N-1$ from the start boundary to the end boundary. The cell widths are
 
-$$Δx_p = f_{p+1} - f_p > 0 .$$
+$$Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .$$
 
 The same symbols are used in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $m = \max_p e_p$ is the exponent span.
 
@@ -97,7 +97,7 @@ A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N-1})
 | `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $Δx_p = Δx_{N-1-p}$ for all $p$, with $Δx_p$ non-decreasing for $p < N/2$ and non-increasing for $p \ge N/2$ |
 | `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $Δx_p = Δx_{N-1-p}$ for all $p$, with $Δx_p$ non-increasing for $p < N/2$ and non-decreasing for $p \ge N/2$ |
 
-`Forward` and `Backward` are the two orientations of one monotone class: reversing the index, $Δx_p \mapsto Δx_{N-1-p}$, interchanges them. `BothEnds` and `Center` are the two orientations of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
+`Forward` and `Backward` are the two orderings of one monotone class: reversing the index, $Δx_p \mapsto Δx_{N-1-p}$, interchanges them. `BothEnds` and `Center` are the two orderings of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
 
 For a growth factor $r>1$, these properties describe the generated widths. The implementation also accepts $r=1$ for every graded pattern; then all widths are equal even though the selected enumerator names a graded class. The enum therefore names the intended spatial class, while the ratio decides whether a non-uniform member of that class is present.
 
@@ -214,7 +214,7 @@ enum class GradingType : std::uint8_t
 }  // namespace cfd::mesh
 ```
 
-The comments are the normative description of each element: for `Forward` and `Backward` they state monotonicity in the direction of increasing coordinate, and for `BothEnds` and `Center` they state both symmetry and the location of the extreme width — matching the formal statements of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) element by element.
+The comments are the normative description of each element: for `Forward` and `Backward` they state monotonicity in increasing cell-index order, and for `BothEnds` and `Center` they state both symmetry and the location of the extreme width — matching the formal statements of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) element by element.
 
 ## 3.3 The map
 
@@ -311,7 +311,7 @@ int k = static_cast<int>(GradingType::BothEnds);   // 3, by declaration order
 
 ```cpp
 GradingType g = GradingType::Forward;
-// g says only that h is non-decreasing; it says nothing about h_{p+1}/h_p (§2.5)
+// g says only that Δx_p is non-decreasing; it says nothing about Δx_{p+1}/Δx_p (§2.5)
 ```
 
 *Best practice:* pass the ratio alongside the pattern, and let the consumer check the combination ([Section 3.7](#37-relationships-to-other-components)).
@@ -431,6 +431,6 @@ $R=3.0$ must use `Convert_R_To_r()` as in the current example above.
 - **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(Δx_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and the cell count open.
 - **C++:** `enum class GradingType : std::uint8_t` in `cfd::mesh`, header-only, no functions and no state; the underlying type makes it one byte and the scoped form makes it a distinct type with no implicit arithmetic.
 
-Key points: the pattern is a name, not a number (V1, [Section 2.4](#24-invariants)); the ratio $r$ is a separate parameter ([Section 2.5](#25-what-the-set-deliberately-leaves-undetermined)); a value obtained by `static_cast` may be unnamed ([Section 3.6](#36-values-representation-and-unnamed-states)); "Forward" and "Backward" refer to the coordinate direction, not the flow direction ([Section 1.4](#14-what-this-file-does-not-describe)).
+Key points: the pattern is a name, not a number (V1, [Section 2.4](#24-invariants)); the ratio $r$ is a separate parameter ([Section 2.5](#25-what-the-set-deliberately-leaves-undetermined)); a value obtained by `static_cast` may be unnamed ([Section 3.6](#36-values-representation-and-unnamed-states)); "Forward" and "Backward" describe width order by cell index, independently of the flow direction ([Section 1.4](#14-what-this-file-does-not-describe)).
 
-The next stage, [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), turns the selected pattern and per-step factor into the face coordinates $f_0,\dots,f_N$. The final stage, [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md), uses those coordinates to build the finite-volume mesh.
+The next stage, [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), turns the selected pattern and per-step factor into the face coordinates $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$. The final stage, [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md), uses those coordinates to build the finite-volume mesh.

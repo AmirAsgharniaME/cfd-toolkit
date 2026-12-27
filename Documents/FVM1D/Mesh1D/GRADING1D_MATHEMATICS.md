@@ -64,7 +64,7 @@ A graded mesh follows a **geometric series** in cell widths:
 where consecutive cells satisfy:
 
 ```
-Δxₖ₊₁ = r · Δxₖ
+Δxₚ₊₁ = r · Δxₚ
 ```
 
 for a constant growth factor `r ≥ 1`.
@@ -76,7 +76,7 @@ This produces:
 Δx₁ = r · Δx₀
 Δx₂ = r² · Δx₀
 ⋮
-Δxₖ = rᵏ · Δx₀
+Δxₚ = rᵖ · Δx₀
 ```
 
 ### Total Domain Length
@@ -108,7 +108,7 @@ This formula is central to converting between r and R.
 **Definition:** The cell-to-cell width ratio.
 
 ```
-r = Δxₖ₊₁ / Δxₖ
+r = Δxₚ₊₁ / Δxₚ
 ```
 
 **Properties:**
@@ -240,13 +240,13 @@ This normalization ensures that `R` always represents the **observed** maximum-t
 A naive approach might compute face coordinates directly:
 
 ```cpp
-x[k] = x[0] + Δx₀ · (1 + r + r² + ⋯ + rᵏ⁻¹)
-     = x[0] + Δx₀ · (rᵏ - 1) / (r - 1)
+x^{\mathrm{face}}_{f} = x^{\mathrm{face}}_{0} + Δx₀ · (1 + r + r² + ⋯ + r^{f-1})
+                       = x^{\mathrm{face}}_{0} + Δx₀ · (r^f - 1) / (r - 1)
 ```
 
 **Problems:**
 1. **Requires solving for Δx₀:** Given L, r, n, must compute `Δx₀ = L / Sₙ(r)` first
-2. **Accumulation of roundoff error:** Each face coordinate depends on a geometric series sum, which loses precision for large k
+2. **Accumulation of roundoff error:** Each face coordinate depends on a geometric series sum, which loses precision for large f
 3. **Difficult to generalize:** Symmetric patterns (BothEnds, Center) don't follow a simple geometric series
 
 ### The Weight-Based Approach
@@ -254,10 +254,10 @@ x[k] = x[0] + Δx₀ · (1 + r + r² + ⋯ + rᵏ⁻¹)
 Instead, treat each cell as having a **normalized weight** proportional to its width:
 
 ```
-wₖ = rᵉᵏ
+wₚ = rᵉᵖ
 ```
 
-where `eₖ` is an **exponent** assigned to cell k according to the grading pattern.
+where `eₚ` is an **exponent** assigned to cell p according to the grading pattern.
 
 **Key idea:** By choosing exponents cleverly, we can represent all five grading types (Uniform, Forward, Backward, BothEnds, Center) in a unified framework.
 
@@ -265,26 +265,26 @@ where `eₖ` is an **exponent** assigned to cell k according to the grading patt
 
 1. **Compute weights:**
    ```
-   wₖ = exp(eₖ · log(r))
+   wₚ = exp(eₚ · log(r))
    ```
 
 2. **Normalize:**
    ```
-   W = Σ wₖ  (total weight)
+   W = Σ wₚ  (total weight)
    ```
 
 3. **Assign cell widths:**
    ```
-   Δxₖ = L · (wₖ / W)
+   Δxₚ = L · (wₚ / W)
    ```
 
 4. **Compute face coordinates:**
    ```
-   x[f] = x[0] + L · (Σᵏ⁼⁰ᶠ⁻¹ wₖ) / W
+   x^{\mathrm{face}}_{f} = x^{\mathrm{face}}_{0} + L · (Σ_{p=0}^{f-1} w_p) / W
    ```
 
 **Advantages:**
-- **Exact endpoint anchoring:** Set x[0] and x[n] directly; only interior faces use the formula
+- **Exact endpoint anchoring:** Set $x^{\mathrm{face}}_{0}$ and $x^{\mathrm{face}}_{n}$ directly; only interior faces use the formula
 - **Single-pass accumulation:** Cumulative sum computed once in forward loop
 - **Unified algorithm:** Same code handles all grading types; only exponent pattern changes
 - **Long double intermediate precision:** Weight sums use `long double` to reduce error before final cast to `double`
@@ -293,9 +293,9 @@ where `eₖ` is an **exponent** assigned to cell k according to the grading patt
 
 ## Exponent Patterns by Grading Type
 
-The exponent `eₖ` for cell k determines its relative width. Patterns are designed to match physical intuition.
+The exponent `eₚ` for cell p determines its relative width. Patterns are designed to match physical intuition.
 
-### 1. Uniform (eₖ = 0 for all k)
+### 1. Uniform (eₚ = 0 for all p)
 
 ```
 e₀ = 0, e₁ = 0, e₂ = 0, ..., eₙ₋₁ = 0
@@ -303,15 +303,15 @@ e₀ = 0, e₁ = 0, e₂ = 0, ..., eₙ₋₁ = 0
 
 **Result:**
 ```
-wₖ = r⁰ = 1  for all k
-Δxₖ = L / n  (all equal)
+wₚ = r⁰ = 1  for all p
+Δxₚ = L / n  (all equal)
 ```
 
 **Physical use:** Smooth flow with no special regions.
 
 ---
 
-### 2. Forward (eₖ = k)
+### 2. Forward (eₚ = p)
 
 ```
 e₀ = 0, e₁ = 1, e₂ = 2, ..., eₙ₋₁ = n - 1
@@ -332,16 +332,16 @@ wₙ₋₁ = rⁿ⁻¹
 ```
 
 **Geometric interpretation:**
-- Smallest cell at start (k=0)
+- Smallest cell at start (p=0)
 - Each cell is r× wider than the previous
-- Largest cell at end (k=n-1)
+- Largest cell at end (p=n-1)
 - **Total ratio:** R = wₙ₋₁ / w₀ = rⁿ⁻¹
 
-**Physical use:** Boundary layer at start of domain (e.g., flow entering from the lower boundary).
+**Physical use:** Boundary layer at start of domain (e.g., flow entering at the face-0 boundary).
 
 ---
 
-### 3. Backward (eₖ = n - 1 - k)
+### 3. Backward (eₚ = n - 1 - p)
 
 ```
 e₀ = n - 1, e₁ = n - 2, ..., eₙ₋₁ = 0
@@ -361,20 +361,20 @@ wₙ₋₁ = r⁰ = 1
 ```
 
 **Geometric interpretation:**
-- **Largest** cell at start (k=0)
+- **Largest** cell at start (p=0)
 - Each cell is r× **smaller** than the previous
-- **Smallest** cell at end (k=n-1)
+- **Smallest** cell at end (p=n-1)
 - **Total ratio:** R = w₀ / wₙ₋₁ = rⁿ⁻¹
 
-**Physical use:** Boundary layer at end of domain (e.g., flow exiting or wall at upper boundary).
+**Physical use:** Boundary layer at end of domain (e.g., flow exiting or wall at the face-n boundary).
 
 ---
 
-### 4. BothEnds (eₖ = min(k, n - 1 - k))
+### 4. BothEnds (eₚ = min(p, n - 1 - p))
 
 ```
 For n = 7:
-k:  0  1  2  3  4  5  6
+p:  0  1  2  3  4  5  6
 e:  0  1  2  3  2  1  0
 ```
 
@@ -401,15 +401,15 @@ w₆ = 1
 
 ---
 
-### 5. Center (eₖ = distance from center)
+### 5. Center (eₚ = distance from center)
 
 ```
 For n = 7:
-k:  0  1  2  3  4  5  6
+p:  0  1  2  3  4  5  6
 e:  3  2  1  0  1  2  3
 
 For n = 8:
-k:  0  1  2  3  4  5  6  7
+p:  0  1  2  3  4  5  6  7
 e:  3  2  1  0  0  1  2  3
 ```
 
@@ -441,12 +441,12 @@ w₆ = r³  (largest at boundary)
 
 ### Mathematical Summary
 
-| Type       | Exponent eₖ               | Max Exponent       | R Definition           |
+| Type       | Exponent eₚ               | Max Exponent       | R Definition           |
 |------------|---------------------------|--------------------|------------------------|
 | Uniform    | 0                         | 0                  | 1 (all equal)          |
-| Forward    | k                         | n - 1              | Δx_last / Δx_first     |
-| Backward   | n - 1 - k                 | n - 1              | Δx_first / Δx_last     |
-| BothEnds   | min(k, n - 1 - k)         | ⌊(n - 1) / 2⌋      | Δx_center / Δx_boundary |
+| Forward    | p                         | n - 1              | Δx_last / Δx_first     |
+| Backward   | n - 1 - p                 | n - 1              | Δx_first / Δx_last     |
+| BothEnds   | min(p, n - 1 - p)         | ⌊(n - 1) / 2⌋      | Δx_center / Δx_boundary |
 | Center     | distance from center      | ⌊(n - 1) / 2⌋      | Δx_boundary / Δx_center |
 
 **Key insight:** `max_exponent` is the **span** of the exponent range, used to normalize `log(r) = log(R) / max_exponent`.
@@ -517,8 +517,8 @@ for (size_t k = 0; k < n; ++k) {
 
 **Mathematical justification:**
 ```
-wₖ / W = exp(eₖ · log(r)) / Σ exp(eⱼ · log(r))
-       = exp(eₖ · log(r) - M) / Σ exp(eⱼ · log(r) - M)
+wₚ / W = exp(eₚ · log(r)) / Σ exp(eⱼ · log(r))
+       = exp(eₚ · log(r) - M) / Σ exp(eⱼ · log(r) - M)
 ```
 
 where `M = max(eⱼ · log(r))`.
@@ -539,8 +539,8 @@ Subtracting the same constant M from numerator and denominator doesn't change th
 
 **Example:**
 ```
-Specified: x_end = 10.0
-Computed:  x_end = 10.0000000000012
+Specified: x_1 = 10.0
+Computed:  x^{\mathrm{face}}_{n} = 10.0000000000012
 ```
 
 This violates the user's exact geometric specification.
@@ -802,12 +802,12 @@ x(ξ) = L · (exp(βξ) - 1) / (exp(β) - 1)
 ## Summary
 
 **Mathematical foundations:**
-- Geometric series: `Δxₖ = r^k · Δx₀`
+- Geometric series: `Δxₚ = r^p · Δx₀`
 - Total ratio: `R = r^(max_exponent)`
 - Logarithmic inversion: `r = exp(log(R) / max_exponent)`
 
 **Algorithmic approach:**
-- Weight-based distribution: `wₖ = exp(eₖ · log(r))`
+- Weight-based distribution: `wₚ = exp(eₚ · log(r))`
 - Exponent patterns define grading type
 - Cumulative sum + normalization → face coordinates
 
