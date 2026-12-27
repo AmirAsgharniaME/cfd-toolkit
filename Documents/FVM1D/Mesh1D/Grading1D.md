@@ -4,7 +4,7 @@
 >   - `Grading Type enum class` — [grading_type.hpp](/include/cfd/mesh/grading_type.hpp)
 >   - `Grading1D Function` — [grading1d.hpp](/include/cfd/mesh/mesh1d/grading1d.hpp) · [grading1d.cpp](/src/mesh/mesh1d/grading1d.cpp)
 
-**Grading1D** is the pair of free functions that turns a grading pattern into the face coordinates of a one-dimensional mesh, under the constraint that the faces are finite, strictly increasing doubles that start and end exactly on the domain endpoints and enclose a representable centre in every cell.
+**Grading1D** is the pair of free functions that turns the grading pattern selected in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) and the interval supplied by [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) into the face coordinates of a one-dimensional mesh, under the constraint that the faces are finite, strictly increasing doubles that start and end exactly on the domain endpoints and enclose a representable centre in every cell. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) consumes that face sequence to assemble the finite-volume mesh.
 
 It implements the mathematical algorithms that convert a high-level grading strategy (Uniform, Forward, Backward, BothEnds, Center) into precise mesh face coordinates. It bridges the gap between user intent (expressed in `GradingType` and total cell-width ratio `R`) and the actual mesh geometry computed in `FvMesh1D` (the direct `FvMesh1D` constructor takes the per-step ratio, not `R`; see §3.11).
 
@@ -21,7 +21,7 @@ The module handles two critical computational challenges:
 | **2. Mathematics** | What sequences, invariants and arithmetic describe it? | §2 |
 | **3. C++** | How is that description realised in code, and why is each detail there? | §3 |
 
-The **map in §3.2** links every C++ element to the paragraph that justifies it. The five pattern names are described in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md).
+The **map in §3.2** links every C++ element to the paragraph that justifies it. The five pattern names are described in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md), and all grading mathematics needed by this document is contained in §2 below.
 
 ---
 
@@ -74,10 +74,10 @@ Grading has no boundary conditions, discretisation, material data, time or units
 
 ## 2.1 Symbols and the result set
 
-Let $\Omega = [x_0, x_1]$, $L = x_1 - x_0 > 0$, and $N$ the number of cells, indexed $p = 0,\dots,N-1$. The result is a face sequence
+Let $\Omega = [x₀, x₁]$, $L = x₁ - x₀ > 0$, and $N$ the number of cells, indexed $p = 0,\dots,N-1$. The result is a face sequence
 
 $$
-x_0 = f_0 < f_1 < \dots < f_N = x_1, \qquad h_p = f_{p+1} - f_p > 0 .
+f_0 = x₀ < f_1 < \dots < f_N = x₁, \qquad h_p = f_{p+1} - f_p > 0 .
 $$
 
 $R$ is the **total** ratio (largest width over smallest), $r$ the **per-step** growth factor, $e_p$ the integer exponent of cell $p$, and $m = \max_p e_p$ the exponent span.
@@ -179,10 +179,10 @@ Requires R = 1.0, produces uniform mesh ✓
 
 $$
 w_p = \exp(e_p \ln r - M), \qquad W = \sum_{p=0}^{N-1} w_p, \qquad
-f_k = \operatorname{fl}\!\Big(x_0 + L\, \frac{\sum_{p<k} w_p}{W}\Big), \quad 0<k<N,
+f_k = \operatorname{fl}\!\Big(x₀ + L\, \frac{\sum_{p<k} w_p}{W}\Big), \quad 0<k<N,
 $$
 
-with $f_0 = x_0$ and $f_N = x_1$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_p / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_p = 0$, so $r$ has no effect.
+with $f_0 = x₀$ and $f_N = x₁$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_p / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_p = 0$, so $r$ has no effect.
 
 ```
 cumulative_weight[0] = 0
@@ -218,7 +218,7 @@ The map is partial: it is defined only where the invariants of §2.6 hold. Both 
 | **V10** | $r$ finite and $r > 0$ | not a growth factor |
 | **V11** | $g \ne$ Uniform $\Rightarrow r \ge 1$ | the pattern would be inverted |
 | **V12** | $g$ is a supported pattern | no exponent rule |
-| **V13** | $x_0, x_1, L$ finite and $L > 0$ | no region |
+| **V13** | $x₀, x₁, L$ finite and $L > 0$ | no region |
 | **V14** | every $e_p \ln r$ finite | weights undefined (finite precision) |
 | **V15** | $W$ finite and $W > 0$ | widths cannot be normalised (finite precision) |
 | **V16** | every $f_k$, $k \ge 1$, finite and $> f_{k-1}$ | collapsed cell (finite precision) |
@@ -670,6 +670,14 @@ The previous revision states that these guarantees are essential because `FvMesh
 - **`FvMesh1D`** graded constructor calls `Make_Faces` and passes its `grading_ratio` argument **unchanged as `r`**. It does not call `Convert_R_To_r`. Its header comment describes the argument as the ratio between end-cell and start-cell widths, which does not match this behaviour.
 - A successful result is only a face vector; centres, volumes and areas are built by `FvMesh1D`.
 
+The complete handoff is therefore:
+
+1. [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) supplies $[x₀,x₁]$ and $L$.
+2. [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) selects the pattern $g$.
+3. `Convert_R_To_r()` turns a requested total ratio $R$ into the per-step factor $r$.
+4. `Make_Faces()` turns $(\Omega,N,g,r)$ into $f_0,\dots,f_N$.
+5. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) turns that face sequence into cells, centres, volumes, areas, orientation and topology.
+
 The previous revision presented the following as the usage pattern "from `FvMesh1D`". It is a caller-side sequence, not what the constructor does:
 
 ```cpp
@@ -843,3 +851,5 @@ The module has no higher-dimensional form; a caller applies it to one coordinate
 - The span is `n-1` for Forward and Backward, and `⌊(n-1)/2⌋` for BothEnds and Center.
 - Endpoints are exact; interior faces are rounded.
 - Extreme inputs are rejected by representability checks, not by a fixed ratio limit.
+
+Continue with [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md), which documents how the generated face sequence becomes the complete finite-volume mesh.
