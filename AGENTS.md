@@ -1,47 +1,138 @@
-# Project scope
+# Purpose
 
-This repository builds `cfd_toolkit`, a foundational C++20 static library for modular CFD research and numerical simulation. The implemented finite-volume path centers on 1D diffusion and steady heat conduction; do not assume that every named module is implemented. CMake 3.20 or newer configures the project, and the library exports the `cfd::toolkit` target. The root CMake configuration declares no third-party dependencies.
+Build a C++20 static library for computational fluid dynamics research.
+Use the implemented 1D finite-volume operators to assemble steady diffusion and heat-conduction systems.
 
-# Layout and architecture
+# Standing directives
 
-- Public headers live under `include/cfd/`; corresponding implementations are organized by concern under `src/`. Add new library source files explicitly to `cfd_toolkit` in `CMakeLists.txt`.
-- `geometry/domain` holds `Domain1D`, `Domain2D`, and `Domain3D`; `mesh/mesh1d` holds `FvMesh1D` and grading; `field/field1d` holds cell- and face-located fields.
-- `finite_volume/fvm/fvm1d` assembles implicit operators; `FvMatrix1D` in `fv_matrix` couples a mesh to a tridiagonal system; `linear_algebra` contains matrix storage and `TDMASolver`. Boundary conditions, interpolation and gradient schemes, and output interfaces have their own directories. `examples/` contains the 1D rod example; `tests/` contains standalone check programs.
-- `BoundaryCondition1D` has a virtual destructor and pure virtual `Apply`; `DirichletBoundary1D`, `NeumannBoundary1D`, and `RobinBoundary1D` override it. Follow this interface and its `Prepare_Assembly` validation when extending boundary assembly.
-- Several named components are placeholders, including the 1D `ddt` and `div` operators, explicit `fvc` operators, and 1D solver workflows. Inspect their actual implementations before relying on them.
-- `Documents/FVM1D/Domain1D/` contains the 1D domain guide and `Documents/FVM1D/Mesh1D/` contains mesh and grading guides. In the current working tree, the numerical derivations formerly under `Documents/CFD/` are present under untracked `Temp/CFD/`; `CONCEPT_MAP.md` still refers to their former paths. The older `Documents/Domain_CPP/` and `Documents/Mesh_CPP/Mesh1D/` guides have been removed. Use the headers and implementations as the API reference.
+- Follow the instructions in this file.
+- Ask the maintainer before deviating from these instructions.
+- Never edit this file during ordinary repository work.
+- Seek human confirmation before changing public interfaces, central abstractions, build configuration, or numerical behavior.
 
-# Build and verification
+# Layout
 
-From the repository root, with a C++20 compiler and CMake installed:
+- Use `include/` for public headers.
+- Use `src/` for library implementations.
+- Use `tests/` for standalone check programs.
+- Use `examples/` for the steady rod demonstration.
+- Use `cmake/` for package configuration input.
+- Use `Documents/` for the domain, mesh, and grading guides.
+- Use `Temp/` for tracked theory and documentation drafts.
+
+# Build
+
+- Configure from the repository root with CMake 3.20 or newer and a C++20 compiler.
+- Use a build directory outside the source tree for disposable checks.
+- Resolve the configuration and test compilation failures described under Pitfalls before running the full build.
 
 ```sh
-cmake -S . -B build
-cmake --build build
-./build/bin/test_domain1d
-./build/bin/test_uniform_mesh1d
-./build/bin/test_non_uniform_mesh1d
-./build/bin/test_grading1d
-./build/bin/test_field1d
-./build/bin/steady_heat_conduction_rod1d
+cmake -S . -B /tmp/cfd-toolkit-build
+cmake --build /tmp/cfd-toolkit-build
 ```
 
-`BUILD_TESTS` and `BUILD_EXAMPLES` default to `ON` and can be set with CMake's `-D` options. The example, `test_domain1d`, `test_uniform_mesh1d`, and `test_field1d` wait for Enter before exiting. The five checks are standalone executables, not registered CTest tests, and use local check helpers rather than a declared test framework. No project-specific environment variable is declared in the root build configuration. After changes, build the affected targets and run relevant checks; for numerical changes also compare against an appropriate analytical solution and inspect conservation and boundary contributions. The example is a useful 1D diffusion reference. Despite its name, `test_uniform_mesh1d` also checks Laplacian and boundary assembly, a TDMA solution, and a non-uniform boundary row.
+- Set `BUILD_TESTS` to `OFF` at configure time to omit the standalone check executables.
+- Set `BUILD_EXAMPLES` to `OFF` at configure time to omit the example executable.
+- Both options default to `ON`.
+- Run the standalone checks directly after a successful build.
 
-The current `Domain1D` interface uses `From_Start_And_Length` and `Set_End_Coord`, but `test_domain1d` and `test_uniform_mesh1d` still call their former names; those test targets need their call sites updated before they can compile.
+```sh
+printf '\n' | /tmp/cfd-toolkit-build/bin/test_domain1d
+printf '\n' | /tmp/cfd-toolkit-build/bin/test_uniform_mesh1d
+/tmp/cfd-toolkit-build/bin/test_non_uniform_mesh1d
+/tmp/cfd-toolkit-build/bin/test_grading1d
+printf '\n' | /tmp/cfd-toolkit-build/bin/test_field1d
+```
 
-The 2D and 3D uniform mesh source placeholders are absent, but `CMakeLists.txt` still lists both paths; remove those stale source entries before building the library.
+- Run the rod example after a successful build.
 
-The `Sf`, `Sf_Owner`, and `Sf_Neighbour` declarations describe internal faces only, while their implementations also accept boundary faces; resolve that contract mismatch before relying on boundary behavior.
+```sh
+printf '\n' | /tmp/cfd-toolkit-build/bin/steady_heat_conduction_rod1d
+```
 
-The current `FvMesh1D` move constructor does not transfer the new `face_areas_` storage. Consequently, `Face_Area` and the new surface-vector accessors throw for otherwise valid faces on a move-constructed mesh; resolve this before relying on those operations after a move.
+- Add new library implementation files explicitly in `CMakeLists.txt`.
+- Keep generated build outputs out of source directories.
 
-# Implementation conventions
+# Public API
 
-- Namespaces generally use `cfd` and lower-case components, class names such as `FvMesh1D` use mixed case, and file names use lower-case underscores. Headers generally use `#pragma once`, `cfd/...` includes, and forward declarations where appropriate.
-- Preserve value ownership through standard containers and RAII. `Field1D` stores values in `std::vector` and exposes `std::span` views; `operator[]` is unchecked and `at()` checks bounds. Its supported value types and location tags are restricted and explicitly instantiated in `src/field/field1d/field1d.cpp`.
-- Fields and `FvMatrix1D` hold mesh references: keep the mesh alive and do not move it while referenced. Fields reject temporary meshes and require the same mesh object for assignment and arithmetic. `FvMesh1D` is constructible by copy or move but is not assignable. Preserve const accessors, reference semantics, and existing `[[nodiscard]]` and `noexcept` contracts.
-- Follow existing validation: invalid inputs generally throw `std::invalid_argument`, invalid indices throw `std::out_of_range`, and unrepresentable numerical contributions can throw `std::overflow_error`. Maintain documented exception guarantees; for example, `Source1D::Apply` validates all contributions before modifying the matrix.
+- Link the exported target `cfd::toolkit`.
+- Use the `cfd` namespace and its component namespaces.
+- Construct `cfd::geometry::Domain1D` for a 1D interval.
+- Construct `cfd::mesh::FvMesh1D` from a domain and cell count.
+- Use `cfd::mesh::GradingType` to select a graded mesh profile.
+- Use `cfd::field::VolScalarField1D` for cell-centered scalar values.
+- Use `cfd::field::SurfaceScalarField1D` for face-centered scalar values.
+- Use `cfd::field::VolVectorField1D` for cell-centered 1D vectors.
+- Use `cfd::field::SurfaceVectorField1D` for face-centered 1D vectors.
+- Construct `cfd::fv_matrix::FvMatrix1D` from the mesh.
+- Assemble diffusion with `cfd::fvm::Laplacian`.
+- Add a constant volumetric source with `cfd::fvm::Source1D`.
+- Apply boundary objects separately to the assembled matrix.
+- Solve the tridiagonal system with `cfd::linear_algebra::TDMASolver`.
+- Keep the mesh alive and stationary while fields or matrices reference it.
+- Use the same mesh object for field arithmetic and equation assembly.
+- Use `at()` when checked field indexing is required.
+- Use `operator[]` only with a valid field index.
+
+# Numerical contract
+
+- Assemble the cell-centered finite-volume form of negative diffusion divergence.
+- Use owner and neighbour connectivity for internal faces of the 1D mesh.
+- Use face zero for the start boundary and the final face for the end boundary.
+- Orient internal surface vectors from owner to neighbour along positive x.
+- Orient boundary surface vectors outward from the domain.
+- Use cell widths as volumes and unit cross-sectional face areas.
+- Use mesh accessors for distances, face areas, and orientations.
+- Require finite positive geometry and finite nonnegative diffusivity.
+- Use distance-weighted harmonic diffusivity at internal faces.
+- Add paired internal-face contributions to owner and neighbour rows.
+- Apply boundary contributions after assembling internal diffusion.
+- Use `DirichletBoundary1D` for a prescribed boundary value.
+- Add the Dirichlet conductance to the diagonal and its value product to the source.
+- Use `NeumannBoundary1D` for a prescribed normal or coordinate gradient.
+- Convert coordinate gradients using the outward normal before assembly.
+- Add the Neumann diffusivity times normal gradient times face area to the source.
+- Use `RobinBoundary1D` for a transfer coefficient and ambient value.
+- Use the first-order Robin closure that equates the boundary and owner values.
+- Add the Robin transfer coefficient times face area to the diagonal.
+- Add that diagonal contribution times the ambient value to the source.
+- Add source density times cell volume to each source row.
+- Validate all source contributions before modifying the matrix.
+- Store west, central, east, and source coefficients by cell row.
+- Use `TDMASolver` for direct forward elimination and back substitution.
+- Reject a TDMA pivot with absolute magnitude below `1.0e-14`.
+- Do not apply an iterative convergence test to the direct TDMA solve.
+- Check a numerical solution against an appropriate analytical solution.
+- Check conservation and boundary contributions for numerical changes.
+- Use the local ratio as a per-exponent-step growth factor for graded meshes.
+- Use `Make_Faces_With_Total_Ratio` for the largest-to-smallest width ratio.
+- Use the width-based grading functions for a requested minimum or maximum width.
+- Treat relative width differences within `1e-12` of uniform as uniform in width-based grading.
+- Reject `BothEnds` for an anchored minimum-width request.
+
+# Tests
+
+- Inspect the standalone programs under `tests/`.
+- Build one executable by selecting its CMake target after configuration succeeds.
+
+```sh
+cmake --build /tmp/cfd-toolkit-build --target test_grading1d
+/tmp/cfd-toolkit-build/bin/test_grading1d
+```
+
+- Use `test_domain1d` for interval validation and domain operations.
+- Use `test_uniform_mesh1d` for mesh geometry, boundary assembly, diffusion, and TDMA checks.
+- Use `test_non_uniform_mesh1d` for nonuniform mesh geometry.
+- Use `test_grading1d` for grading profiles and width-based grading.
+- Use `test_field1d` for field storage and arithmetic.
+- Supply Enter to the domain, uniform mesh, and field checks when running interactively.
+- Run each executable directly; the root build file does not register CTest tests.
+
+# Conventions
+
+- Follow the C++ code naming and organization convention below for new C++ code.
+- Preserve existing public names and exception guarantees when changing implementations.
+- Preserve finite-value and representability checks in numerical assembly.
 
 ## C++ code naming and organization convention
 
@@ -57,16 +148,45 @@ This convention is mandatory for all new C++ code. Preserve existing names and n
 - **Header organization:** Declare public methods and class-private members and methods in `.hpp` files. A header may have a corresponding `.cpp` implementation; header-only inline methods may be defined in the header, while non-inline public methods are declared in the header and defined in the `.cpp` file.
 - **Comments and documentation:** Preserve existing comment styles and structures. Give new public methods brief descriptive comments or `///` documentation, and comment non-obvious logic in internal helpers.
 
-# Finite-volume contracts
+# Pitfalls
 
-- `FvMesh1D` snapshots a `Domain1D`, supports uniform and graded cells, and models cell volumes as lengths with unit cross-sectional area. Face 0 is the start boundary, face `N_Cells()` is the end boundary; internal faces point from owner to neighbour along +x, while boundary faces point outward. Use mesh geometry and orientation accessors rather than reconstructing these rules.
-- The graded `FvMesh1D` constructor passes its ratio to `grading::Make_Faces_With_Local_Ratio` as a per-exponent-step width-growth factor; the constructor's end-cell/start-cell ratio comment does not describe all grading profiles. `grading::Make_Faces_With_Total_Ratio` accepts the largest-to-smallest width ratio, converts it internally, and delegates face generation to `Make_Faces_With_Local_Ratio`; the former public `Make_Faces` and `Convert_R_To_r` names are retired.
-- The grading API also provides `Make_Faces_With_Min_Width`, `Make_Faces_With_Max_Width`, and `Make_Faces_With_Min_Width_At`. Width-based calls share an internal log-space root-finder and use a relative `1e-12` uniform-width band after validating their inputs. The anchored form uses a fraction of the cell-index range and normalizes its exponents so the requested minimum is a cell width; it rejects `BothEnds`, which remains supported by the unanchored width calls. Preserve the existing representability and geometry checks when extending these paths.
-- `Field1D` distinguishes cell and face locations at compile time. `FvMatrix1D` stores west, central, east and source coefficients by cell row in a `TridiagonalMatrix`.
-- `cfd::fvm::Laplacian` assembles internal faces using distance-weighted harmonic diffusivity, adding paired owner and neighbour contributions. Apply boundary conditions separately to add boundary row contributions. `Source1D` adds the volumetric source times cell volume to the right-hand side. The rod example assembles diffusion and Dirichlet boundaries, then solves using `TDMASolver`.
-- Preserve finite, positive geometry and the existing checks for nonnegative diffusion coefficients, representability, and near-zero TDMA pivots. Use existing grading and mesh checks as references for rounding and representability issues; do not infer general stability limits from them.
+- Configuration fails because the library source list contains absent files; correct the source list before building.
 
-# Boundaries for changes
+```sh
+cmake -S . -B /tmp/cfd-toolkit-build
+```
 
-- Do not edit generated build outputs, `build/`, `build_*/`, CMake-generated files, `.cache/`, or editor caches by hand. Consult `.gitignore` for other generated artifacts.
-- Pause and seek human confirmation before changing a public API or class interface, central abstractions, build system or dependencies, core numerical algorithms, or anything that may affect numerical results or stability. Explain the proposed change and its validation before proceeding.
+- Two checks call domain methods that do not match the public interface; align the call sites before building those targets.
+
+```sh
+rg -n 'set_End_Coord|from_start_and_length|Set_End_Coord|From_Start_And_Length' tests include/cfd/geometry/domain/domain1d.hpp
+```
+
+- A moved mesh omits its face-area storage; transfer that storage in the move constructor before relying on face geometry after a move.
+
+```sh
+rg -n -A 8 'FvMesh1D::FvMesh1D\(FvMesh1D&&' src/mesh/mesh1d/fv_mesh1d.cpp
+```
+
+- Surface-vector documentation and boundary-face behavior disagree; align the declarations and implementation before relying on the documented boundary contract.
+
+```sh
+rg -n 'Sf\(|Sf_Owner|Sf_Neighbour' include/cfd/mesh/mesh1d/fv_mesh1d.hpp src/mesh/mesh1d/fv_mesh1d.cpp
+```
+
+- Inspect placeholder operators before relying on them; implement the required operator before using it.
+
+```sh
+cat src/finite_volume/fvm/fvm1d/ddt1d.cpp src/finite_volume/fvm/fvm1d/div1d.cpp
+```
+
+# Glossary
+
+- `Sf`: directed face area in 1D.
+- `a_W`: west coefficient in a cell row.
+- `a_P`: central coefficient in a cell row.
+- `a_E`: east coefficient in a cell row.
+- `b`: right-hand-side source in a cell row.
+- `gamma`: cell-centered diffusion coefficient.
+- `d_ON`: owner-to-neighbour distance.
+- `e_ON`: unit direction from owner to neighbour.
