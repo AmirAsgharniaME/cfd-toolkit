@@ -22,7 +22,7 @@ This is the final stage of the documented one-dimensional pipeline:
 3. `Grading1D` converts a requested width contrast into a face sequence.
 4. `FvMesh1D` turns that sequence into control volumes and provides their geometric and topological data.
 
-The constructor boundary matters. The graded constructor passes its `grading_ratio` argument directly to `grading::Make_Faces()` as the per-step factor $r$; it does not call `Convert_R_To_r()`. A caller who starts from a total ratio $R$ must convert it first, as [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) explains.
+The constructor boundary matters. The graded constructor passes its `grading_ratio` argument directly to `grading::Make_Faces_With_Local_Ratio()` as the per-step factor $r$; it does not convert a total ratio to a step factor. A caller who starts from a total ratio $R$ can generate faces with `grading::Make_Faces_With_Total_Ratio()`; constructing `FvMesh1D` instead requires a calculated step factor $r$, as [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) explains.
 
 ---
 
@@ -242,7 +242,7 @@ $$
 (x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}),
 $$
 
-followed by the same geometry construction as the uniform path. [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) gives the complete exponent, weight and coordinate maps. The important interface fact is that `FvMesh1D` passes the argument named `grading_ratio` directly as the per-step factor $r$; it does not call `Convert_R_To_r()`.
+followed by the same geometry construction as the uniform path. [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) gives the complete exponent, weight and coordinate maps. The important interface fact is that `FvMesh1D` passes the argument named `grading_ratio` directly as the per-step factor $r$; it does not convert a total ratio to a step factor.
 
 The header describes `grading_ratio` as the “Ratio between end-cell and start-cell widths,” but the implementation does not perform that total-ratio conversion. To request a total ratio $R$, a caller computes
 
@@ -471,7 +471,7 @@ Detail printing emits the start and end coordinates, counts, and a table contain
 |---|---|---|
 | `include/cfd/mesh/mesh1d/fv_mesh1d.hpp` | `src/mesh/mesh1d/fv_mesh1d.cpp` | `cfd::mesh` |
 
-The header declares the class, the public geometry and topology API, the four stored vectors, and several inline queries. The implementation file defines the constructors, move constructor, validation and construction helpers, extent queries, indexed geometry, incidence, distances, signed geometry and printing. Face generation is delegated to `grading::Make_Faces()` from [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
+The header declares the class, the public geometry and topology API, the four stored vectors, and several inline queries. The implementation file defines the constructors, move constructor, validation and construction helpers, extent queries, indexed geometry, incidence, distances, signed geometry and printing. Face generation is delegated to `grading::Make_Faces_With_Local_Ratio()` from [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
 
 The two internal helpers live in an anonymous namespace in the implementation file. They are construction details, not public API, and have internal linkage.
 
@@ -484,7 +484,7 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(Δx_0,\dots,Δx_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
 | `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_N)=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
 | `FvMesh1D(domain, n_cells)` | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | uniform face map followed by V1–V7 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates faces to `make_uniform_faces()`, then builds geometry |
-| `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces(domain,N,g,r)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces()` and passes `grading_ratio` unchanged as $r$ |
+| `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces_With_Local_Ratio(domain,N,g,r)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces_With_Local_Ratio()` and passes `grading_ratio` unchanged as $r$ |
 | copy constructor | independent mesh value ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | componentwise copy of all four sequences ([Section 2.9](#29-copy-and-move-states)) | defaulted |
 | move constructor | transfer of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | intended transfer, with the documented missing-area defect ([Section 2.9](#29-copy-and-move-states)) | custom `noexcept`; swaps three vectors only |
 | copy and move assignment | forbidden rebinding of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | state cannot be replaced after binding ([Section 2.9](#29-copy-and-move-states)) | deleted |
@@ -604,7 +604,7 @@ The public declaration is
 /// \param grading_type Expansion/contraction grading profile.
 /// \param grading_ratio Ratio between end-cell and start-cell widths.
 ///
-/// Face generation is delegated to `grading::Make_Faces`. `n_cells == 1`
+/// Face generation is delegated to `grading::Make_Faces_With_Local_Ratio`. `n_cells == 1`
 /// is accepted for every grading type and yields the same single cell as
 /// the uniform constructor.
 FvMesh1D(
@@ -623,13 +623,13 @@ FvMesh1D::FvMesh1D(
     std::size_t n_cells,
     GradingType grading_type,
     double grading_ratio)
-    : face_coords_(cfd::mesh::grading::Make_Faces(domain, n_cells, grading_type, grading_ratio))
+    : face_coords_(cfd::mesh::grading::Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, grading_ratio))
 {
     build_cell_geometry(face_coords_, cell_center_coords_, cell_volumes_, face_areas_);
 }
 ```
 
-`grading_ratio` is passed unchanged as the fourth argument of `Make_Faces()`. In the notation of [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), that fourth argument is the per-step factor $r$. The constructor performs no `Convert_R_To_r()` call.
+`grading_ratio` is passed unchanged as the fourth argument of `Make_Faces_With_Local_Ratio()`. In the notation of [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), that fourth argument is the per-step factor $r$. The constructor performs no total-ratio conversion.
 
 This creates a documented mismatch with the header parameter comment, which calls it the ratio between end-cell and start-cell widths. The implementation contract is authoritative: callers must pass $r$ when they want $r$ to be the per-step factor, or compute $r$ from their intended total ratio $R$ first. The mismatch is also recorded in [Section 3.11](Grading1D.md#311-relationships-to-other-components) of [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md).
 
@@ -1178,7 +1178,7 @@ returned views remain tied to the mesh:
 | Custom move construction | The declaration is `noexcept`, but the definition transfers only three of the four vectors ([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)). |
 | Deleted copy and move assignment | Neither form of assignment exists, so an existing object cannot rebind its storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)). |
 
-Construction can fail in `make_uniform_faces()`, `grading::Make_Faces()` or
+Construction can fail in `make_uniform_faces()`, `grading::Make_Faces_With_Local_Ratio()` or
 `build_cell_geometry()`. A failed constructor produces no object. There are no
 public mutators, so `FvMesh1D` has no validate-then-commit operation to compare
 with a partially changed state. This differs from mutable classes that must
@@ -1260,13 +1260,13 @@ The construction chain is:
    width contrast $R$ to the per-step factor $r$ when that conversion is
    needed, then generates the ordered face sequence $x^{\mathrm{face}}_{0},\ldots,x^{\mathrm{face}}_{N}$.
 4. `FvMesh1D` accepts the domain and either calls its uniform face helper or
-   passes the graded inputs to `grading::Make_Faces()`. It then derives cell
+   passes the graded inputs to `grading::Make_Faces_With_Local_Ratio()`. It then derives cell
    centres, cell volumes, face areas, topology, distances and signed face
    geometry.
 
 The graded constructor does not interpret `grading_ratio` as the total
 contrast $R$. It passes the argument unchanged as $r$. The caller must call
-`grading::Convert_R_To_r()` first when starting from $R$ ([Section 2.3](#23-construction-maps), [Section 3.5](#35-graded-construction)).
+`std::pow(R, 1.0 / S)` when starting from $R$ with positive exponent span $S$ ([Section 2.3](#23-construction-maps), [Section 3.5](#35-graded-construction)).
 
 The mesh is a snapshot of the domain bounds. Changing the domain after
 construction does not update the mesh. Conversely, `FvMesh1D` owns its four
@@ -1296,14 +1296,15 @@ FvMesh1D mesh(domain, 5, GradingType::Forward, 10.0);
 // not the requested total contrast R = 10.
 ```
 
-The mesh constructor forwards the value to `grading::Make_Faces()` unchanged.
-It does not call `Convert_R_To_r()`.
+The mesh constructor forwards the value to `grading::Make_Faces_With_Local_Ratio()` unchanged.
+It does not convert a total ratio to a step factor.
 
 *Best practice:* convert the total contrast first:
 
 ```cpp
+#include <cmath>
 const double r =
-    grading::Convert_R_To_r(5, GradingType::Forward, 10.0);
+    std::pow(10.0, 1.0 / 4.0);
 FvMesh1D mesh(domain, 5, GradingType::Forward, r);
 ```
 
@@ -1409,6 +1410,7 @@ queries its geometry and topology, prints boundary-aware surface vectors, and
 handles an invalid cell query.
 
 ```cpp
+#include <cmath>
 #include "cfd/geometry/domain/domain1d.hpp"
 #include "cfd/mesh/grading_type.hpp"
 #include "cfd/mesh/mesh1d/fv_mesh1d.hpp"
@@ -1429,8 +1431,7 @@ int main()
         constexpr auto grading_type = cfd::mesh::GradingType::Backward;
         constexpr double requested_contrast = 16.0;
 
-        const double step_ratio = cfd::mesh::grading::Convert_R_To_r(
-            n_cells, grading_type, requested_contrast);
+        const double step_ratio = std::pow(requested_contrast, 1.0 / static_cast<double>(n_cells - 1U));
         const cfd::mesh::FvMesh1D mesh(
             domain, n_cells, grading_type, step_ratio);
 
@@ -1520,8 +1521,10 @@ current contract is the one stated in [Section 1](#1-physics-control-volumes-and
 
 The earlier document described the graded constructor as follows:
 
+> The following historical excerpt mentions a retired conversion function; `FvMesh1D` now receives the per-step ratio directly.
+>
 > 1. Convert total ratio `grading_ratio` to per-step ratio using `grading::Convert_R_To_r()`
-> 2. Call `grading::Make_Faces()` to generate graded coordinates
+> 2. Call `grading::Make_Faces_With_Local_Ratio()` to generate graded coordinates
 > 3. Pass faces to shared `build_cell_geometry()` to compute centers and volumes
 
 It then gave this worked example:
@@ -1551,7 +1554,7 @@ Ratio check: 0.5200 / 0.0416 ≈ 12.5 ≈ 10 ✓ (within floating-point precisio
 ```
 
 This record is **superseded**. The constructor passes `grading_ratio`
-unchanged as the per-step factor $r$; it does not call `Convert_R_To_r()`.
+unchanged as the per-step factor $r$; it does not convert a total ratio to a step factor.
 The displayed cell widths also do not agree with the displayed normalized
 weights: the last listed width is `0.5200`, while the listed normalized last
 weight is `0.4150`. The listed `12.5` contrast is not equal to `10` within
@@ -1572,7 +1575,7 @@ I/O, etc.) and still build a valid mesh.
 
 That statement is **superseded**. The current public constructors accept a
 domain and either a uniform cell count or grading inputs. Neither accepts a
-caller-supplied face vector. `grading::Make_Faces()` can be called directly to
+caller-supplied face vector. `grading::Make_Faces_With_Local_Ratio()` can be called directly to
 obtain a face vector, but `FvMesh1D` does not expose a constructor that
 consumes one.
 
@@ -2358,7 +2361,7 @@ class Solver {
 Key takeaways:
 
 1. The graded constructor takes the per-step factor $r$. Call
-   `grading::Convert_R_To_r()` first when the input is a requested total
+   `std::pow(R, 1.0 / S)` with positive exponent span $S$ when the input is a requested total
    contrast $R$.
 2. Face coordinates are the authoritative stored geometry; centres, volumes
    and areas are constructed from them and checked for strict ordering.

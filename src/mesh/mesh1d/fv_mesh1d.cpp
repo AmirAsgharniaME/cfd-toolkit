@@ -112,7 +112,7 @@ FvMesh1D::FvMesh1D(
     std::size_t n_cells,
     GradingType grading_type,
     double grading_ratio)
-    : face_coords_(cfd::mesh::grading::Make_Faces(domain, n_cells, grading_type, grading_ratio))
+    : face_coords_(cfd::mesh::grading::Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, grading_ratio))
 {
     build_cell_geometry(face_coords_, cell_center_coords_, cell_volumes_, face_areas_);
 }

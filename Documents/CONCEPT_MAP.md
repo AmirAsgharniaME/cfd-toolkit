@@ -56,7 +56,7 @@ flowchart TD
     matrix -->|owns| tri["TridiagonalMatrix [I]"]
     tri -->|is solved by| tdma
     tdma -->|returns values copied into| temperature["Rod temperature field [B]"]
-    grading["grading::Make_Faces [I]"] -.->|generates graded faces for| mesh
+    grading["grading::Make_Faces_With_Local_Ratio [I]"] -.->|generates graded faces for| mesh
     harmonic["harmonic_mean [I]"] -.->|interpolates diffusivity for| lap
     bcs -.->|validate gamma and mesh through| bc
     example["steady_heat_conduction_rod1d [B]"] -.->|invokes| lap
@@ -74,7 +74,7 @@ flowchart TD
 
 `FvMesh1D` is the current mesh instance: it snapshots domain bounds as faces, stores ordered centers and volumes, and rejects invalid or unrepresentable geometry. A cell volume is its length with unit cross-sectional area; each face area is 1. Face 0 and face `N_Cells()` are boundaries; internal owners have lower indices, neighbours higher indices. Internal orientation is owner to neighbour; boundary orientation in `Sf` is outward. `Owner`, `Neighbour`, distances and area supply assembly geometry. `Sf`, `Sf_Owner` and `Sf_Neighbour` are documented for internal faces only but their definitions accept boundary faces too, including a neighbour-oriented result where no neighbour exists. Moreover, the move constructor omits `face_areas_`, so face-area and surface-vector queries on the destination throw for valid faces. See `include/cfd/mesh/mesh1d/fv_mesh1d.hpp` and `src/mesh/mesh1d/fv_mesh1d.cpp`.
 
-Uniform and graded constructors are implemented. The graded constructor forwards its ratio directly to `grading::Make_Faces` as a per-exponent-step growth factor; `grading::Convert_R_To_r` separately converts a largest-to-smallest width ratio. The constructor's end-cell/start-cell ratio comment and the automatic conversion described in `Documents/Mesh_CPP/Mesh1D/Mesh1D_CPP.md` do not describe the actual call. See `include/cfd/mesh/mesh1d/grading1d.hpp`, `src/mesh/mesh1d/grading1d.cpp` and `Documents/Mesh_CPP/Mesh1D/GRADING1D_MATHEMATICS.md`.
+Uniform and graded constructors are implemented. The graded constructor forwards its ratio directly to `grading::Make_Faces_With_Local_Ratio` as a per-exponent-step growth factor; `grading::Convert_R_To_r` separately converts a largest-to-smallest width ratio. The constructor's end-cell/start-cell ratio comment and the automatic conversion described in `Documents/Mesh_CPP/Mesh1D/Mesh1D_CPP.md` do not describe the actual call. See `include/cfd/mesh/mesh1d/grading1d.hpp`, `src/mesh/mesh1d/grading1d.cpp` and `Documents/Mesh_CPP/Mesh1D/GRADING1D_MATHEMATICS.md`.
 
 ### Fields and lifetime
 

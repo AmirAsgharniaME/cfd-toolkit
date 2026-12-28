@@ -978,7 +978,7 @@ Computing geometric progressions involves:
 - Powers of $r$ (can overflow for large $N$ and $r > 1$, or underflow for $r < 1$)
 - Geometric series sums (susceptible to cancellation error when $r \approx 1$)
 
-The `Grading1D::Make_Faces()` function employs numerically stable algorithms:
+The `Grading1D::Make_Faces_With_Local_Ratio()` function employs numerically stable algorithms:
 
 1. **Avoid explicit powers**: Accumulate ratios iteratively
 2. **Use stable summation**: Kahan summation or compensated arithmetic for series
@@ -1015,7 +1015,7 @@ Upon construction, the mesh performs:
 
 1. **Face coordinate generation**
    - If uniform: $x_f = x_0 + f \cdot L / N$
-   - If graded: Call `Grading1D::Make_Faces()` to generate face coordinates using the specified pattern
+   - If graded: Call `Grading1D::Make_Faces_With_Local_Ratio()` to generate face coordinates using the specified pattern
 
 2. **Cell geometry computation**
    - Cell centers: $x^c_p = (x_p + x_{p+1}) / 2$
@@ -1135,7 +1135,7 @@ For detailed implementation documentation:
 
 - **Mesh1D_CPP.md**: `FvMesh1D` class API, construction details, internal storage layout
 - **GRADING1D_MATHEMATICS.md**: Geometric progression derivations, ratio conversion, numerical stability
-- **Grading1D_CPP.md**: `Grading1D` functions—`Convert_R_To_r()`, `Make_Faces()`, pattern generation
+- **Grading1D_CPP.md**: `Grading1D` functions—`Convert_R_To_r()`, `Make_Faces_With_Local_Ratio()`, pattern generation
 - **Grading_Type_CPP.md**: Enumeration of five grading patterns; physical motivation and decision matrix
 
 ---

@@ -39,7 +39,7 @@ public:
     /// \param grading_type Expansion/contraction grading profile.
     /// \param grading_ratio Ratio between end-cell and start-cell widths.
     ///
-    /// Face generation is delegated to `grading::Make_Faces`. `n_cells == 1`
+    /// Face generation is delegated to `grading::Make_Faces_With_Local_Ratio`. `n_cells == 1`
     /// is accepted for every grading type and yields the same single cell as
     /// the uniform constructor.
     FvMesh1D(

@@ -4,11 +4,11 @@
 >   - `Grading Type enum class` — [grading_type.hpp](/include/cfd/mesh/grading_type.hpp)
 >   - `Grading1D Function` — [grading1d.hpp](/include/cfd/mesh/mesh1d/grading1d.hpp) · [grading1d.cpp](/src/mesh/mesh1d/grading1d.cpp)
 
-**Grading1D** is the pair of free functions that turns the grading pattern selected in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) and the interval supplied by [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) into the face coordinates of a one-dimensional mesh, under the constraint that the faces are finite, strictly increasing doubles that start and end exactly on the domain endpoints and enclose a representable centre in every cell. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) consumes that face sequence to assemble the finite-volume mesh.
+**Grading1D** provides free functions that turns the grading pattern selected in [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) and the interval supplied by [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) into the face coordinates of a one-dimensional mesh, under the constraint that the faces are finite, strictly increasing doubles that start and end exactly on the domain endpoints and enclose a representable centre in every cell. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) consumes that face sequence to assemble the finite-volume mesh.
 
-It implements the mathematical algorithms that convert a high-level grading strategy (Uniform, Forward, Backward, BothEnds, Center) into precise mesh face coordinates. It bridges the gap between user intent (expressed in `GradingType` and total cell-width ratio `R`) and the actual mesh geometry computed in `FvMesh1D` (the direct `FvMesh1D` constructor takes the per-step ratio, not `R`; see [Section 3.11](#311-relationships-to-other-components)).
+It implements the mathematical algorithms that convert a high-level grading strategy (Uniform, Forward, Backward, BothEnds, Center) into precise mesh face coordinates. It bridges the gap between user intent (expressed in `GradingType` and total cell-width ratio `R`) and the actual mesh geometry computed in `FvMesh1D` (the direct `FvMesh1D` constructor takes the per-step ratio, not `R`; see [Section 3.14](#314-relationships-to-other-components)).
 
-The module handles two critical computational challenges:
+The five entry points accept two ratio inputs (local and total), two width inputs (minimum and maximum), and one anchored minimum-width input. The module handles two critical computational challenges:
 
 1. **Ratio conversion**: converting the user-specified total ratio into a per-cell growth factor.
 2. **Geometric progression**: distributing cell widths according to an exponential pattern while respecting exact domain boundaries.
@@ -47,6 +47,8 @@ Two physical operations are involved:
 | Center | in the interior | shear layer, mixing layer, flame front |
 
 "Start" and "end" identify the boundaries at faces 0 and $N$; flow may run in either sense.
+
+An index-range anchor identifies where the finest cells lie, independently of the coordinate lengths. Depending on the anchor, one cell or two adjacent cells share the minimum width; selecting that placement remains separate from the geometric extent ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)).
 
 ## 1.3 Why the faces are constrained
 
@@ -135,7 +137,7 @@ Center:
 
 ## 2.4 Ratio conversion as a partial map
 
-`Convert_R_To_r` realises
+The total-ratio entry point internally realises
 
 $$
 (N, g, R) \longmapsto
@@ -151,7 +153,7 @@ where $g$ is the pattern and $\operatorname{fl}(\cdot)$ is rounding to `double`;
 |---|---|---|---|
 | $N = 1$, Forward or Backward | $[0]$ | $0$ | requires $R = 1$ |
 | $N = 1$, BothEnds or Center | $[0]$ | $0$ | requires $R = 1$ |
-| $N = 1$, Uniform | $[0]$ | $0$ | returns $r = 1$ (for $R = 1$) |
+| $N = 1$, Uniform | $[0]$ | $0$ | uses $r = 1$ internally (for $R = 1$) |
 | $N = 2$, Forward | $[0, 1]$ | $1$ | $r = R$; widths $w_0$ and $w_0 R$ |
 | $N = 2$, Backward | $[1, 0]$ | $1$ | $r = R$; widths $w_0 R$ and $w_0$ |
 | $N = 2$, BothEnds or Center | $[0, 0]$ | $0$ | requires $R = 1$; uniform mesh |
@@ -175,7 +177,7 @@ Requires R = 1.0, produces uniform mesh ✓
 
 ## 2.5 Face generation as a partial map
 
-`Make_Faces` realises $(\Omega, N, g, r) \longmapsto (x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N})$. With $M = \max_p (e_p \ln r)$:
+`Make_Faces_With_Local_Ratio` realises $(\Omega, N, g, r) \longmapsto (x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N})$. With $M = \max_p (e_p \ln r)$:
 
 $$
 w_p = \exp(e_p \ln r - M), \qquad W = \sum_{p=0}^{N-1} w_p, \qquad
@@ -195,9 +197,15 @@ coordinate[f] = start + length * fraction[f]
 
 The map is partial: it is defined only where the invariants of [Section 2.6](#26-invariants) hold. Both functions are pure; a failure returns nothing and modifies no argument.
 
+A prescribed minimum width fixes the resolution of the refined cell or cells identified by the zero exponents in [Section 2.3](#23-exponent-patterns-and-spans). For $c=Δx_{\min}$ and $s=\log r$, the length constraint is $\sum_q \exp(e_q s)=L/c$. If at least one exponent is positive, its derivative is $\sum_q e_q\exp(e_q s)>0$, so the sum is strictly increasing and a root, when admissible, is unique. The computed faces are rounded to `double`, so their represented widths can differ from the requested width ([Section 2.7](#27-floating-point-facts)).
+
+For a requested maximum width $C=Δx_{\max}$, the largest exponent is $S$, and $C=Lr^S/\sum_q r^{e_q}$. Therefore $L/C=\sum_q r^{e_q-S}=\sum_q\exp(-(S-e_q)s)$. For positive $S$ this sum strictly decreases with $s$, so the admissible root is unique. Its limiting value is the number of cells with exponent $S$; that count determines the pattern's mathematical limiting width ([Section 3.7](#37-make_faces_with_max_width-declaration-and-contract)).
+
+For the anchored entry point, $p_0=a(N-1)$ for $a\in[0,1]$, $d_p=|p-p_0|$, and $e'_p=d_p-\min_q d_q$. Thus at least one cell has $e'_p=0$, and its actual width $c$ satisfies $L/c=\sum_q r^{e'_q}$. When some $e'_p>0$ this sum strictly increases with $\log r$; for zero span it is constant and only uniform widths are possible ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)).
+
 ## 2.6 Invariants
 
-`Convert_R_To_r`, in the order of the checks:
+`Make_Faces_With_Total_Ratio`, after the domain check (V13), in the order of the checks:
 
 | ID | Condition | Meaning of failure |
 |---|---|---|
@@ -207,9 +215,9 @@ The map is partial: it is defined only where the invariants of [Section 2.6](#26
 | **V4** | $g$ is a supported pattern | no exponent rule |
 | **V5** | $m = 0 \Rightarrow R = 1$ | no progression can realise the contrast |
 | **V6** | the `long double` $r$ is finite, positive and within `double` range | step factor not representable (finite precision) |
-| **V7** | $\operatorname{fl}(r)$ is finite, positive and $\ge 1$ | rounded result unusable (finite precision) |
+| **V7** | $\operatorname{fl}(r)$ is finite, positive and $\ge 1$, and exceeds 1 when $R > 1$ | rounded result unusable (finite precision) |
 
-`Make_Faces`, in the order of the checks:
+`Make_Faces_With_Local_Ratio`, in the order of the checks:
 
 | ID | Condition | Meaning of failure |
 |---|---|---|
@@ -254,157 +262,25 @@ The header declares the two public functions and their contracts. The `.cpp` hol
 
 | C++ element | Physics ([Section 1](#1-physics-the-distribution-of-resolution)) | Mathematics ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)) | Implementation role |
 |---|---|---|---|
-| `Convert_R_To_r` | stating the contrast ([Section 1.1](#11-what-grading-is)) | $r = R^{1/m}$, V1–V7 ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) | public conversion of `R` to `r` |
-| `Make_Faces` | placing the faces ([Section 1.1](#11-what-grading-is)) | weights and faces, V8–V12 ([Section 2.5](#25-face-generation-as-a-partial-map)) | public generator; builds `exponents` and `log_r` |
+| `Make_Faces_With_Min_Width_At` | fixed indexed placement of fine cells ([Section 1.2](#12-the-five-placements-of-fine-cells)) | normalized anchor exponents and minimum-width root ([Section 2.5](#25-face-generation-as-a-partial-map)) | solve for `r` and pass the same exponents to `make_faces` ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)) |
+| `Make_Faces_With_Max_Width` | prescribed coarse-cell resolution ([Section 1.2](#12-the-five-placements-of-fine-cells)) | widest width and shifted exponent sum ([Section 2.5](#25-face-generation-as-a-partial-map)) | solve internally for `r`, then generate faces ([Section 3.7](#37-make_faces_with_max_width-declaration-and-contract)) |
+| `Make_Faces_With_Min_Width` | prescribed fine-cell resolution ([Section 1.2](#12-the-five-placements-of-fine-cells)) | positive minimum width, normalised sum and unique root ([Section 2.5](#25-face-generation-as-a-partial-map)) | solve internally for `r`, then generate faces ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)) |
+| `Make_Faces_With_Total_Ratio` | stating the contrast ([Section 1.1](#11-what-grading-is)) | $r = R^{1/m}$, V1–V7 ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) | internal conversion of `R` to `r` and face generation |
+| `Make_Faces_With_Local_Ratio` | placing the faces ([Section 1.1](#11-what-grading-is)) | weights and faces, V8–V12 ([Section 2.5](#25-face-generation-as-a-partial-map)) | public generator; builds `exponents` and `log_r` |
+| `make_exponents` (internal) | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_p$ ([Section 2.3](#23-exponent-patterns-and-spans)) | shared exponent sequence for generation and root finding |
 | `make_faces` (internal) | face constraints ([Section 1.3](#13-why-the-faces-are-constrained)) | V13–V17 ([Section 2.5](#25-face-generation-as-a-partial-map)–2.6) | normalise, accumulate, validate |
 | `exponents` | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_p$ ([Section 2.3](#23-exponent-patterns-and-spans)) | `std::vector<long double>` |
 | `max_exponent` | contrast ([Section 1.1](#11-what-grading-is)) | $m$ ([Section 2.3](#23-exponent-patterns-and-spans)) | exponent span |
 | `weights`, `weight_sum` | relative widths ([Section 1.1](#11-what-grading-is)) | $w_p$, $W$ ([Section 2.5](#25-face-generation-as-a-partial-map)) | temporary storage |
 
-The two functions separate the user-visible parameter `R` from the internal parameter `r`.
+The entry points distinguish the total ratio `R`, the per-step ratio `r`, minimum and maximum cell widths, and an indexed anchor fraction for a minimum width. The total-ratio and width entry points derive `r` internally.
 
-## 3.3 `Convert_R_To_r`: declaration and contract
-
-**Purpose:** transform the user-specified total cell-width ratio `R` into the per-step growth factor `r` used by `Make_Faces()`.
-
-```cpp
-double Convert_R_To_r(
-    std::size_t n_cells,
-    GradingType type,
-    const double R)
-```
-
-The header declaration additionally carries `[[nodiscard]]`.
-
-| Parameter | Meaning | Requirement |
-|---|---|---|
-| `n_cells` | number of cells | $\ge 1$ (V1) |
-| `type` | grading strategy (determines the exponent span) | supported value (V4) |
-| `R` | total cell-width ratio | finite, $\ge 1.0$ (V2) |
-
-**Output:** the per-step growth factor `r` to pass to `Make_Faces()`. For the same inputs, Forward and Backward return the same value.
-
-The steps are:
-
-1. Validate inputs (`n_cells > 0`, `R >= 1.0`, `R` finite).
-2. Handle the Uniform case: `R` must equal `1.0` (all cells identical); return `r = 1.0`.
-3. Determine `max_exponent` from the grading type and cell count.
-4. Compute `r = exp(log(R) / max_exponent)` using **logarithmic arithmetic** for numerical stability: `log_R = ln(R)` with `long double` precision, division by `max_exponent` (integer), then `exp()`.
-5. Validate that the computed `r` is finite and representable as a `double`.
-6. Return `r`.
-
-If `max_exponent` is zero for a graded type, `R == 1.0` returns `1.0` before step 4 and any other value throws (V5).
-
-### Definition
-
-```cpp
-double Convert_R_To_r(const std::size_t n_cells,
-                              const GradingType type,
-                              const double R)
-{
-    if (n_cells == 0U) {
-        throw std::invalid_argument("1D grading requires at least one cell");
-    }
-    if (!std::isfinite(R) || R < 1.0) {
-        throw std::invalid_argument(
-            "1D total cell-width ratio must be finite and greater than or equal to 1");
-    }
-
-    if (type == GradingType::Uniform) {
-        if (R != 1.0) {
-            throw std::invalid_argument(
-                "Uniform grading cannot produce a non-unity total cell-width ratio");
-        }
-        return 1.0;
-    }
-
-    std::size_t max_exponent = 0U;
-    switch (type) {
-    case GradingType::Forward:
-    case GradingType::Backward:
-        max_exponent = n_cells - 1U;
-        break;
-    case GradingType::BothEnds:
-    case GradingType::Center:
-        // Both patterns peak at floor((N - 1) / 2). For Center this differs
-        // from floor(N / 2) when N is even, as confirmed by its two central
-        // zero exponents.
-        max_exponent = (n_cells - 1U) / 2U;
-        break;
-    case GradingType::Uniform:
-        // Handled above; retain an exhaustive enum switch.
-        break;
-    default:
-        throw std::invalid_argument("1D grading type is not a supported GradingType value");
-    }
-    if (max_exponent == 0U) {
-        if (R != 1.0) {
-            throw std::invalid_argument(
-                "1D grading pattern has no exponent span and cannot produce a non-unity total ratio");
-        }
-        return 1.0;
-    }
-
-    const long double log_R =
-        std::log(static_cast<long double>(R));
-    const long double log_r =
-        log_R / static_cast<long double>(max_exponent);
-    const long double r = std::exp(log_r);
-    if (!std::isfinite(r) || r <= 0.0L ||
-        r > static_cast<long double>(std::numeric_limits<double>::max())) {
-        throw std::invalid_argument(
-            "computed 1D cell-width growth factor is not representable as a finite double");
-    }
-
-    const double result = static_cast<double>(r);
-    if (!std::isfinite(result) || result <= 0.0 || result < 1.0) {
-        throw std::invalid_argument(
-            "computed 1D cell-width growth factor is not representable as a finite double");
-    }
-    return result;
-}
-```
-
-| ID | Exception `std::invalid_argument`, message |
-|---|---|
-| V1 | `1D grading requires at least one cell` |
-| V2 | `1D total cell-width ratio must be finite and greater than or equal to 1` |
-| V3 | `Uniform grading cannot produce a non-unity total cell-width ratio` |
-| V4 | `1D grading type is not a supported GradingType value` |
-| V5 | `1D grading pattern has no exponent span and cannot produce a non-unity total ratio` |
-| V6, V7 | `computed 1D cell-width growth factor is not representable as a finite double` |
-
-The previous revision showed the Uniform rule (V3) in this condensed form. It is **not** the source text: the source nests the test and uses the longer message above.
-
-```cpp
-if (type == GradingType::Uniform && R != 1.0) {
-    throw std::invalid_argument("Uniform grading cannot produce non-unity ratio");
-}
-```
-
-V4 is reached only through a cast to an unnamed enumerator. V2 is checked first, so an unsupported type combined with an invalid `R` reports the ratio.
-
-### Worked example
-
-```
-n_cells = 20, type = Forward, R = 100.0
-
-max_exponent = 20 - 1 = 19
-log_R = ln(100) ≈ 4.605
-log_r = 4.605 / 19 ≈ 0.2424
-r = exp(0.2424) ≈ 1.274
-
-Verification:
-  r^19 ≈ 1.274^19 ≈ 100 ✓
-  Largest cell width ≈ 100 × smallest width
-```
-
-## 3.4 `Make_Faces`: declaration and contract
+## 3.3 `Make_Faces_With_Local_Ratio`: declaration and contract
 
 **Purpose:** generate the face coordinates for all cells using a geometric progression pattern.
 
 ```cpp
-std::vector<double> Make_Faces(
+std::vector<double> Make_Faces_With_Local_Ratio(
     const geometry::Domain1D& domain,
     std::size_t n_cells,
     GradingType type,
@@ -418,7 +294,7 @@ The header declaration additionally carries `[[nodiscard]]`.
 | `domain` | `Domain1D` specifying [start, end] with finite positive length |
 | `n_cells` | number of cells to create |
 | `type` | grading strategy (determines the exponent pattern) |
-| `r` | per-step growth factor (from `Convert_R_To_r()`); positive and finite, and $\ge 1$ for graded types |
+| `r` | per-step growth factor supplied directly by the caller; positive and finite, and $\ge 1$ for graded types |
 
 **Output:**
 
@@ -430,36 +306,45 @@ The algorithm has four phases:
 
 | Phase | Work | Where |
 |---|---|---|
-| 1. Exponent generation | `exponents[p]` for cells `p = 0 … n_cells-1` ([Section 2.3](#23-exponent-patterns-and-spans)) | `Make_Faces` |
+| 1. Exponent generation | `exponents[p]` for cells `p = 0 … n_cells-1` ([Section 2.3](#23-exponent-patterns-and-spans)) | `make_exponents`, called by `Make_Faces_With_Local_Ratio` |
 | 2. Weight normalization | raw exponents to scaled weights | `make_faces` |
 | 3. Coordinate calculation | cumulative weights to fractions of the length | `make_faces` |
 | 4. Validation | finite, strictly increasing faces; representable interior centres | `make_faces` |
 
-## 3.5 `Make_Faces`: input checks and exponents
+## 3.4 `Make_Faces_With_Local_Ratio`: input checks and exponents
 
-The definition is shown without its leading comment block on literal suffixes and `long double`, whose content is covered in [Section 3.7](#37-why-long-double).
+The definition is shown without its leading comment block on literal suffixes and `long double`, whose content is covered in [Section 3.10](#310-why-long-double). The extracted `make_exponents` helper preserves the pattern calculations shown in [Section 2.3](#23-exponent-patterns-and-spans) and is also used by the width solver.
 
 ```cpp
-std::vector<double> Make_Faces(const geometry::Domain1D& domain,
+std::vector<double> Make_Faces_With_Local_Ratio(const geometry::Domain1D& domain,
                                   const std::size_t n_cells,
                                   const GradingType type,
                                   const double r)
 {
-    if (n_cells == 0U) {
-        throw std::invalid_argument("1D grading requires at least one cell");
-    }
+    validate_grading_input(ValidationStage::CellCount, domain, n_cells, type);
     if (n_cells >= std::vector<double>{}.max_size() ||
         n_cells > std::vector<long double>{}.max_size()) {
         throw std::length_error("1D grading cell count exceeds maximum vector size");
     }
-    if (!std::isfinite(r) || r <= 0.0) {
-        throw std::invalid_argument("1D grading ratio must be positive and finite");
-    }
-    if (type != GradingType::Uniform && r < 1.0) {
-        throw std::invalid_argument("graded 1D modes require a ratio greater than or equal to 1");
-    }
+    validate_grading_input(ValidationStage::LocalRatio, domain, n_cells, type, r);
 
     const std::size_t cell_count = n_cells;
+    const std::vector<long double> exponents = make_exponents(cell_count, type);
+    validate_grading_input(ValidationStage::Type, domain, n_cells, type);
+
+    const long double log_r = std::log(static_cast<long double>(r));
+    validate_grading_input(ValidationStage::Domain, domain, n_cells, type);
+    return make_faces(domain, cell_count, exponents, log_r);
+}
+```
+
+
+The shared exponent builder retains the pattern-specific calculations:
+
+```cpp
+[[nodiscard]] std::vector<long double> make_exponents(const std::size_t cell_count,
+                                                       const GradingType type)
+{
     std::vector<long double> exponents(cell_count, 0.0L);
     switch (type) {
     case GradingType::Uniform:
@@ -493,11 +378,10 @@ std::vector<double> Make_Faces(const geometry::Domain1D& domain,
     default:
         throw std::invalid_argument("1D grading type is not a supported GradingType value");
     }
-
-    const long double log_r = std::log(static_cast<long double>(r));
-    return make_faces(domain, cell_count, exponents, log_r);
+    return exponents;
 }
 ```
+
 
 | ID | Exception | Message |
 |---|---|---|
@@ -509,7 +393,333 @@ std::vector<double> Make_Faces(const geometry::Domain1D& domain,
 
 Uniform passes V11 with any positive finite `r`. V9 compares against `max_size()` only; an allocation within that limit can still throw `std::bad_alloc`.
 
-## 3.6 `make_faces`: weights, coordinates, validation
+## 3.5 `Make_Faces_With_Total_Ratio`: declaration and contract
+
+This entry point takes the largest cell width divided by the smallest as `total_ratio`, denoted $R$. For exact widths, $R = r^S$, where $S = m$ is the largest exponent: zero for Uniform, $N-1$ for Forward and Backward, and $\lfloor(N-1)/2\rfloor$ for BothEnds and Center ([Section 2.3](#23-exponent-patterns-and-spans)). The factor $r$ denotes one exponent-step growth, so it differs from the total contrast $R$.
+
+For $S > 0$, the closed form is $\log r = \log R / S$ and $r = \exp(\log r)$. The code evaluates `log1p(static_cast<long double>(total_ratio) - 1.0L)` in `long double` to preserve significant digits near one. It rejects a non-finite or unrepresentable factor and a factor that rounds to exactly `1.0` when $R > 1$, using the existing growth-factor diagnostic. It does not clamp or silently generate a uniform mesh.
+
+Uniform and every zero-span case, including one cell and BothEnds or Center with fewer than three cells, require exactly $R = 1.0$; no tolerance is applied. The domain, cell count, ratio and pattern are validated before delegation. Conversion is internal; no separate conversion step is needed. The returned faces and geometric validation follow the local-ratio entry point ([Section 3.3](#33-make_faces_with_local_ratio-declaration-and-contract)).
+
+```cpp
+[[nodiscard]] std::vector<double> Make_Faces_With_Total_Ratio(
+    const geometry::Domain1D& domain,
+    std::size_t n_cells,
+    GradingType type,
+    double total_ratio);
+```
+
+The definition follows:
+
+```cpp
+std::vector<double> Make_Faces_With_Total_Ratio(const geometry::Domain1D& domain,
+                                               const std::size_t n_cells,
+                                               const GradingType type,
+                                               const double total_ratio)
+{
+    validate_grading_input(ValidationStage::Domain, domain, n_cells, type);
+    validate_grading_input(ValidationStage::CellCount, domain, n_cells, type);
+    if (!std::isfinite(total_ratio) || total_ratio < 1.0) {
+        throw std::invalid_argument(
+            "1D total cell-width ratio must be finite and greater than or equal to 1");
+    }
+    validate_grading_input(ValidationStage::Type, domain, n_cells, type);
+
+    if (type == GradingType::Uniform) {
+        if (total_ratio != 1.0) {
+            throw std::invalid_argument(
+                "Uniform grading cannot produce a non-unity total cell-width ratio");
+        }
+        return Make_Faces_With_Local_Ratio(domain, n_cells, type, 1.0);
+    }
+
+    std::size_t max_exponent = 0U;
+    switch (type) {
+    case GradingType::Forward:
+    case GradingType::Backward:
+        max_exponent = n_cells - 1U;
+        break;
+    case GradingType::BothEnds:
+    case GradingType::Center:
+        // Both patterns peak at floor((N - 1) / 2). For Center this differs
+        // from floor(N / 2) when N is even, as confirmed by its two central
+        // zero exponents.
+        max_exponent = (n_cells - 1U) / 2U;
+        break;
+    case GradingType::Uniform:
+        // Handled above; retain an exhaustive enum switch.
+        break;
+    default:
+        throw std::invalid_argument("1D grading type is not a supported GradingType value");
+    }
+    if (max_exponent == 0U) {
+        if (total_ratio != 1.0) {
+            throw std::invalid_argument(
+                "1D grading pattern has no exponent span and cannot produce a non-unity total ratio");
+        }
+        return Make_Faces_With_Local_Ratio(domain, n_cells, type, 1.0);
+    }
+
+    const long double log_R =
+        std::log1p(static_cast<long double>(total_ratio) - 1.0L);
+    const long double log_r =
+        log_R / static_cast<long double>(max_exponent);
+    const long double r = std::exp(log_r);
+    validate_grading_input(ValidationStage::DerivedRatio, domain, n_cells, type, r, total_ratio > 1.0);
+    const double result = static_cast<double>(r);
+    return Make_Faces_With_Local_Ratio(domain, n_cells, type, result);
+}
+```
+
+| ID | Exception `std::invalid_argument`, message |
+|---|---|
+| V1 | `1D grading requires at least one cell` |
+| V2 | `1D total cell-width ratio must be finite and greater than or equal to 1` |
+| V3 | `Uniform grading cannot produce a non-unity total cell-width ratio` |
+| V4 | `1D grading type is not a supported GradingType value` |
+| V5 | `1D grading pattern has no exponent span and cannot produce a non-unity total ratio` |
+| V6, V7 | `computed 1D cell-width growth factor is not representable as a finite double` |
+
+
+The domain check reports `1D grading requires a finite positive domain` (V13). V4 is reached only through a cast to an unnamed enumerator. V2 is checked first, so an unsupported type combined with an invalid `R` reports the ratio. A previous revision used the shorter diagnostic `Uniform grading cannot produce non-unity ratio`; the current message is listed above.
+
+The previous revision showed this condensed Uniform check; it is not the current source:
+
+```cpp
+if (type == GradingType::Uniform && R != 1.0) {
+    throw std::invalid_argument("Uniform grading cannot produce non-unity ratio");
+}
+```
+
+### Worked example
+
+```
+n_cells = 20, type = Forward, R = 100.0
+
+max_exponent = 20 - 1 = 19
+log_R = ln(100) ≈ 4.605
+log_r = 4.605 / 19 ≈ 0.2424
+r = exp(0.2424) ≈ 1.274
+
+Verification:
+  r^19 ≈ 1.274^19 ≈ 100 ✓
+  Largest cell width ≈ 100 × smallest width
+```
+
+## 3.6 `Make_Faces_With_Min_Width`: declaration and contract
+
+The input `min_width` is the requested narrowest cell width $c=Δx_{\min}$. The exponent-zero cells are cell 0 for Forward, cell $N-1$ for Backward, both end cells for BothEnds, the central cell for Center with odd $N$, and the two central cells for Center with even $N$ ([Section 2.3](#23-exponent-patterns-and-spans)). Uniform has every cell at the same width. The admissible input is finite and satisfies $0 < c \le L/N$, with $L$ evaluated in `long double` from the exact stored endpoints.
+
+For $r=\exp(s)$, the length constraint gives
+
+$
+c = \frac{L}{\sum_q r^{e_q}}, \qquad
+\sum_q r^{e_q} = \frac{L}{c}, \qquad
+\log r = s.
+$
+
+When some exponent is positive, the sum is strictly increasing in $s \ge 0$, so the root is unique ([Section 2.5](#25-face-generation-as-a-partial-map)). The internal solver takes the exponent sequence and a residual, so later width-based entry points can reuse its bracketing and bisection without selecting a `GradingType` inside the solver.
+
+To avoid overflow, each trial computes $\log\sum_q \exp((e_q-e_{\max})s)+e_{\max}s$ and compares it with $\log L-\log c$. Starting at $s=0$, the solver doubles an upper bound until the residual changes sign or reaches the largest logarithm of a finite `double` growth factor. Bisection has a 256-iteration bound and stops when the bracket can no longer be refined or both endpoints round to the same `double` ratio.
+
+If $0\le (L/N-c)/(L/N)\le 10^{-12}$, the function delegates with $r=1$ and returns a uniform mesh. The upper limit $c\le L/N$ is checked first, even inside this band. Uniform and all zero-span patterns can only use this band; other requested widths are rejected. Values outside the band are never clamped or silently replaced by uniform widths.
+
+Invalid domains, zero cells, non-finite or non-positive widths, widths above $L/N$, unsupported patterns, and non-uniform requests for zero-span patterns are rejected with `std::invalid_argument`. The same exception is raised if a sign change cannot be reached before the finite `double` limit, or if the derived factor is non-finite, outside the finite `double` range, or rounds to 1 for a non-uniform request. Those factor failures use `computed 1D cell-width growth factor is not representable as a finite double`. Oversized vectors produce `std::length_error`. The delegated local-ratio generator retains its checks and diagnostics for unrepresentable faces and cell centres ([Section 3.9](#39-make_faces-weights-coordinates-validation)).
+
+For example, with $L=1$, $N=4$ and Forward grading, $r=2$ yields widths $1/15$, $2/15$, $4/15$ and $8/15$; requesting `min_width = 1.0 / 15.0` solves for that progression, subject to floating-point rounding.
+
+```cpp
+[[nodiscard]] std::vector<double> Make_Faces_With_Min_Width(
+    const geometry::Domain1D& domain,
+    std::size_t n_cells,
+    GradingType type,
+    double min_width);
+```
+
+The definition is:
+
+```cpp
+std::vector<double> Make_Faces_With_Min_Width(const geometry::Domain1D& domain,
+                                              const std::size_t n_cells,
+                                              const GradingType type,
+                                              const double min_width)
+{
+    validate_grading_input(ValidationStage::Domain, domain, n_cells, type);
+    validate_grading_input(ValidationStage::CellCount, domain, n_cells, type);
+    const long double length = static_cast<long double>(domain.End_Coord()) -
+                               static_cast<long double>(domain.Start_Coord());
+    const long double uniform_width = length / static_cast<long double>(n_cells);
+    if (!std::isfinite(min_width) || min_width <= 0.0 ||
+        static_cast<long double>(min_width) > uniform_width) {
+        throw std::invalid_argument("1D minimum cell width must be finite, positive and no greater than the uniform width");
+    }
+    if (n_cells >= std::vector<double>{}.max_size() ||
+        n_cells > std::vector<long double>{}.max_size()) {
+        throw std::length_error("1D grading cell count exceeds maximum vector size");
+    }
+    const std::vector<long double> exponents = make_exponents(n_cells, type);
+    validate_grading_input(ValidationStage::Type, domain, n_cells, type);
+    if ((uniform_width - static_cast<long double>(min_width)) / uniform_width <= 1e-12L) {
+        return Make_Faces_With_Local_Ratio(domain, n_cells, type, 1.0);
+    }
+    if (*std::max_element(exponents.begin(), exponents.end()) == 0.0L) {
+        throw std::invalid_argument("1D grading pattern cannot produce the requested minimum cell width");
+    }
+    const double local_ratio = solve_growth_factor(exponents, length, min_width, domain, n_cells, type);
+    return Make_Faces_With_Local_Ratio(domain, n_cells, type, local_ratio);
+}
+```
+
+## 3.7 `Make_Faces_With_Max_Width`: declaration and contract
+
+The input `max_width` is the requested widest cell width $C=Δx_{\max}$. The exponent-$S$ cell is $N-1$ for Forward and 0 for Backward. In BothEnds it is the central cell for odd $N$ and the two central cells for even $N$; in Center it is both end cells when the span is positive ([Section 2.3](#23-exponent-patterns-and-spans)). Uniform and zero-span patterns have equal widths throughout.
+
+For a positive exponent span the accepted range is $L/N\le C<L$ for Forward and Backward, and $L/N\le C<L/2$ for BothEnds and Center. $L$ is calculated in `long double` from the exact stored endpoints. The upper bound is exclusive: the function never accepts a request equal to that bound.
+
+The mathematical limiting width is determined by the number of cells with the largest exponent, not by the domain alone. Forward and Backward approach $L$, Center approaches $L/2$, and BothEnds approaches $L/2$ for even $N$ but $L$ for odd $N$. In odd-cell BothEnds, the specified $L/2$ is therefore a conservative API cap, not an unattainable asymptote: for $N=5$ and $r=1+\sqrt{3}$ the central width is $L/2$, but the function rejects that value.
+
+The maximum-width equation and its transformation are
+
+$
+C=\frac{Lr^S}{\sum_q r^{e_q}},\qquad
+\frac{L}{C}=\sum_q r^{e_q-S}
+           =\sum_q r^{-(S-e_q)}.
+$
+
+The reversed differences $S-e_q$ are non-negative with minimum zero and maximum $S$. Their **negative** values form the exponent sequence passed to the same internal solver used for the minimum width. For $s=\log r$, $\sum_q\exp(-(S-e_q)s)$ strictly decreases when $S>0$, so a root is unique. The residual is negated to use the existing increasing-residual bisection. The logarithmic normalisation and finite-ratio bracketing are shared with the minimum-width path ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)).
+
+If $0\le(C-L/N)/(L/N)\le10^{-12}$, the function delegates with $r=1$ and returns the uniform mesh. The lower bound $C\ge L/N$ is checked first. Uniform and every zero-span pattern accept only this band, including the one-cell and two-cell zero-span cases where the uniform width equals the usual cap; other widths are rejected.
+
+Invalid domains, zero cells, unsupported patterns, non-finite widths, widths below $L/N$, and positive-span widths at or above the configured cap produce `std::invalid_argument`. A non-uniform width for a zero-span pattern is also rejected. The shared solver reports a missing bracket, a non-finite or non-representable ratio, or a ratio that rounds to 1 outside the uniform band using `computed 1D cell-width growth factor is not representable as a finite double`. Oversized vector requests produce `std::length_error`. Face and cell-centre representability failures come from the local-ratio generator ([Section 3.9](#39-make_faces-weights-coordinates-validation)).
+
+```cpp
+[[nodiscard]] std::vector<double> Make_Faces_With_Max_Width(
+    const geometry::Domain1D& domain,
+    std::size_t n_cells,
+    GradingType type,
+    double max_width);
+```
+
+The definition is:
+
+```cpp
+std::vector<double> Make_Faces_With_Max_Width(const geometry::Domain1D& domain,
+                                              const std::size_t n_cells,
+                                              const GradingType type,
+                                              const double max_width)
+{
+    validate_grading_input(ValidationStage::Domain, domain, n_cells, type);
+    validate_grading_input(ValidationStage::CellCount, domain, n_cells, type);
+    if (n_cells >= std::vector<double>{}.max_size() ||
+        n_cells > std::vector<long double>{}.max_size()) {
+        throw std::length_error("1D grading cell count exceeds maximum vector size");
+    }
+    std::vector<long double> exponents = make_exponents(n_cells, type);
+    validate_grading_input(ValidationStage::Type, domain, n_cells, type);
+    const long double length = static_cast<long double>(domain.End_Coord()) -
+                               static_cast<long double>(domain.Start_Coord());
+    const long double uniform_width = length / static_cast<long double>(n_cells);
+    const long double requested_width = static_cast<long double>(max_width);
+    if (!std::isfinite(max_width) || requested_width < uniform_width) {
+        throw std::invalid_argument("1D maximum cell width must be finite and no less than the uniform width");
+    }
+    const long double max_exponent = *std::max_element(exponents.begin(), exponents.end());
+    if (max_exponent == 0.0L) {
+        if ((requested_width - uniform_width) / uniform_width <= 1e-12L) {
+            return Make_Faces_With_Local_Ratio(domain, n_cells, type, 1.0);
+        }
+        throw std::invalid_argument("1D grading pattern cannot produce the requested maximum cell width");
+    }
+    const long double width_limit = type == GradingType::BothEnds || type == GradingType::Center
+                                        ? length / 2.0L : length;
+    if (requested_width >= width_limit) {
+        throw std::invalid_argument("1D maximum cell width must be below the limit for the grading pattern");
+    }
+    if ((requested_width - uniform_width) / uniform_width <= 1e-12L) {
+        return Make_Faces_With_Local_Ratio(domain, n_cells, type, 1.0);
+    }
+    for (long double& exponent : exponents) {
+        exponent -= max_exponent;
+    }
+    const double local_ratio = solve_growth_factor(exponents, length, max_width, domain, n_cells, type, true);
+    return Make_Faces_With_Local_Ratio(domain, n_cells, type, local_ratio);
+}
+```
+
+## 3.8 `Make_Faces_With_Min_Width_At`: declaration and contract
+
+The anchor is the index-range fraction $a=\texttt{anchor_fraction}$, finite and in $[0,1]$. Its index is $p_0=a(N-1)$. The raw distance is $d_p=|p-p_0|$; the code subtracts $d_{\min}=\min_q d_q$ and uses $e'_p=d_p-d_{\min}$. This makes at least one exponent exactly zero, so the scale $c'=L/\sum_q r^{e'_q}$ is the actual minimum cell width supplied as `min_width`.
+
+For example, with four cells and $a=0.5$, the raw exponents are $\{1.5,0.5,0.5,1.5\}$. None is zero: with an unnormalised scale $c$, the smallest width is $c\,r^{0.5}$, not $c$. Subtracting $0.5$ gives $\{1,0,0,1\}$, so the scale equals both central widths.
+
+At $a=0$ the normalised sequence is Forward; at $a=1$ it is Backward; at $a=0.5$ it is Center for odd and even cell counts. The same normalised exponents are used for solving and face generation, and these cases reproduce the corresponding typed minimum-width calls exactly. Between those fractions, the fixed cell or pair of cells nearest $p_0$ is refined, and the normalized exponent span $S'=\max_p e'_p$ can be fractional. The span is not necessarily an integer; a width ratio $R=r^{S'}$ remains mathematically defined, but this entry point does not expose a total-ratio form.
+
+Using an index fraction keeps the selected cell indices fixed as $r$ changes. For positive span, the sum $\sum_q r^{e'_q}$ strictly increases and the selected minimum width strictly decreases, giving one root. A fraction of the physical length can instead fall in different cells as the ratio changes; the containing cell's width need not vary monotonically, so uniqueness cannot be assumed. At fractions 0 and 1 the definitions identify the respective end cells; at 0.5 they identify the same central location for patterns symmetric about the centre.
+
+The function validates the domain, cell count, anchor and type before the minimum width. The anchor must be finite and in $[0,1]$. `BothEnds` is rejected for this single-anchor form; the separate minimum- and maximum-width entry points still support `BothEnds`. Other supported types are accepted; the anchor determines the exponent pattern. `min_width` must be finite, positive and at most $L/N$, where $L$ is the `long double` difference of the exact stored endpoints. If $(L/N-\texttt{min_width})/(L/N)\le10^{-12}$, the result is uniform. A zero-span pattern, including a single cell or two cells with $a=0.5$, rejects non-uniform widths.
+
+The shared internal root-finder receives $e'_p$ and the target $L/\texttt{min_width}$ ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)). A non-finite or non-representable derived factor, a missing bracket, or a factor rounding to 1 outside the uniform band raises `std::invalid_argument` with `computed 1D cell-width growth factor is not representable as a finite double`. The function passes the same normalised sequence and $\log r$ directly to the internal `make_faces` generator, which preserves endpoint pinning and checks for representable faces and cell centres ([Section 3.9](#39-make_faces-weights-coordinates-validation)). Vector size violations raise `std::length_error`.
+
+```cpp
+[[nodiscard]] std::vector<double> Make_Faces_With_Min_Width_At(
+    const geometry::Domain1D& domain,
+    std::size_t n_cells,
+    GradingType type,
+    double min_width,
+    double anchor_fraction);
+```
+
+The definition is:
+
+```cpp
+std::vector<double> Make_Faces_With_Min_Width_At(const geometry::Domain1D& domain,
+                                                 const std::size_t n_cells,
+                                                 const GradingType type,
+                                                 const double min_width,
+                                                 const double anchor_fraction)
+{
+    validate_grading_input(ValidationStage::Domain, domain, n_cells, type);
+    validate_grading_input(ValidationStage::CellCount, domain, n_cells, type);
+    if (!std::isfinite(anchor_fraction) || anchor_fraction < 0.0 || anchor_fraction > 1.0) {
+        throw std::invalid_argument("1D grading anchor fraction must be finite and between 0 and 1");
+    }
+    validate_grading_input(ValidationStage::Type, domain, n_cells, type);
+    if (type == GradingType::BothEnds) {
+        throw std::invalid_argument("1D anchored grading does not support BothEnds");
+    }
+    const long double length = static_cast<long double>(domain.End_Coord()) -
+                               static_cast<long double>(domain.Start_Coord());
+    const long double uniform_width = length / static_cast<long double>(n_cells);
+    if (!std::isfinite(min_width) || min_width <= 0.0 ||
+        static_cast<long double>(min_width) > uniform_width) {
+        throw std::invalid_argument("1D minimum cell width must be finite, positive and no greater than the uniform width");
+    }
+    if (n_cells >= std::vector<double>{}.max_size() ||
+        n_cells > std::vector<long double>{}.max_size()) {
+        throw std::length_error("1D grading cell count exceeds maximum vector size");
+    }
+    const long double anchor = static_cast<long double>(anchor_fraction) *
+                               static_cast<long double>(n_cells - 1U);
+    std::vector<long double> exponents(n_cells);
+    for (std::size_t cell = 0; cell < n_cells; ++cell) {
+        exponents[cell] = std::fabs(static_cast<long double>(cell) - anchor);
+    }
+    const long double minimum_exponent = *std::min_element(exponents.begin(), exponents.end());
+    for (long double& exponent : exponents) {
+        exponent -= minimum_exponent;
+    }
+    if ((uniform_width - static_cast<long double>(min_width)) / uniform_width <= 1e-12L) {
+        return make_faces(domain, n_cells, exponents, 0.0L);
+    }
+    if (*std::max_element(exponents.begin(), exponents.end()) == 0.0L) {
+        throw std::invalid_argument("1D grading pattern cannot produce the requested minimum cell width");
+    }
+    const double ratio = solve_growth_factor(exponents, length, min_width, domain, n_cells, type);
+    return make_faces(domain, n_cells, exponents, std::log(static_cast<long double>(ratio)));
+}
+```
+
+## 3.9 `make_faces`: weights, coordinates, validation
 
 The helper is in an anonymous namespace: it is an implementation detail with internal linkage, absent from the public API.
 
@@ -615,7 +825,7 @@ The `-largest_log_weight` term prevents overflow of `exp()` for large exponents 
 1D grading cell center is not representable strictly inside cell at index 0 [face[0]=1, center=1, face[1]=1.0000000000000002]
 ```
 
-## 3.7 Why `long double`
+## 3.10 Why `long double`
 
 Intermediate calculations use `long double` (typically 80- or 128-bit) instead of `double` (64-bit), for three reasons:
 
@@ -625,7 +835,7 @@ Intermediate calculations use `long double` (typically 80- or 128-bit) instead o
 
 Each result is cast back to `double`; the extra intermediate precision reduces truncation error at the `double` level. The benefit depends on the platform format ([Section 2.7](#27-floating-point-facts)).
 
-## 3.8 Qualifiers
+## 3.11 Qualifiers
 
 | Qualifier | Meaning here |
 |---|---|
@@ -637,9 +847,9 @@ Each result is cast back to `double`; the extra intermediate precision reduces t
 
 The mutation pattern is trivial: there is no object state. A failed call returns no vector and leaves the arguments unchanged ([Section 2.5](#25-face-generation-as-a-partial-map)).
 
-## 3.9 Guarantees after success
+## 3.12 Guarantees after success
 
-After `Make_Faces()` succeeds:
+After `Make_Faces_With_Local_Ratio()` succeeds:
 
 | Guarantee | Statement |
 |---|---|
@@ -650,54 +860,53 @@ After `Make_Faces()` succeeds:
 
 The previous revision states that these guarantees are essential because `FvMesh1D` queries cell centres and widths without re-checking validity. The queries do not re-check, but the `FvMesh1D` **constructor** does validate finiteness, widths and centres again while building the geometry.
 
-## 3.10 Design decisions
+## 3.13 Design decisions
 
 | Decision | Alternative not taken | Why (see also) |
 |---|---|---|
-| Two-function interface | one function taking `R` | isolates the user-visible `R` from the internal `r`, allows caching or validation at a higher level, makes the transformation explicit ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) |
-| Private `make_faces()` in an anonymous namespace | public helper | hides the algorithm and keeps the public API small ([Section 3.6](#36-make_faces-weights-coordinates-validation)) |
+| Index-fraction anchor | a fraction of physical length | keeps the selected cell indices fixed while the ratio changes; a length fraction can move between cells ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)) |
+| Normalize anchor exponents | use raw distances | ensures the scale is the actual smallest cell width, including fractional anchors ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)) |
+| Reject `BothEnds` for one anchor | use the two-ended pattern with one anchor | its two refined ends need more than one anchor; the other width entry points continue to support it ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)) |
+| Shared width root search | a separate solver per width | exponent differences transform both width constraints for one bracketing and bisection routine; negating the residual handles the decreasing maximum-width sum ([Section 3.7](#37-make_faces_with_max_width-declaration-and-contract)) |
+| Pattern-dependent maximum width | a single domain-wide limit | the number of largest-exponent cells determines the mathematical limit; the API also enforces its configured cap ([Section 3.7](#37-make_faces_with_max_width-declaration-and-contract)) |
+| Minimum-width root search | closed-form factor for every pattern | the prescribed scale fixes a pattern-dependent sum; bracketing and bisection solve it without requiring a general closed form ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)) |
+| Reject inadmissible minimum width | clamp to a feasible value | preserves the requested physical resolution and reports impossible inputs ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)) |
+| Internal total-ratio conversion | expose a separate conversion step | keeps the user-visible `R` distinct from the internal `r`, centralises validation and conversion ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) |
+| Private `make_faces()` in an anonymous namespace | public helper | hides the algorithm and keeps the public API small ([Section 3.9](#39-make_faces-weights-coordinates-validation)) |
 | Exponent array plus one generator | one formula per pattern | a single weight algorithm serves all patterns ([Section 2.5](#25-face-generation-as-a-partial-map)) |
-| `long double` intermediates | `double` only | less truncation error, notably for many cells, at a negligible runtime cost per the previous revision (most modern hardware supports fast `long double`) ([Section 3.7](#37-why-long-double)) |
+| `long double` intermediates | `double` only | less truncation error, notably for many cells, at a negligible runtime cost per the previous revision (most modern hardware supports fast `long double`) ([Section 3.10](#310-why-long-double)) |
 | Largest-weight normalisation | raw powers | no overflow ([Section 2.7](#27-floating-point-facts)) |
 | Exact endpoint assignment | accumulate to the end | error is bounded to interior faces and predictable ([Section 1.3](#13-why-the-faces-are-constrained)) |
 | Logarithmic conversion | direct power | numerical stability ([Section 2.7](#27-floating-point-facts)) |
 | Exhaustive validation | trust the progression | geometric progressions can yield non-finite or collapsed values for unlucky `R`, `n_cells`, `r`; early detection prevents cascading errors in cell geometry ([Section 2.6](#26-invariants)) |
 
-## 3.11 Relationships to other components
+## 3.14 Relationships to other components
 
 - **`GradingType`** selects the exponent rule ([Section 2.3](#23-exponent-patterns-and-spans)).
 - **`Domain1D`** supplies the endpoints and length.
-- **`FvMesh1D`** graded constructor calls `Make_Faces` and passes its `grading_ratio` argument **unchanged as `r`**. It does not call `Convert_R_To_r`. Its header comment describes the argument as the ratio between end-cell and start-cell widths, which does not match this behaviour.
+- **`FvMesh1D`** graded constructor calls `Make_Faces_With_Local_Ratio` and passes its `grading_ratio` argument **unchanged as `r`**. It does not perform total-ratio conversion. Its header comment describes the argument as the ratio between end-cell and start-cell widths, which does not match this behaviour.
 - A successful result is only a face vector; centres, volumes and areas are built by `FvMesh1D`.
 
 The complete handoff is therefore:
 
 1. [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) supplies $[x_0,x_1]$ and $L$.
 2. [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) selects the pattern $g$.
-3. `Convert_R_To_r()` turns a requested total ratio $R$ into the per-step factor $r$.
-4. `Make_Faces()` turns $(\Omega,N,g,r)$ into $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$.
-5. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) turns that face sequence into cells, centres, volumes, areas, orientation and topology.
+3. `Make_Faces_With_Total_Ratio()` turns $(\Omega,N,g,R)$ into $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$ using internal conversion; `Make_Faces_With_Local_Ratio()` accepts $r$ directly, `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and an index anchor.
+4. [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) turns that face sequence into cells, centres, volumes, areas, orientation and topology.
 
-The previous revision presented the following as the usage pattern "from `FvMesh1D`". It is a caller-side sequence, not what the constructor does:
+A caller can generate faces directly from a total ratio:
 
 ```cpp
-// User provides domain, cell count, grading type, and total ratio
-Domain1D domain = ...;        // e.g., [0, 10]
+Domain1D domain(0.0, 10.0);
 std::size_t n_cells = 50;
 GradingType type = GradingType::Forward;
 double R = 100.0;
-
-// Step 1: Convert total ratio to growth factor
-double r = grading::Convert_R_To_r(n_cells, type, R);
-
-// Step 2: Generate face coordinates
-std::vector<double> faces = grading::Make_Faces(domain, n_cells, type, r);
-
-// Step 3: Build mesh (cell centers, widths, etc.)
-// — handled by FvMesh1D —
+std::vector<double> faces = grading::Make_Faces_With_Total_Ratio(domain, n_cells, type, R);
 ```
 
-## 3.12 Common pitfalls and best practices
+The mesh constructor independently builds cell centres and widths from its local-ratio input.
+
+## 3.15 Common pitfalls and best practices
 
 ### Pitfall: passing a total ratio where `r` is expected
 
@@ -706,31 +915,31 @@ FvMesh1D mesh(Domain1D(0.0, 1.0), 5, GradingType::Forward, 16.0);
 // r = 16, so the largest/smallest width ratio is 16^4 = 65536, not 16
 ```
 
-*Best practice:* pass `grading::Convert_R_To_r(5, GradingType::Forward, 16.0)`, which is `2` ([Section 2.4](#24-ratio-conversion-as-a-partial-map), [Section 3.11](#311-relationships-to-other-components)).
+*Best practice:* use `Make_Faces_With_Total_Ratio` with `16.0`, or pass the corresponding step factor `2` to the mesh constructor ([Section 2.4](#24-ratio-conversion-as-a-partial-map), [Section 3.14](#314-relationships-to-other-components)).
 
 ### Pitfall: a ratio that a symmetric pattern cannot express
 
 ```cpp
-auto faces = grading::Make_Faces(Domain1D(0.0, 1.0), 2, GradingType::Center, 3.0);
+auto faces = grading::Make_Faces_With_Local_Ratio(Domain1D(0.0, 1.0), 2, GradingType::Center, 3.0);
 // succeeds with {0, 0.5, 1}: both exponents are 0, so r has no effect
 ```
 
-*Best practice:* use `Convert_R_To_r`, which rejects a non-unity `R` when `m = 0` ([Section 2.4](#24-ratio-conversion-as-a-partial-map)).
+*Best practice:* use `Make_Faces_With_Total_Ratio`, which rejects a non-unity `R` when `m = 0` ([Section 2.4](#24-ratio-conversion-as-a-partial-map)).
 
-### Pitfall: assuming Uniform rejects a ratio in `Make_Faces`
+### Pitfall: assuming Uniform rejects a ratio in `Make_Faces_With_Local_Ratio`
 
 ```cpp
-auto faces = grading::Make_Faces(Domain1D(0.0, 1.0), 2, GradingType::Uniform, 0.5);
-// succeeds with {0, 0.5, 1}; only Convert_R_To_r requires R == 1
+auto faces = grading::Make_Faces_With_Local_Ratio(Domain1D(0.0, 1.0), 2, GradingType::Uniform, 0.5);
+// succeeds with {0, 0.5, 1}; the total-ratio entry point requires R == 1
 ```
 
-*Best practice:* do not rely on `Make_Faces` to detect an unintended ratio with Uniform ([Section 2.5](#25-face-generation-as-a-partial-map)).
+*Best practice:* do not rely on `Make_Faces_With_Local_Ratio` to detect an unintended ratio with Uniform ([Section 2.5](#25-face-generation-as-a-partial-map)).
 
 ### Pitfall: extreme ratios and many cells
 
 ```cpp
-auto a = grading::Make_Faces(Domain1D(0.0, 1.0), 40, GradingType::Forward, 10.0);   // succeeds
-auto b = grading::Make_Faces(Domain1D(0.0, 1.0), 40, GradingType::Backward, 10.0);  // throws (V16)
+auto a = grading::Make_Faces_With_Local_Ratio(Domain1D(0.0, 1.0), 40, GradingType::Forward, 10.0);   // succeeds
+auto b = grading::Make_Faces_With_Local_Ratio(Domain1D(0.0, 1.0), 40, GradingType::Backward, 10.0);  // throws (V16)
 ```
 
 The fine cells of `a` lie near `0`, where doubles are dense; those of `b` lie near `1`, where the gap is about $10^{-16}$.
@@ -742,15 +951,15 @@ The previous revision describes this regime as follows: for very large `R` (e.g.
 ### Pitfall: expecting exact ratios or symmetry
 
 ```cpp
-auto faces = grading::Make_Faces(Domain1D(0.0, 1.0), 6, GradingType::Center, 2.0);
+auto faces = grading::Make_Faces_With_Local_Ratio(Domain1D(0.0, 1.0), 6, GradingType::Center, 2.0);
 // mirrored widths and ratios are subject to rounding
 ```
 
 *Best practice:* compare computed widths with a tolerance; only the endpoints are exact ([Section 2.7](#27-floating-point-facts)).
 
-## 3.13 Worked example: BothEnds with 8 cells and R = 20
+## 3.16 Worked example: BothEnds with 8 cells and R = 20
 
-Domain `[0, 1]`, `n_cells = 8`, `type = BothEnds`, `R = 20`. Here `max_exponent = 3`, so `Convert_R_To_r()` returns $r = 20^{1/3} \approx 2.7144$.
+Domain `[0, 1]`, `n_cells = 8`, `type = BothEnds`, `R = 20`. Here `max_exponent = 3`, so `Make_Faces_With_Total_Ratio()` derives internally $r = 20^{1/3} \approx 2.7144$.
 
 | Cell | Exponent | Width (approximate) |
 |---|---|---|
@@ -799,7 +1008,7 @@ x^{\mathrm{face}}_{7} = 0.8474
 x^{\mathrm{face}}_{8} = 1.0000  (end)
 ```
 
-## 3.14 Usage example
+## 3.17 Usage example
 
 ```cpp
 #include "cfd/geometry/domain/domain1d.hpp"
@@ -820,13 +1029,11 @@ int main()
 
     try {
         const Domain1D domain(0.0, 10.0);
-        const double r = grading::Convert_R_To_r(50, GradingType::Forward, 100.0);
         const std::vector<double> faces =
-            grading::Make_Faces(domain, 50, GradingType::Forward, r);
-        const FvMesh1D mesh(domain, 50, GradingType::Forward, r);
+            grading::Make_Faces_With_Total_Ratio(domain, 50, GradingType::Forward, 100.0);
 
         std::cout << faces.size() << ' '
-                  << mesh.Cell_Volume(49) / mesh.Cell_Volume(0) << '\n';
+                  << (faces[50] - faces[49]) / (faces[1] - faces[0]) << '\n';
     } catch (const std::invalid_argument& error) {
         std::cerr << error.what() << '\n';
         return 1;
@@ -843,7 +1050,7 @@ The module has no higher-dimensional form; a caller applies it to one coordinate
 
 - **Physics:** grading decides where a segment is resolved finely while keeping its ends and positive control volumes ([Section 1](#1-physics-the-distribution-of-resolution)).
 - **Mathematics:** widths are $Δx_{\min} r^{e_p}$, with $R = r^{m}$ and invariants V1–V17 ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)).
-- **C++:** `Convert_R_To_r` converts `R` to `r`; `Make_Faces` builds exponents and delegates weights, faces and validation to `make_faces` ([Section 3](#3-c-implementation-physics-and-mathematics-in-code)).
+- **C++:** `Make_Faces_With_Total_Ratio` internally converts `R` to `r`; `Make_Faces_With_Min_Width`, `Make_Faces_With_Max_Width` and `Make_Faces_With_Min_Width_At` solve for `r`; `Make_Faces_With_Local_Ratio` uses shared exponents and delegates weights, faces and validation to `make_faces` ([Section 3](#3-c-implementation-physics-and-mathematics-in-code)).
 
 **Key takeaways:**
 

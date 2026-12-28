@@ -75,7 +75,7 @@ The type denotes the set
 
 $$\mathcal{G} = \{\, \text{Uniform},\ \text{Forward},\ \text{Backward},\ \text{BothEnds},\ \text{Center} \,\}, \qquad |\mathcal{G}| = 5 .$$
 
-It is finite, ordered only by declaration ([Section 2.7](#27-representation-count)), and has no arithmetic structure: the elements are not numbers and are not added, compared or averaged (Section 2.8).
+It is finite, ordered only by declaration ([Section 2.7](#27-representation-count)), and has no arithmetic structure: the elements are not numbers and are not added, compared or averaged ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 
 ## 2.2 Formalisation of a cell-width distribution
 
@@ -109,7 +109,7 @@ and the condition is the invariance of $Δx$ under it, $Δx \circ \sigma = Δx$.
 
 ## 2.4 Invariants
 
-The type has one invariant, in the sense of Section 2.2 of the documentation rules: a state is valid if and only if it holds a value of the enumerator list.
+The type has one invariant, in the sense of [Section 2.2](/Documents/CFD_Documentation_Rules.md#2-rules-for-section-1--physics) of the documentation rules: a state is valid if and only if it holds a value of the enumerator list.
 
 | ID | Condition | Mathematical content | Consequence of violation |
 |---|---|---|---|
@@ -274,13 +274,13 @@ This file defines a name that other components consume, and depends on none. Wha
 
 | Component | Relationship | Note |
 |---|---|---|
-| `Grading1D` | consumes a `GradingType`; `Convert_R_To_r()` maps the requested total ratio $R$ to the per-step factor $r$, and `Make_Faces()` maps the domain, cell count, pattern and $r$ to face coordinates | the mathematical content of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) and [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) is realised in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) |
-| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, the cell count and a parameter named `grading_ratio` | the implementation passes that value unchanged to `grading::Make_Faces()` as $r$; a caller who wants a total ratio $R$ must first call `Convert_R_To_r()` and pass the returned $r$ (see [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md)) |
+| `Grading1D` | consumes a `GradingType`; `Make_Faces_With_Total_Ratio()` accepts $R$ and converts it internally; `Make_Faces_With_Local_Ratio()` accepts the per-step factor $r$ directly; `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and index anchor; the width forms solve for $r$ internally, and all generate face coordinates | the mathematical content of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) and [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) is realised in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) |
+| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, the cell count and a parameter named `grading_ratio` | the implementation passes that value unchanged to `grading::Make_Faces_With_Local_Ratio()` as $r$; a caller who wants faces from a total ratio $R$ can use `Make_Faces_With_Total_Ratio()` directly (see [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md)) |
 | `Domain1D` | supplies the endpoints; the mesh constructor takes a snapshot of them | the domain does not pass through this type ([Section 1.4](#14-what-this-file-does-not-describe)) |
 
 Two statements recorded in the project notes belong to the consumers, not to this file, and are repeated here only to prevent misreading:
 
-1. an earlier revision stated that a grading ratio inconsistent with the pattern — its example was `Uniform` with $r \ne 1$ — is rejected by the grading code with `std::invalid_argument`. That is exact only for `Convert_R_To_r()`: it requires $R=1$ for `Uniform` and rejects a non-unity total ratio. `Make_Faces()` accepts any positive finite $r$ for `Uniform` and ignores it when the exponents are zero;
+1. an earlier revision stated that a grading ratio inconsistent with the pattern — its example was `Uniform` with $r \ne 1$ — is rejected by the grading code with `std::invalid_argument`. That is exact for `Make_Faces_With_Total_Ratio()`: it requires $R=1$ for `Uniform` and rejects a non-unity total ratio. `Make_Faces_With_Local_Ratio()` accepts any positive finite $r$ for `Uniform` and ignores it when the exponents are zero;
 2. changing a `Domain1D` after a mesh is built does not update the mesh, since the mesh took a snapshot of the endpoints at construction.
 
 The chain is therefore explicit: [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) supplies $\Omega$, this file selects the pattern, [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) produces the faces, and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) assembles cell centres, volumes, areas and topology.
@@ -302,7 +302,7 @@ The chain is therefore explicit: [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1
 
 ```cpp
 int k = static_cast<int>(GradingType::BothEnds);   // 3, by declaration order
-// k is not a parameter of the pattern; 3 has no meaning in the mathematics of §2.3
+// k is not a parameter of the pattern; 3 has no meaning in the mathematics of the width sequence
 ```
 
 *Best practice:* treat a `GradingType` as an indivisible tag; if a value must cross a serialisation boundary, use the enumerator explicitly and validate on read (V1, [Section 2.4](#24-invariants)).
@@ -311,7 +311,7 @@ int k = static_cast<int>(GradingType::BothEnds);   // 3, by declaration order
 
 ```cpp
 GradingType g = GradingType::Forward;
-// g says only that Δx_p is non-decreasing; it says nothing about Δx_{p+1}/Δx_p (§2.5)
+// g says only that Δx_p is non-decreasing; it says nothing about Δx_{p+1}/Δx_p
 ```
 
 *Best practice:* pass the ratio alongside the pattern, and let the consumer check the combination ([Section 3.7](#37-relationships-to-other-components)).
@@ -335,7 +335,7 @@ case GradingType::Center:   /* … */ break;
 
 ```cpp
 // inlet at x = x₁ and outlet at x = x₀, but the mesh is Forward:
-// fine cells are at x₀, the outlet — not at the inlet (§1.4)
+// fine cells are at x₀, the outlet — not at the inlet
 ```
 
 *Best practice:* choose the enumerator from the geometric position of the region to be refined, after checking the span of the coordinate along which the pattern is applied.
@@ -351,11 +351,11 @@ cfd::mesh::GradingType pattern_for(bool inlet_gradients, bool wall_layers,
                                    bool interior_layer, bool symmetric)
 {
     if (wall_layers)
-        return cfd::mesh::GradingType::BothEnds;    // §1.3
+        return cfd::mesh::GradingType::BothEnds;    // refinement pattern
     if (interior_layer)
-        return cfd::mesh::GradingType::Center;      // §1.3
+        return cfd::mesh::GradingType::Center;      // refinement pattern
     if (inlet_gradients)
-        return cfd::mesh::GradingType::Forward;     // §1.3
+        return cfd::mesh::GradingType::Forward;     // refinement pattern
     return cfd::mesh::GradingType::Uniform;         // baseline
 }
 ```
@@ -375,7 +375,7 @@ std::string name(cfd::mesh::GradingType g)
     case cfd::mesh::GradingType::BothEnds: return "fine at both boundaries";
     case cfd::mesh::GradingType::Center:   return "fine in the interior";
     }
-    return "unnamed value";   // reachable only via static_cast (§3.6)
+    return "unnamed value";   // reachable only via static_cast
 }
 ```
 
@@ -392,26 +392,19 @@ using cfd::mesh::FvMesh1D;
 using cfd::mesh::GradingType;
 namespace grading = cfd::mesh::grading;
 
-Domain1D channel(0.0, 1.0);                       // the two walls: §1.3, BothEnds
+Domain1D channel(0.0, 1.0);                       // the two walls: BothEnds
 
-const double r = grading::Convert_R_To_r(
-    100, GradingType::BothEnds, 3.0);             // requested total ratio R = 3
-
-FvMesh1D mesh(
-    channel,                                      // endpoints (snapshotted)
-    100,                                          // N
-    GradingType::BothEnds,                        // where the cells are small
-    r                                             // per-step factor used by Make_Faces
-);
+const auto faces = grading::Make_Faces_With_Total_Ratio(
+    channel, 100, GradingType::BothEnds, 3.0);    // requested total ratio R = 3
 ```
 
-The parameter named `grading_ratio` in `FvMesh1D` is passed directly to `grading::Make_Faces()` as $r$. The conversion above is therefore required when the intended input is a total ratio $R$. The signatures are documented in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md); this file contributes the pattern argument.
+The parameter named `grading_ratio` in `FvMesh1D` is passed directly to `grading::Make_Faces_With_Local_Ratio()` as $r$. The call above generates faces directly from a total ratio $R$; the mesh constructor takes $r$ instead. The signatures are documented in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md); this file contributes the pattern argument.
 
-The earlier revision illustrated the same call without the conversion and
-described `3.0` as the consumer's $r$:
+The earlier revision illustrated the mesh constructor with `3.0` as the
+consumer's $r$:
 
 ```cpp
-Domain1D channel(0.0, 1.0);                       // the two walls: §1.3, BothEnds
+Domain1D channel(0.0, 1.0);                       // the two walls: BothEnds
 
 FvMesh1D mesh(
     channel,                                      // endpoints (snapshotted)
@@ -423,7 +416,7 @@ FvMesh1D mesh(
 
 That snippet is retained as an earlier revision. Its `3.0` is a per-step
 factor $r$, not the requested total contrast $R$; a caller who intends
-$R=3.0$ must use `Convert_R_To_r()` as in the current example above.
+$R=3.0$ can use `Make_Faces_With_Total_Ratio()` as in the current example above.
 
 ## Summary
 
