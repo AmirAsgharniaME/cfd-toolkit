@@ -92,13 +92,13 @@ void check_contracts()
         const auto owner = mesh.Owner(f);
         const auto neighbour = mesh.Neighbour(f);
         require(owner == (f == 0 ? 0 : f - 1), "Incorrect face owner");
-        require(mesh.s_f(owner, f) == 1.0 &&
+        require(mesh.Sf_Owner(f) == (f == 0 ? -1.0 : 1.0) &&
                 mesh.Distance_Owner_face(f) == mesh.Cell_Face_Distance(owner, f),
                 "Incorrect owner orientation");
         if (f > 0 && f < mesh.N_Cells())
         {
             require(neighbour && *neighbour == f &&
-                    mesh.s_f(*neighbour, f) == -mesh.s_f(owner, f) &&
+                    mesh.Sf_Neighbour(f) == -mesh.Sf_Owner(f) &&
                     mesh.e_ON(f) == 1.0 &&
                     mesh.Distance_Neighbour_face(f) == mesh.Cell_Face_Distance(*neighbour, f) &&
                     mesh.d_ON(f) == mesh.Distance_Owner_face(f) + mesh.Distance_Neighbour_face(f),
@@ -109,9 +109,7 @@ void check_contracts()
     require_exception<std::out_of_range>([&] { (void)mesh.Owner(5); });
     require_exception<std::out_of_range>([&] { (void)mesh.Face_Area(mesh.N_Faces()); });
     require_exception<std::out_of_range>([&] { (void)mesh.Neighbour(5); });
-    require_exception<std::out_of_range>([&] { (void)mesh.s_f(0, 5); });
-    require_exception<std::out_of_range>([&] { (void)mesh.s_f(0, 2); });
-    require_exception<std::out_of_range>([&] { (void)mesh.s_f(4, 4); });
+    require_exception<std::out_of_range>([&] { (void)mesh.Sf(5); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(0); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(4); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(5); });
@@ -125,7 +123,7 @@ void check_contracts()
             !one.Neighbour(0) && !one.Neighbour(1) &&
             one.Cell_Faces(0)[0] == 0 && one.Cell_Faces(0)[1] == 1 &&
             one.Cell_Face_Distance(0, 0) == 0.5 && one.Cell_Face_Distance(0, 1) == 0.5 &&
-            one.s_f(0, 0) == 1.0 && one.s_f(0, 1) == 1.0 &&
+            one.Sf_Owner(0) == -1.0 && one.Sf_Owner(1) == 1.0 &&
             one.Distance_Owner_face(0) == 0.5 && one.Distance_Owner_face(1) == 0.5,
             "Single cell topology is incorrect");
     require_exception<std::out_of_range>([&] { (void)one.e_ON(0); });
@@ -443,7 +441,7 @@ void check_contracts()
         require(graded.Distance_Owner_face(f) == graded.Cell_Face_Distance(owner, f) &&
                 graded.Distance_Neighbour_face(f) == graded.Cell_Face_Distance(neighbour, f) &&
                 graded.d_ON(f) == graded.Distance_Owner_face(f) + graded.Distance_Neighbour_face(f) &&
-                graded.s_f(owner, f) == 1.0 && graded.s_f(neighbour, f) == -1.0 &&
+                graded.Sf_Owner(f) == 1.0 && graded.Sf_Neighbour(f) == -1.0 &&
                 graded.e_ON(f) == 1.0,
                 "Graded mesh face geometry is inconsistent");
     }
@@ -479,7 +477,7 @@ void check_contracts()
     // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from contract is under test.
     require(source.N_Cells() == 0 && source.N_Faces() == 0, "Moved-from mesh is not empty");
     require_exception<std::out_of_range>([&] { (void)source.Owner(0); });
-    require_exception<std::out_of_range>([&] { (void)source.s_f(0, 0); });
+    require_exception<std::out_of_range>([&] { (void)source.Sf(0); });
     require_exception<std::logic_error>([&] { (void)source.Start_Coord(); });
     require_exception<std::logic_error>([&] { (void)source.End_Coord(); });
     require_exception<std::logic_error>([&] { (void)source.Length(); });

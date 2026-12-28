@@ -459,7 +459,7 @@ Before discretization, the computational domain specifies the region on which th
 ### 7.1.1 One-Dimensional Domain
 
 > **C++ Implementation References**
->   - `Domain1D Class` — [README](/Documents/Domain_CPP/Domain1D_CPP.md) · [domain1d.hpp](/include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](/src/geometry/domain/domain1d.cpp)
+>   - `Domain1D Class` — [Domain1D.md](FVM1D/Domain1D/Domain1D.md) · [domain1d.hpp](../include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](../src/geometry/domain/domain1d.cpp)
 
 In one dimension, the domain is specified by a single closed coordinate interval:
 
@@ -488,7 +488,7 @@ The endpoints have dimensions of length, and their geometric separation is $x_1-
 ### 7.1.2 Two-Dimensional Domain
 
 > **C++ Implementation References**
->   - `Domain2D Class` — [README](/Documents/Domain_CPP/Domain2D_CPP.md) · [domain2d.hpp](/include/cfd/geometry/domain/domain2d.hpp) · [domain2d.cpp](/src/geometry/domain/domain2d.cpp)
+>   - `Domain2D Class` — [domain2d.hpp](../include/cfd/geometry/domain/domain2d.hpp) · [domain2d.cpp](../src/geometry/domain/domain2d.cpp)
 
 In two dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -507,7 +507,7 @@ The two-dimensional domain is constructed from independent one-dimensional domai
 ### 7.1.3 Three-Dimensional Domain
 
 > **C++ Implementation References**
->   - `Domain3D Class` — [README](/Documents/Domain_CPP/Domain3D_CPP.md) · [domain3d.hpp](/include/cfd/geometry/domain/domain3d.hpp) · [domain3d.cpp](/src/geometry/domain/domain3d.cpp)
+>   - `Domain3D Class` — [domain3d.hpp](../include/cfd/geometry/domain/domain3d.hpp) · [domain3d.cpp](../src/geometry/domain/domain3d.cpp)
 
 In three dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -930,7 +930,7 @@ In multi-dimensional problems, boundary layers have thickness $\delta$ but exten
 
 **2. Minimizes interpolation error:**
 
-When reconstructing gradients at cell faces (Section 9), truncation error depends on the variation in cell spacing. Smooth, monotonic variations minimize this error. Geometric progression is the smoothest monotonic variation.
+When reconstructing gradients at cell faces, truncation error depends on the variation in cell spacing. Smooth, monotonic variations minimize this error. Geometric progression is the smoothest monotonic variation.
 
 **3. Relates to physical boundary layers:**
 
@@ -946,7 +946,7 @@ $$
 r = R^{1/(N-1)}
 $$
 
-For **BothEnds** and **Center** patterns (symmetric), the conversion is more involved because the progression is not purely geometric. See [GRADING1D_MATHEMATICS.md](/Documents/Mesh_CPP/Mesh1D/GRADING1D_MATHEMATICS.md) for details.
+For **BothEnds** and **Center**, the exponent span is shorter. See [Section 2.4](FVM1D/Mesh1D/Grading1D.md#24-ratio-conversion-as-a-partial-map) for details.
 
 **Key insight:** The conversion ensures that regardless of the number of cells $N$, an expansion ratio $R = 10$ produces a comparable mesh quality. This makes $R$ a **invariant specification**—independent of discretization resolution.
 
@@ -978,13 +978,9 @@ Computing geometric progressions involves:
 - Powers of $r$ (can overflow for large $N$ and $r > 1$, or underflow for $r < 1$)
 - Geometric series sums (susceptible to cancellation error when $r \approx 1$)
 
-The `Grading1D::Make_Faces_With_Local_Ratio()` function employs numerically stable algorithms:
+The grading functions use normalized weights and validate the resulting geometry; see [Section 3.9](FVM1D/Mesh1D/Grading1D.md#39-make_faces-weights-coordinates-validation).
 
-1. **Avoid explicit powers**: Accumulate ratios iteratively
-2. **Use stable summation**: Kahan summation or compensated arithmetic for series
-3. **Validate closed-form equivalents**: Check that normalized coordinates sum to domain length
-
-(See `Grading1D_CPP.md` for implementation details.)
+(See [grading1d.hpp](../include/cfd/mesh/mesh1d/grading1d.hpp) and [grading1d.cpp](../src/mesh/mesh1d/grading1d.cpp) for implementation details.)
 
 ---
 
@@ -1004,10 +1000,10 @@ All cells have equal width $\Delta x = L / N$.
 **Constructor 2: Graded mesh**
 ```cpp
 FvMesh1D(const Domain1D& domain, std::size_t n_cells,
-         GradingType type, double expansion_ratio);
+         GradingType type, double grading_ratio);
 ```
 
-Cell widths follow a geometric progression; `type` selects the refinement pattern; `expansion_ratio` is the total ratio $R$.
+`type` selects the refinement pattern; `grading_ratio` supplies the per-step factor $r$. See [Section 2.3.2](FVM1D/Mesh1D/Mesh1D.md#232-graded-construction).
 
 #### Internal Workflow
 
@@ -1015,7 +1011,7 @@ Upon construction, the mesh performs:
 
 1. **Face coordinate generation**
    - If uniform: $x_f = x_0 + f \cdot L / N$
-   - If graded: Call `Grading1D::Make_Faces_With_Local_Ratio()` to generate face coordinates using the specified pattern
+   - If graded: Call `grading::Make_Faces_With_Local_Ratio()` to generate face coordinates using the specified pattern
 
 2. **Cell geometry computation**
    - Cell centers: $x^c_p = (x_p + x_{p+1}) / 2$
@@ -1122,20 +1118,20 @@ We have now completed the geometric foundations:
 - **Section 7 (Domain)**: Defined continuous spatial extent and properties
 - **Section 8 (Mesh)**: Partitioned the domain into discrete cells, faces, and topology
 
-The next sections will use the mesh to discretize the integral transport equation:
+Further topics for discretizing the integral transport equation include:
 
-- **Section 9**: Spatial discretization schemes (gradients, interpolation, face fluxes)
-- **Section 10**: Boundary conditions (Dirichlet, Neumann, Robin)
-- **Section 11**: Time integration (explicit and implicit methods)
-- **Section 12**: Worked examples (heat diffusion, species transport with C++ code)
+- Spatial discretization schemes (gradients, interpolation, face fluxes)
+- Boundary conditions (Dirichlet, Neumann, Robin)
+- Time integration (explicit and implicit methods)
+- Worked examples (heat diffusion, species transport with C++ code)
 
 ### Implementation References
 
 For detailed implementation documentation:
 
-- **Mesh1D_CPP.md**: `FvMesh1D` class API, construction details, internal storage layout
-- **GRADING1D_MATHEMATICS.md**: Geometric progression derivations, ratio conversion, numerical stability
-- **Grading1D_CPP.md**: `Grading1D` functions—`Convert_R_To_r()`, `Make_Faces_With_Local_Ratio()`, pattern generation
-- **Grading_Type_CPP.md**: Enumeration of five grading patterns; physical motivation and decision matrix
+- [Mesh1D.md](FVM1D/Mesh1D/Mesh1D.md): `FvMesh1D` class API, construction details, internal storage layout; [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) and [source](../src/mesh/mesh1d/fv_mesh1d.cpp).
+- [Section 2](FVM1D/Mesh1D/Grading1D.md#2-mathematics-geometric-progressions-on-an-interval): Geometric progression derivations, ratio conversion, numerical stability.
+- [Grading1D.md](FVM1D/Mesh1D/Grading1D.md): Five face generators accepting two ratios, two widths, or an anchored minimum width; [header](../include/cfd/mesh/mesh1d/grading1d.hpp) and [source](../src/mesh/mesh1d/grading1d.cpp).
+- [Grading_Type.md](FVM1D/Mesh1D/Grading_Type.md): Five grading patterns; physical motivation and decision matrix; [header](../include/cfd/mesh/grading_type.hpp).
 
 ---

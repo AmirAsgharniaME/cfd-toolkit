@@ -1,9 +1,9 @@
 # GradingType: Cell-Width Distribution Strategy
 
 > **C++ implementation References**
->   - `GradingType enum class` — [grading_type.hpp](/include/cfd/mesh/grading_type.hpp)
+>   - `GradingType enum class` — [grading_type.hpp](../../../include/cfd/mesh/grading_type.hpp)
 
-`GradingType` names — without quantifying — the spatial pattern by which cell widths vary across the one-dimensional interval supplied by [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md); the grading ratio and the coordinate transformation that realise the pattern are the responsibility of the code that consumes the value in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), and the resulting faces are assembled into a finite-volume mesh in [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md).
+`GradingType` names — without quantifying — the spatial pattern by which cell widths vary across the one-dimensional interval supplied by [Domain1D.md](../Domain1D/Domain1D.md); $r$ and the coordinate transformation that realise the pattern are the responsibility of the code that consumes the value in [Section 2.5](Grading1D.md#25-face-generation-as-a-partial-map), and the resulting faces are assembled into a finite-volume mesh in [Mesh1D.md](Mesh1D.md).
 
 ## How to Read This Document
 
@@ -31,7 +31,7 @@ The physical fields of a CFD problem — velocity, pressure, temperature, specie
 2. **Inlets and outlets.** Gradients grow or are imposed at a boundary — a developing boundary layer downstream of an inlet, a prescribed profile at an inlet plane, a recirculation zone at an outlet.
 3. **Interior layers.** A free shear layer, a mixing layer, a jet or a flame front stands in the interior of the domain, with nearly uniform flow on both sides.
 
-Because the cell count required by a uniform mesh to resolve the thinnest of these scales grows as the domain-to-layer thickness ratio, the cost of a uniform mesh is set by the smallest scale anywhere in the domain. A graded mesh spends cells where the field varies and coarsens where it does not; for a boundary-layer problem the saving in cell count is typically one to two orders of magnitude at comparable accuracy.
+Because $N$ required by a uniform mesh to resolve the thinnest of these scales grows as the domain-to-layer thickness ratio, the cost of a uniform mesh is set by the smallest scale anywhere in the domain. A graded mesh spends cells where the field varies and coarsens where it does not; for a boundary-layer problem the saving in $N$ is typically one to two orders of magnitude at comparable accuracy.
 
 ## 1.3 The five physical situations
 
@@ -53,7 +53,7 @@ The two symmetric patterns (`BothEnds`, `Center`) are required by geometry, not 
 
 - **The grading ratio.** How much wider the coarsest cell is than the finest is a numerical parameter, chosen per problem; the enum does not carry it ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 - **The coordinate transformation.** Which function of the logical index produces the face coordinates — a geometric progression in width, a stretched-coordinate map, a hyperbolic tangent — is an implementation choice of the mesh generator.
-- **The cell count.** The number of cells is independent of the pattern; the same pattern can be applied with ten or ten thousand cells.
+- **$N$.** The number of cells is independent of the pattern; the same pattern can be applied with ten or ten thousand cells.
 - **The index order.** `Forward` means widths are non-decreasing as the cell index increases. The flow may enter at either boundary: a channel with its inlet at face $N$ and refinement at that inlet is a `Backward` case.
 - **The boundaries themselves.** The endpoints of the domain are not named, stored or checked here; the domain type owns them ([Section 3.8](#38-design-decisions)).
 - **The mesh.** No object is created, no array is allocated, no face coordinate exists at this stage.
@@ -79,11 +79,11 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 
 ## 2.2 Formalisation of a cell-width distribution
 
-Let the domain be $\Omega = [x_0, x_1]$, let it be partitioned by the faces $x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}$ with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N} = x_1$, and index the $N$ cells by $p = 0, \dots, N-1$ from the start boundary to the end boundary. The cell widths are
+Let the domain be $\Omega = [x_0, x_1]$, let it be partitioned by the faces $x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}$ with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N} = x_1$, and index $N$ cells by $p = 0, \dots, N-1$ from the start boundary to the end boundary. The cell widths are
 
 $$Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .$$
 
-The same symbols are used in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $m = \max_p e_p$ is the exponent span.
+The same symbols are used in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $S = \max_p e_p$ is the exponent span.
 
 A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence). Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 
@@ -109,7 +109,7 @@ and the condition is the invariance of $Δx$ under it, $Δx \circ \sigma = Δx$.
 
 ## 2.4 Invariants
 
-The type has one invariant, in the sense of [Section 2.2](/Documents/CFD_Documentation_Rules.md#2-rules-for-section-1--physics) of the documentation rules: a state is valid if and only if it holds a value of the enumerator list.
+The type has one invariant, in the sense of [Section 2.2](../../CFD_Documentation_Rules.md#2-rules-for-section-1--physics) of the documentation rules: a state is valid if and only if it holds a value of the enumerator list.
 
 | ID | Condition | Mathematical content | Consequence of violation |
 |---|---|---|---|
@@ -124,10 +124,10 @@ V1 is the only invariant the language helps to enforce, and only partly: `enum c
 An element $g \in \mathcal{G}$ determines the *order* of the widths but not their *values*. The degrees of freedom left open are:
 
 1. **The ratio.** For a geometric width progression,
-   $$Δx_p = Δx_{\min} r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^m,$$
-   where $r=1$ produces equal widths and $m$ is the largest exponent in the selected pattern. For `Forward` and `Backward`, $m=N-1$; for `BothEnds` and `Center`, $m=\lfloor (N-1)/2\rfloor$. The type does not choose either $R$ or $r$. The grading interface first converts a requested total ratio $R$ to the per-step factor $r$, then generates the widths; see [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) for the complete exponent and conversion rules. Choosing the contrast is a separate decision made by the consumer, from the physics of the layer to be resolved ([Section 1.3](#13-the-five-physical-situations)).
+   $$Δx_p = Δx_{\min} r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^S,$$
+   where $r=1$ produces equal widths and $S$ is the largest exponent in the selected pattern. For `Forward` and `Backward`, $S=N-1$; for `BothEnds` and `Center`, $S=\lfloor (N-1)/2\rfloor$. The type does not choose either $R$ or $r$. The grading interface accepts either ratio directly; see [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) for the exponent and conversion rules. Choosing the contrast is a separate decision made by the consumer, from the physics of the layer to be resolved ([Section 1.3](#13-the-five-physical-situations)).
 2. **The transformation family.** Whether $Δx_p$ is geometric, or follows a stretched coordinate such as $x = L\,\tanh(\eta)/\tanh(1)$, is not fixed; the classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
-3. **The cell count $N$.** Unconstrained by the pattern.
+3. **The $N$.** Unconstrained by the pattern.
 4. **The ratio convention for the symmetric classes.** For `BothEnds` and `Center` the progression is mirrored, so the ratio applies from the boundary to the centre; how that is expressed in terms of a single parameter is the consumer's convention.
 
 This is not an omission: it is the reason the type can be shared by every grading algorithm in the codebase while each algorithm keeps its own parameterisation.
@@ -239,7 +239,7 @@ The comments are the normative description of each element: for `Forward` and `B
 | standard | `std::uint8_t` exists only where an 8-bit unsigned type exists, and is then exactly 8 bits with no padding bits |
 | platform independence | the object size and representation are the same on every platform that has the type ([Section 2.7](#27-representation-count)) |
 | serialisation | a `GradingType` has a stable byte representation, so it can be written to and read from a binary buffer without conversion |
-| no accident of interpretation | the stored scalar cannot be mistaken for a ratio or a cell count, since the type system distinguishes it from `double` and `int` |
+| no accident of interpretation | the stored scalar cannot be mistaken for a ratio or $N$, since the type system distinguishes it from `double` and `int` |
 | enumerator values | declaration order gives `Uniform` = 0 … `Center` = 4, all within 0–255 |
 
 The alternative, a `double` or an `int` carrying the same five choices, would allow arithmetic on the pattern and would accept every value of a much larger range; the narrow unsigned type makes the intent explicit and bounds the valid states.
@@ -274,16 +274,16 @@ This file defines a name that other components consume, and depends on none. Wha
 
 | Component | Relationship | Note |
 |---|---|---|
-| `Grading1D` | consumes a `GradingType`; `Make_Faces_With_Total_Ratio()` accepts $R$ and converts it internally; `Make_Faces_With_Local_Ratio()` accepts the per-step factor $r$ directly; `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and index anchor; the width forms solve for $r$ internally, and all generate face coordinates | the mathematical content of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) and [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) is realised in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) |
-| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, the cell count and a parameter named `grading_ratio` | the implementation passes that value unchanged to `grading::Make_Faces_With_Local_Ratio()` as $r$; a caller who wants faces from a total ratio $R$ can use `Make_Faces_With_Total_Ratio()` directly (see [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md)) |
+| `Grading1D` | consumes a `GradingType`; `Make_Faces_With_Total_Ratio()` accepts $R$ and converts it internally; `Make_Faces_With_Local_Ratio()` accepts $r$ directly; `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and index anchor; the width forms solve for $r$ internally, and all generate face coordinates | the mathematical content of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) and [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) is realised in [Grading1D.md](Grading1D.md) |
+| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, $N$ and a parameter named `grading_ratio` | the implementation passes that value unchanged to `grading::Make_Faces_With_Local_Ratio()` as $r$; a caller who wants faces from $R$ can use `Make_Faces_With_Total_Ratio()` directly (see [Mesh1D.md](Mesh1D.md)) |
 | `Domain1D` | supplies the endpoints; the mesh constructor takes a snapshot of them | the domain does not pass through this type ([Section 1.4](#14-what-this-file-does-not-describe)) |
 
 Two statements recorded in the project notes belong to the consumers, not to this file, and are repeated here only to prevent misreading:
 
-1. an earlier revision stated that a grading ratio inconsistent with the pattern — its example was `Uniform` with $r \ne 1$ — is rejected by the grading code with `std::invalid_argument`. That is exact for `Make_Faces_With_Total_Ratio()`: it requires $R=1$ for `Uniform` and rejects a non-unity total ratio. `Make_Faces_With_Local_Ratio()` accepts any positive finite $r$ for `Uniform` and ignores it when the exponents are zero;
+1. an earlier revision stated that a grading ratio inconsistent with the pattern — its example was `Uniform` with $r \ne 1$ — is rejected by the grading code with `std::invalid_argument`. That is exact for `Make_Faces_With_Total_Ratio()`: it requires $R=1$ for `Uniform` and rejects a non-unity $R$. `Make_Faces_With_Local_Ratio()` accepts any positive finite $r$ for `Uniform` and ignores it when the exponents are zero;
 2. changing a `Domain1D` after a mesh is built does not update the mesh, since the mesh took a snapshot of the endpoints at construction.
 
-The chain is therefore explicit: [Domain1D.md](/Documents/FVM1D/Domain1D/Domain1D.md) supplies $\Omega$, this file selects the pattern, [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) produces the faces, and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) assembles cell centres, volumes, areas and topology.
+The chain is therefore explicit: [Domain1D.md](../Domain1D/Domain1D.md) supplies $\Omega$, this file selects the pattern, [Grading1D.md](Grading1D.md) produces the faces, and [Mesh1D.md](Mesh1D.md) assembles cell centres, volumes, areas and topology.
 
 ## 3.8 Design decisions
 
@@ -379,7 +379,7 @@ std::string name(cfd::mesh::GradingType g)
 }
 ```
 
-The type is used together with a domain, a cell count and a ratio in mesh construction; the pattern is one argument of that call:
+The type is used together with a domain, $N$ and a ratio in mesh construction; the pattern is one argument of that call:
 
 ```cpp
 #include "cfd/geometry/domain/domain1d.hpp"
@@ -395,10 +395,10 @@ namespace grading = cfd::mesh::grading;
 Domain1D channel(0.0, 1.0);                       // the two walls: BothEnds
 
 const auto faces = grading::Make_Faces_With_Total_Ratio(
-    channel, 100, GradingType::BothEnds, 3.0);    // requested total ratio R = 3
+    channel, 100, GradingType::BothEnds, 3.0);    // R = 3
 ```
 
-The parameter named `grading_ratio` in `FvMesh1D` is passed directly to `grading::Make_Faces_With_Local_Ratio()` as $r$. The call above generates faces directly from a total ratio $R$; the mesh constructor takes $r$ instead. The signatures are documented in [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md); this file contributes the pattern argument.
+The parameter named `grading_ratio` in `FvMesh1D` is passed directly to `grading::Make_Faces_With_Local_Ratio()` as $r$. The call above generates faces directly from $R$; the mesh constructor takes $r$ instead. The signatures are documented in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md); this file contributes the pattern argument.
 
 The earlier revision illustrated the mesh constructor with `3.0` as the
 consumer's $r$:
@@ -421,9 +421,9 @@ $R=3.0$ can use `Make_Faces_With_Total_Ratio()` as in the current example above.
 ## Summary
 
 - **Physics:** the type names where in a flow domain resolution must be concentrated — at one boundary, at both, in the interior, or nowhere in particular — because gradients are not uniformly distributed.
-- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(Δx_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and the cell count open.
+- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(Δx_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and $N$ open.
 - **C++:** `enum class GradingType : std::uint8_t` in `cfd::mesh`, header-only, no functions and no state; the underlying type makes it one byte and the scoped form makes it a distinct type with no implicit arithmetic.
 
 Key points: the pattern is a name, not a number (V1, [Section 2.4](#24-invariants)); the ratio $r$ is a separate parameter ([Section 2.5](#25-what-the-set-deliberately-leaves-undetermined)); a value obtained by `static_cast` may be unnamed ([Section 3.6](#36-values-representation-and-unnamed-states)); "Forward" and "Backward" describe width order by cell index, independently of the flow direction ([Section 1.4](#14-what-this-file-does-not-describe)).
 
-The next stage, [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md), turns the selected pattern and per-step factor into the face coordinates $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$. The final stage, [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md), uses those coordinates to build the finite-volume mesh.
+The next stage, [Grading1D.md](Grading1D.md), turns the selected pattern and $r$ into the face coordinates $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$. The final stage, [Mesh1D.md](Mesh1D.md), uses those coordinates to build the finite-volume mesh.

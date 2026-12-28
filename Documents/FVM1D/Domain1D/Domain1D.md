@@ -1,9 +1,9 @@
 # Domain1D: One-Dimensional Computational Domain
 
 > **C++ implementation References**
->   - `Domain1D Class` — [domain1d.hpp](/include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](/src/geometry/domain/domain1d.cpp)
+>   - `Domain1D Class` — [domain1d.hpp](../../../include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](../../../src/geometry/domain/domain1d.cpp)
 
-`Domain1D` is the smallest geometric object in the toolkit: a closed one-dimensional coordinate interval `[x₀, x₁]` with `x₀ < x₁`. Everything else in the geometry and mesh stack is built from it. In the documented pipeline, the domain supplies the interval; [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md) names how resolution is distributed over it; [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) converts that pattern into face coordinates; and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) adds control-volume geometry, orientation and topology.
+`Domain1D` is the smallest geometric object in the toolkit: a closed one-dimensional coordinate interval `[x₀, x₁]` with `x₀ < x₁`. Everything else in the geometry and mesh stack is built from it. In the documented pipeline, the domain supplies the interval; [Grading_Type.md](../Mesh1D/Grading_Type.md) names how resolution is distributed over it; [Grading1D.md](../Mesh1D/Grading1D.md) converts that pattern into face coordinates; and [Mesh1D.md](../Mesh1D/Mesh1D.md) adds control-volume geometry, orientation and topology.
 
 ## How to Read This Document
 
@@ -614,7 +614,7 @@ d1 == d3;   // false: endpoints differ, however slightly
 - **`FvMesh1D`**: takes a `Domain1D` as the region to discretise. The mesh copies the bounds when constructed; the header states that later domain mutation neither synchronises nor invalidates existing meshes, so the updated extent is used only by a newly constructed mesh.
 - **Solver configurations**: use a domain to state the spatial extent of the problem.
 
-`Domain1D` deliberately does **not**: create meshes, store boundary conditions, discretise, solve equations, or handle time-dependent domains. It hands the next stage only the closed interval and its derived length. The next document, [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md), begins with the question of how that interval should be subdivided.
+`Domain1D` deliberately does **not**: create meshes, store boundary conditions, discretise, solve equations, or handle time-dependent domains. It hands the next stage only the closed interval and its derived length. The next document, [Grading_Type.md](../Mesh1D/Grading_Type.md), begins with the question of how that interval should be subdivided.
 
 ## 3.13 Common pitfalls and best practices
 
@@ -761,4 +761,4 @@ Domain1D y = rect.Y_Domain();        // copy of y_domain
 - Floating-point rounding is acknowledged and handled by validation and `max_digits10` diagnostics.
 - The class is coordinate-agnostic and deliberately holds no geometry beyond its extent.
 
-For the next step in the same pipeline, continue with [Grading_Type.md](/Documents/FVM1D/Mesh1D/Grading_Type.md). It names the width distribution without yet creating faces; [Grading1D.md](/Documents/FVM1D/Mesh1D/Grading1D.md) then produces the face coordinates and [Mesh1D.md](/Documents/FVM1D/Mesh1D/Mesh1D.md) assembles the finite-volume mesh from them.
+For the next step in the same pipeline, continue with [Grading_Type.md](../Mesh1D/Grading_Type.md). It names the width distribution without yet creating faces; [Grading1D.md](../Mesh1D/Grading1D.md) then produces the face coordinates and [Mesh1D.md](../Mesh1D/Mesh1D.md) assembles the finite-volume mesh from them.

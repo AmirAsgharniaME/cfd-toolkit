@@ -12,7 +12,7 @@ One document per class or module, with exactly these top-level sections in this 
 # <ClassName>: <one-line title>
 
 > **C++ implementation References**
->   - `<ClassName> Class` — [file.hpp](path) · [file.cpp](path)
+>   - `<ClassName> Class` — [domain1d.hpp](../include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](../src/geometry/domain/domain1d.cpp)
 
 <one-sentence statement of what the object is, ending with its defining constraint.>
 
@@ -54,6 +54,21 @@ Keep it readable without the code open. One concept per subsection, numbered `1.
 ## 3. Rules for Section 2 — Mathematics
 
 Formalise Section 1. Define every symbol before it is used later; symbol names must match the physics section.
+
+Use these symbols in prose and equations, and the corresponding identifiers at C++ public boundaries:
+
+| Written symbol | C++ identifier | Meaning |
+|---|---|---|
+| $N$ | `n_cells` | Number of cells in any dimension |
+| $N_f$ | `n_faces` | Number of faces |
+| $r$ | `local_ratio` | Per-step cell-width ratio |
+| $R$ | `total_ratio` | Largest cell width divided by smallest |
+| $g$ | `grading_type` | Grading pattern |
+| $S_f$ | `Sf` | Directed face area |
+| $S_f^{\mathrm{owner}}$ | `Sf_Owner` | Owner-side directed face area |
+| $S_f^{\mathrm{neighbour}}$ | `Sf_Neighbour` | Neighbour-side directed face area |
+
+The ratio parameter naming rule applies to the grading module; the shared mesh constructor retains `grading_ratio`. In grading function bodies, bind ratio parameters by reference to `r` or `R`; use those symbols for the ratios and their derived quantities. Internal helper parameters use the short symbols. Keep $p$, $e_p$, $p_0$, $S$, $\Delta x_p$, and $L$ for the cell index, exponent, anchor index, exponent span, width, and domain length. The exponent span $S$ is distinct from the face surface vector $S_f$.
 
 1. **Set and definitions.** Give the object as a set with its boundary and interior, in display math:
    `Ω = { x ∈ ℝ : x₀ ≤ x ≤ x₁ }`, `∂Ω`, `int Ω`, `|Ω|`.

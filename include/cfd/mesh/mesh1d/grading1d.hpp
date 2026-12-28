@@ -9,9 +9,9 @@
 namespace cfd::mesh::grading
 {
 
-/// Generate face coordinates for a one-dimensional mesh using `type`.
+/// Generate face coordinates for a one-dimensional mesh using `grading_type`.
 ///
-/// For graded modes, `ratio` is the factor by which cell widths grow when
+/// For graded modes, `local_ratio` is the factor by which cell widths grow when
 /// moving away from the refined region. Thus Forward refines the start,
 /// Backward refines the end, BothEnds refines both boundaries, and Center
 /// refines the domain center. A ratio of 1.0 produces uniform widths for all
@@ -19,12 +19,13 @@ namespace cfd::mesh::grading
 /// finite.
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells; must be at least one. A single cell spans
+/// @param n_cells Number of cells, N; must be at least one. A single cell spans
 ///                the whole domain for every grading type.
-/// @param type Cell-width distribution to generate.
-/// @param r Positive finite width-growth factor; graded modes require a
+/// @param grading_type Cell-width distribution to generate, denoted g.
+/// @param local_ratio Per-step width-growth factor r; positive and finite; graded modes require a
 ///              value greater than or equal to 1.0.
-/// @return `n_cells + 1` strictly increasing face coordinates, including the
+/// @return N_f = N + 1 strictly increasing face coordinates, where N_f is the
+///         face count (`n_faces`), including the
 ///         exact domain endpoints. A successful return also guarantees that
 ///         every cell center is representable strictly inside its faces using
 ///         the arithmetic used by `FvMesh1D`.
@@ -36,67 +37,68 @@ namespace cfd::mesh::grading
 [[nodiscard]] std::vector<double> Make_Faces_With_Local_Ratio(
     const geometry::Domain1D& domain,
     std::size_t n_cells,
-    GradingType type,
-    double r);
+    GradingType grading_type,
+    double local_ratio);
 
 /// Generate faces from the largest-to-smallest cell-width ratio.
 /// The internal per-step factor is derived from the pattern's exponent span.
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells; must be at least one.
-/// @param type Cell-width distribution to generate.
-/// @param total_ratio Finite ratio at least 1; zero-span patterns require 1.
-/// @return Strictly increasing faces with representable interior cell centers.
+/// @param n_cells Number of cells, N; must be at least one.
+/// @param grading_type Cell-width distribution to generate, denoted g.
+/// @param total_ratio Largest-to-smallest cell-width ratio R; finite and at least 1; zero-span patterns require 1.
+/// @return N_f = N + 1 strictly increasing faces, where N_f is the face count
+///         (`n_faces`), with representable interior cell centers.
 /// @throws std::invalid_argument If inputs or resulting geometry are invalid.
 /// @throws std::length_error If the requested cell count exceeds vector limits.
 [[nodiscard]] std::vector<double> Make_Faces_With_Total_Ratio(
     const geometry::Domain1D& domain,
     std::size_t n_cells,
-    GradingType type,
+    GradingType grading_type,
     double total_ratio);
 
 /// Generate faces from the requested width of the smallest cell or cells.
 /// @param domain Valid, finite domain whose endpoints bound the mesh.
-/// @param n_cells Number of cells; must be at least one.
-/// @param type Cell-width distribution to generate.
+/// @param n_cells Number of cells, N; must be at least one.
+/// @param grading_type Cell-width distribution to generate, denoted g.
 /// @param min_width Positive finite width at most the uniform cell width.
-/// @return Strictly increasing faces with representable interior cell centers.
+/// @return N_f = N + 1 strictly increasing faces, where N_f is the face count (`n_faces`), with representable interior cell centers.
 /// @throws std::invalid_argument If inputs or resulting geometry are invalid.
 /// @throws std::length_error If the requested cell count exceeds vector limits.
 [[nodiscard]] std::vector<double> Make_Faces_With_Min_Width(
     const geometry::Domain1D& domain,
     std::size_t n_cells,
-    GradingType type,
+    GradingType grading_type,
     double min_width);
 
 /// Generate faces from the requested width of the largest cell or cells.
 /// @param domain Valid, finite domain whose endpoints bound the mesh.
-/// @param n_cells Number of cells; must be at least one.
-/// @param type Cell-width distribution to generate.
+/// @param n_cells Number of cells, N; must be at least one.
+/// @param grading_type Cell-width distribution to generate, denoted g.
 /// @param max_width Finite width at least the uniform cell width; for a
 ///                  positive-span pattern, strictly below the domain length
 ///                  for Forward/Backward, or half the length for BothEnds/Center.
-/// @return Strictly increasing faces with representable interior cell centers.
+/// @return N_f = N + 1 strictly increasing faces, where N_f is the face count (`n_faces`), with representable interior cell centers.
 /// @throws std::invalid_argument If inputs or resulting geometry are invalid.
 /// @throws std::length_error If the requested cell count exceeds vector limits.
 [[nodiscard]] std::vector<double> Make_Faces_With_Max_Width(
     const geometry::Domain1D& domain,
     std::size_t n_cells,
-    GradingType type,
+    GradingType grading_type,
     double max_width);
 
 /// Generate faces with a prescribed minimum width at an index-range anchor.
 /// @param domain Valid, finite domain whose endpoints bound the mesh.
-/// @param n_cells Number of cells; must be at least one.
-/// @param type Supported grading type; BothEnds is not supported by this form.
+/// @param n_cells Number of cells, N; must be at least one.
+/// @param grading_type Cell-width distribution g; BothEnds is not supported by this form.
 /// @param min_width Positive finite width at most the uniform cell width.
 /// @param anchor_fraction Finite fraction of the cell-index range in [0, 1].
-/// @return Strictly increasing faces with representable interior cell centers.
+/// @return N_f = N + 1 strictly increasing faces, where N_f is the face count (`n_faces`), with representable interior cell centers.
 /// @throws std::invalid_argument If inputs or resulting geometry are invalid.
 /// @throws std::length_error If the requested cell count exceeds vector limits.
 [[nodiscard]] std::vector<double> Make_Faces_With_Min_Width_At(
     const geometry::Domain1D& domain,
     std::size_t n_cells,
-    GradingType type,
+    GradingType grading_type,
     double min_width,
     double anchor_fraction);
 

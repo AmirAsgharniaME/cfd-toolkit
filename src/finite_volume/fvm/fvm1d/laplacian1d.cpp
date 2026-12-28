@@ -73,7 +73,7 @@ for (mesh::FaceId f = 1; f < n_face - 1; ++f)
                   gamma[owner], gamma[neighbour], d_owner, d_neighbour);
 
     // The owner-side orientation factor is +1 for an internal 1D face.
-    const double geom_factor = mesh.s_f(owner, f) * mesh.e_ON(f);
+    const double geom_factor = mesh.Sf_Owner(f) * mesh.e_ON(f);
 
     // Face conductance: D_f = (Gamma_f * A_f) / d_ON
     const double D_f = geom_factor * gamma_face * face_area / mesh.d_ON(f);

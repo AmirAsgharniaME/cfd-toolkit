@@ -9,7 +9,7 @@ This repository builds `cfd_toolkit`, a foundational C++20 static library for mo
 - `finite_volume/fvm/fvm1d` assembles implicit operators; `FvMatrix1D` in `fv_matrix` couples a mesh to a tridiagonal system; `linear_algebra` contains matrix storage and `TDMASolver`. Boundary conditions, interpolation and gradient schemes, and output interfaces have their own directories. `examples/` contains the 1D rod example; `tests/` contains standalone check programs.
 - `BoundaryCondition1D` has a virtual destructor and pure virtual `Apply`; `DirichletBoundary1D`, `NeumannBoundary1D`, and `RobinBoundary1D` override it. Follow this interface and its `Prepare_Assembly` validation when extending boundary assembly.
 - Several named components are placeholders, including the 1D `ddt` and `div` operators, explicit `fvc` operators, and 1D solver workflows. Inspect their actual implementations before relying on them.
-- `Documents/FVM1D/Domain1D/` contains the 1D domain guide, `Documents/FVM1D/Mesh1D/` contains mesh and grading guides, including `GRADING1D_MATHEMATICS.md`, and `Documents/CFD/` contains numerical derivations. The working tree deletes the older `Documents/Domain_CPP/` and `Documents/Mesh_CPP/Mesh1D/` guides; some remaining documents still refer to those paths or to retired grading functions. Use the headers and implementations as the API reference.
+- `Documents/FVM1D/Domain1D/` contains the 1D domain guide, `Documents/FVM1D/Mesh1D/` contains mesh and grading guides, and `Documents/CFD/` contains numerical derivations. The working tree deletes the older `Documents/Domain_CPP/` and `Documents/Mesh_CPP/Mesh1D/` guides; some remaining documents still refer to those paths or to retired grading functions. Use the headers and implementations as the API reference.
 
 # Build and verification
 
@@ -30,7 +30,7 @@ cmake --build build
 
 The current `Domain1D` interface uses `From_Start_And_Length` and `Set_End_Coord`, but `test_domain1d` and `test_uniform_mesh1d` still call their former names; those test targets need their call sites updated before they can compile.
 
-The current working tree removes `FvMesh1D::s_f` and introduces `Sf`, `Sf_Owner`, and `Sf_Neighbour`, but `laplacian1d.cpp` and `test_uniform_mesh1d` still call `s_f`, preventing a full build. The new declarations describe internal faces only, while their implementations also accept boundary faces; resolve that contract mismatch before relying on boundary behavior.
+The `Sf`, `Sf_Owner`, and `Sf_Neighbour` declarations describe internal faces only, while their implementations also accept boundary faces; resolve that contract mismatch before relying on boundary behavior.
 
 The current `FvMesh1D` move constructor does not transfer the new `face_areas_` storage. Consequently, `Face_Area` and the new surface-vector accessors throw for otherwise valid faces on a move-constructed mesh; resolve this before relying on those operations after a move.
 
