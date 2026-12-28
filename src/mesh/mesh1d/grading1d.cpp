@@ -255,6 +255,45 @@ template<typename Residual>
 
 }  // namespace
 
+std::vector<double> Make_Faces_With_Local_Ratio(const geometry::Domain1D& domain,
+                                  const std::size_t n_cells,
+                                  const GradingType grading_type,
+                                  const double local_ratio)
+{
+    const double& r = local_ratio;
+    // =========================================================================
+    // ENGINEERING NOTE: C++ LITERAL SUFFIXES & PRECISION CHOICE
+    // =========================================================================
+    // 1. Unsigned Literal ('U'):
+    //    Used on integer constants (e.g., 2U) to match 'std::size_t' type.
+    //    This prevents strict compiler warnings/errors under -Wsign-compare
+    //    and -Wconversion flags.
+    //
+    // 2. Long Double Literal ('L'):
+    //    Used on floating-point constants (e.g., 0.0L) to initialize containers
+    //    of type 'long double' directly, avoiding implicit type-casting from 'double'.
+    //
+    // 3. Why 'long double' here instead of standard 'double'?
+    //    Although 99% of CFD uses 'double', geometric grading formulas (like 
+    //    geometric progression sums) accumulate round-off errors over many cells.
+    //    Long double supports intermediate weight and fraction calculations;
+    //    exact endpoint anchoring comes from direct assignment in make_faces.
+    // =========================================================================
+    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
+    if (n_cells >= std::vector<double>{}.max_size() ||
+        n_cells > std::vector<long double>{}.max_size()) {
+        throw std::length_error("1D grading cell count exceeds maximum vector size");
+    }
+    validate_grading_input(ValidationStage::LocalRatio, domain, n_cells, grading_type, r);
+
+    const std::vector<long double> exponents = make_exponents(n_cells, grading_type);
+    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
+
+    const long double log_r = std::log(static_cast<long double>(r));
+    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
+    return make_faces(domain, n_cells, exponents, log_r);
+}
+
 std::vector<double> Make_Faces_With_Total_Ratio(const geometry::Domain1D& domain,
                                                const std::size_t n_cells,
                                                const GradingType grading_type,
@@ -312,45 +351,6 @@ std::vector<double> Make_Faces_With_Total_Ratio(const geometry::Domain1D& domain
     validate_grading_input(ValidationStage::DerivedRatio, domain, n_cells, grading_type, r, R > 1.0);
     const double result = static_cast<double>(r);
     return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, result);
-}
-
-std::vector<double> Make_Faces_With_Local_Ratio(const geometry::Domain1D& domain,
-                                  const std::size_t n_cells,
-                                  const GradingType grading_type,
-                                  const double local_ratio)
-{
-    const double& r = local_ratio;
-    // =========================================================================
-    // ENGINEERING NOTE: C++ LITERAL SUFFIXES & PRECISION CHOICE
-    // =========================================================================
-    // 1. Unsigned Literal ('U'):
-    //    Used on integer constants (e.g., 2U) to match 'std::size_t' type.
-    //    This prevents strict compiler warnings/errors under -Wsign-compare
-    //    and -Wconversion flags.
-    //
-    // 2. Long Double Literal ('L'):
-    //    Used on floating-point constants (e.g., 0.0L) to initialize containers
-    //    of type 'long double' directly, avoiding implicit type-casting from 'double'.
-    //
-    // 3. Why 'long double' here instead of standard 'double'?
-    //    Although 99% of CFD uses 'double', geometric grading formulas (like 
-    //    geometric progression sums) accumulate round-off errors over many cells.
-    //    Long double supports intermediate weight and fraction calculations;
-    //    exact endpoint anchoring comes from direct assignment in make_faces.
-    // =========================================================================
-    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
-    if (n_cells >= std::vector<double>{}.max_size() ||
-        n_cells > std::vector<long double>{}.max_size()) {
-        throw std::length_error("1D grading cell count exceeds maximum vector size");
-    }
-    validate_grading_input(ValidationStage::LocalRatio, domain, n_cells, grading_type, r);
-
-    const std::vector<long double> exponents = make_exponents(n_cells, grading_type);
-    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
-
-    const long double log_r = std::log(static_cast<long double>(r));
-    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
-    return make_faces(domain, n_cells, exponents, log_r);
 }
 
 std::vector<double> Make_Faces_With_Min_Width(const geometry::Domain1D& domain,
