@@ -147,6 +147,7 @@ This convention is mandatory for all new C++ code. Preserve existing names and n
 - **Constructors:** Match the class name exactly, such as `FvMesh1D(...)`.
 - **Header organization:** Declare public methods and class-private members and methods in `.hpp` files. A header may have a corresponding `.cpp` implementation; header-only inline methods may be defined in the header, while non-inline public methods are declared in the header and defined in the `.cpp` file.
 - **Comments and documentation:** Preserve existing comment styles and structures. Give new public methods brief descriptive comments or `///` documentation, and comment non-obvious logic in internal helpers.
+- Ensure that each documentation file for  C++ files adheres to the rules outlined in `Documents/CFD_Documentation_Rules.md`.
 
 # Pitfalls
 
