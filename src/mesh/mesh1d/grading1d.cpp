@@ -16,61 +16,78 @@ namespace cfd::mesh::grading
 namespace
 {
 
-enum class ValidationStage { Domain, CellCount, Type, LocalRatio, DerivedRatio };
+constexpr long double uniform_tolerance = 1e-12L;
 
-void validate_grading_input(const ValidationStage stage,
-                            const geometry::Domain1D& domain,
-                            const std::size_t n_cells,
-                            const GradingType grading_type,
-                            const long double r = 1.0L,
-                            const bool require_nonunity = false)
+void validate_domain(const geometry::Domain1D& domain)
 {
-    switch (stage) {
-    case ValidationStage::Domain:
-        if (!std::isfinite(domain.Start_Coord()) || !std::isfinite(domain.End_Coord()) ||
-            !std::isfinite(domain.Length()) || domain.Length() <= 0.0) {
-            throw std::invalid_argument("1D grading requires a finite positive domain");
-        }
-        break;
-    case ValidationStage::CellCount:
-        if (n_cells == 0U) {
-            throw std::invalid_argument("1D grading requires at least one cell");
-        }
-        break;
-    case ValidationStage::Type:
-        switch (grading_type) {
-        case GradingType::Uniform:
-        case GradingType::Forward:
-        case GradingType::Backward:
-        case GradingType::BothEnds:
-        case GradingType::Center:
-            break;
-        default:
-            throw std::invalid_argument("1D grading type is not a supported GradingType value");
-        }
-        break;
-    case ValidationStage::LocalRatio:
-        if (!std::isfinite(r) || r <= 0.0L) {
-            throw std::invalid_argument("1D grading ratio must be positive and finite");
-        }
-        if (grading_type != GradingType::Uniform && r < 1.0L) {
-            throw std::invalid_argument("graded 1D modes require a ratio greater than or equal to 1");
-        }
-        break;
-    case ValidationStage::DerivedRatio:
-        if (!std::isfinite(r) || r <= 0.0L ||
-            r > static_cast<long double>(std::numeric_limits<double>::max())) {
-            throw std::invalid_argument(
-                "computed 1D cell-width growth factor is not representable as a finite double");
-        }
-        if (const double result = static_cast<double>(r);
-            !std::isfinite(result) || result <= 0.0 || result < 1.0 ||
-            (require_nonunity && result == 1.0)) {
-            throw std::invalid_argument(
-                "computed 1D cell-width growth factor is not representable as a finite double");
-        }
-        break;
+    if (!std::isfinite(domain.Start_Coord()) || !std::isfinite(domain.End_Coord()) ||
+        !std::isfinite(domain.Length()) || domain.Length() <= 0.0) {
+        throw std::invalid_argument("1D grading requires a finite positive domain");
     }
+}
+
+void validate_cell_count(const std::size_t n_cells)
+{
+    if (n_cells == 0U) {
+        throw std::invalid_argument("1D grading requires at least one cell");
+    }
+}
+
+void validate_grading_type(const GradingType grading_type)
+{
+    switch (grading_type) {
+    case GradingType::Uniform:
+    case GradingType::Forward:
+    case GradingType::Backward:
+    case GradingType::BothEnds:
+    case GradingType::Center:
+        break;
+    default:
+        throw std::invalid_argument("1D grading type is not a supported GradingType value");
+    }
+}
+
+void validate_local_ratio(const GradingType grading_type, const long double r)
+{
+    if (!std::isfinite(r) || r <= 0.0L) {
+        throw std::invalid_argument("1D grading ratio must be positive and finite");
+    }
+    if (grading_type != GradingType::Uniform && r < 1.0L) {
+        throw std::invalid_argument("graded 1D modes require a ratio greater than or equal to 1");
+    }
+}
+
+void validate_derived_ratio(const long double r, const bool require_nonunity)
+{
+    if (!std::isfinite(r) || r <= 0.0L ||
+        r > static_cast<long double>(std::numeric_limits<double>::max()) ||
+        !std::isfinite(static_cast<double>(r)) || static_cast<double>(r) <= 0.0 ||
+        static_cast<double>(r) < 1.0 ||
+        (require_nonunity && static_cast<double>(r) == 1.0)) {
+        throw std::invalid_argument(
+            "computed 1D cell-width growth factor is not representable as a finite double");
+    }
+}
+
+void validate_vector_capacity(const std::size_t n_cells)
+{
+    if (n_cells >= std::vector<double>{}.max_size() ||
+        n_cells > std::vector<long double>{}.max_size()) {
+        throw std::length_error("1D grading cell count exceeds maximum vector size");
+    }
+}
+
+struct WidthGeometry {
+    long double length;
+    long double uniform_width;
+};
+
+[[nodiscard]] WidthGeometry width_geometry(const geometry::Domain1D& domain,
+                                           const std::size_t n_cells)
+{
+    const long double length = static_cast<long double>(domain.End_Coord()) -
+                               static_cast<long double>(domain.Start_Coord());
+    return {length, length / static_cast<long double>(n_cells)};
 }
 
 [[nodiscard]] std::vector<long double> make_exponents(const std::size_t n_cells,
@@ -160,9 +177,6 @@ template<typename Residual>
 [[nodiscard]] double solve_growth_factor(const std::vector<long double>& exponents,
                                          const long double length,
                                          const double width,
-                                         const geometry::Domain1D& domain,
-                                         const std::size_t n_cells,
-                                         const GradingType grading_type,
                                          const bool decreasing = false)
 {
     const long double width_value = static_cast<long double>(width);
@@ -176,10 +190,9 @@ template<typename Residual>
     };
     const long double log_r = bisect_log_ratio(exponents, residual);
     const long double r = std::exp(log_r);
-    validate_grading_input(ValidationStage::DerivedRatio, domain, n_cells, grading_type, r, true);
+    validate_derived_ratio(r, true);
     return static_cast<double>(r);
 }
-
 
 [[nodiscard]] std::vector<double> make_faces(const geometry::Domain1D& domain,
                                              const std::size_t n_cells,
@@ -228,7 +241,6 @@ template<typename Residual>
         faces[f] = static_cast<double>(coordinate);
     }
 
-
     for (std::size_t f = 1; f < faces.size(); ++f) {
         const std::size_t p = f - 1U;
         if (!std::isfinite(faces[f]) || !(faces[f] > faces[p])) {
@@ -261,36 +273,15 @@ std::vector<double> Make_Faces_With_Local_Ratio(const geometry::Domain1D& domain
                                   const double local_ratio)
 {
     const double& r = local_ratio;
-    // =========================================================================
-    // ENGINEERING NOTE: C++ LITERAL SUFFIXES & PRECISION CHOICE
-    // =========================================================================
-    // 1. Unsigned Literal ('U'):
-    //    Used on integer constants (e.g., 2U) to match 'std::size_t' type.
-    //    This prevents strict compiler warnings/errors under -Wsign-compare
-    //    and -Wconversion flags.
-    //
-    // 2. Long Double Literal ('L'):
-    //    Used on floating-point constants (e.g., 0.0L) to initialize containers
-    //    of type 'long double' directly, avoiding implicit type-casting from 'double'.
-    //
-    // 3. Why 'long double' here instead of standard 'double'?
-    //    Although 99% of CFD uses 'double', geometric grading formulas (like 
-    //    geometric progression sums) accumulate round-off errors over many cells.
-    //    Long double supports intermediate weight and fraction calculations;
-    //    exact endpoint anchoring comes from direct assignment in make_faces.
-    // =========================================================================
-    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
-    if (n_cells >= std::vector<double>{}.max_size() ||
-        n_cells > std::vector<long double>{}.max_size()) {
-        throw std::length_error("1D grading cell count exceeds maximum vector size");
-    }
-    validate_grading_input(ValidationStage::LocalRatio, domain, n_cells, grading_type, r);
+    validate_cell_count(n_cells);
+    validate_vector_capacity(n_cells);
+    validate_local_ratio(grading_type, r);
 
     const std::vector<long double> exponents = make_exponents(n_cells, grading_type);
-    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
+    validate_grading_type(grading_type);
 
     const long double log_r = std::log(static_cast<long double>(r));
-    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
+    validate_domain(domain);
     return make_faces(domain, n_cells, exponents, log_r);
 }
 
@@ -300,13 +291,13 @@ std::vector<double> Make_Faces_With_Total_Ratio(const geometry::Domain1D& domain
                                                const double total_ratio)
 {
     const double& R = total_ratio;
-    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
-    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
+    validate_domain(domain);
+    validate_cell_count(n_cells);
     if (!std::isfinite(R) || R < 1.0) {
         throw std::invalid_argument(
             "1D total cell-width ratio must be finite and greater than or equal to 1");
     }
-    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
+    validate_grading_type(grading_type);
 
     if (grading_type == GradingType::Uniform) {
         if (R != 1.0) {
@@ -348,7 +339,7 @@ std::vector<double> Make_Faces_With_Total_Ratio(const geometry::Domain1D& domain
     const long double log_r =
         log_R / static_cast<long double>(max_exponent);
     const long double r = std::exp(log_r);
-    validate_grading_input(ValidationStage::DerivedRatio, domain, n_cells, grading_type, r, R > 1.0);
+    validate_derived_ratio(r, R > 1.0);
     const double result = static_cast<double>(r);
     return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, result);
 }
@@ -358,28 +349,23 @@ std::vector<double> Make_Faces_With_Min_Width(const geometry::Domain1D& domain,
                                               const GradingType grading_type,
                                               const double min_width)
 {
-    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
-    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
-    const long double length = static_cast<long double>(domain.End_Coord()) -
-                               static_cast<long double>(domain.Start_Coord());
-    const long double uniform_width = length / static_cast<long double>(n_cells);
+    validate_domain(domain);
+    validate_cell_count(n_cells);
+    const auto [length, uniform_width] = width_geometry(domain, n_cells);
     if (!std::isfinite(min_width) || min_width <= 0.0 ||
         static_cast<long double>(min_width) > uniform_width) {
         throw std::invalid_argument("1D minimum cell width must be finite, positive and no greater than the uniform width");
     }
-    if (n_cells >= std::vector<double>{}.max_size() ||
-        n_cells > std::vector<long double>{}.max_size()) {
-        throw std::length_error("1D grading cell count exceeds maximum vector size");
-    }
+    validate_vector_capacity(n_cells);
     const std::vector<long double> exponents = make_exponents(n_cells, grading_type);
-    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
-    if ((uniform_width - static_cast<long double>(min_width)) / uniform_width <= 1e-12L) {
+    validate_grading_type(grading_type);
+    if ((uniform_width - static_cast<long double>(min_width)) / uniform_width <= uniform_tolerance) {
         return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, 1.0);
     }
     if (*std::max_element(exponents.begin(), exponents.end()) == 0.0L) {
         throw std::invalid_argument("1D grading pattern cannot produce the requested minimum cell width");
     }
-    const double r = solve_growth_factor(exponents, length, min_width, domain, n_cells, grading_type);
+    const double r = solve_growth_factor(exponents, length, min_width);
     return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, r);
 }
 
@@ -388,24 +374,19 @@ std::vector<double> Make_Faces_With_Max_Width(const geometry::Domain1D& domain,
                                               const GradingType grading_type,
                                               const double max_width)
 {
-    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
-    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
-    if (n_cells >= std::vector<double>{}.max_size() ||
-        n_cells > std::vector<long double>{}.max_size()) {
-        throw std::length_error("1D grading cell count exceeds maximum vector size");
-    }
+    validate_domain(domain);
+    validate_cell_count(n_cells);
+    validate_vector_capacity(n_cells);
     std::vector<long double> exponents = make_exponents(n_cells, grading_type);
-    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
-    const long double length = static_cast<long double>(domain.End_Coord()) -
-                               static_cast<long double>(domain.Start_Coord());
-    const long double uniform_width = length / static_cast<long double>(n_cells);
+    validate_grading_type(grading_type);
+    const auto [length, uniform_width] = width_geometry(domain, n_cells);
     const long double requested_width = static_cast<long double>(max_width);
     if (!std::isfinite(max_width) || requested_width < uniform_width) {
         throw std::invalid_argument("1D maximum cell width must be finite and no less than the uniform width");
     }
     const long double max_exponent = *std::max_element(exponents.begin(), exponents.end());
     if (max_exponent == 0.0L) {
-        if ((requested_width - uniform_width) / uniform_width <= 1e-12L) {
+        if ((requested_width - uniform_width) / uniform_width <= uniform_tolerance) {
             return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, 1.0);
         }
         throw std::invalid_argument("1D grading pattern cannot produce the requested maximum cell width");
@@ -415,13 +396,13 @@ std::vector<double> Make_Faces_With_Max_Width(const geometry::Domain1D& domain,
     if (requested_width >= width_limit) {
         throw std::invalid_argument("1D maximum cell width must be below the limit for the grading pattern");
     }
-    if ((requested_width - uniform_width) / uniform_width <= 1e-12L) {
+    if ((requested_width - uniform_width) / uniform_width <= uniform_tolerance) {
         return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, 1.0);
     }
     for (long double& exponent : exponents) {
         exponent -= max_exponent;
     }
-    const double r = solve_growth_factor(exponents, length, max_width, domain, n_cells, grading_type, true);
+    const double r = solve_growth_factor(exponents, length, max_width, true);
     return Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, r);
 }
 
@@ -431,26 +412,23 @@ std::vector<double> Make_Faces_With_Min_Width_At(const geometry::Domain1D& domai
                                                  const double min_width,
                                                  const double anchor_fraction)
 {
-    validate_grading_input(ValidationStage::Domain, domain, n_cells, grading_type);
-    validate_grading_input(ValidationStage::CellCount, domain, n_cells, grading_type);
+    validate_domain(domain);
+    validate_cell_count(n_cells);
     if (!std::isfinite(anchor_fraction) || anchor_fraction < 0.0 || anchor_fraction > 1.0) {
         throw std::invalid_argument("1D grading anchor fraction must be finite and between 0 and 1");
     }
-    validate_grading_input(ValidationStage::Type, domain, n_cells, grading_type);
+    validate_grading_type(grading_type);
     if (grading_type == GradingType::BothEnds) {
         throw std::invalid_argument("1D anchored grading does not support BothEnds");
     }
-    const long double length = static_cast<long double>(domain.End_Coord()) -
-                               static_cast<long double>(domain.Start_Coord());
-    const long double uniform_width = length / static_cast<long double>(n_cells);
+    const auto [length, uniform_width] = width_geometry(domain, n_cells);
     if (!std::isfinite(min_width) || min_width <= 0.0 ||
         static_cast<long double>(min_width) > uniform_width) {
         throw std::invalid_argument("1D minimum cell width must be finite, positive and no greater than the uniform width");
     }
-    if (n_cells >= std::vector<double>{}.max_size() ||
-        n_cells > std::vector<long double>{}.max_size()) {
-        throw std::length_error("1D grading cell count exceeds maximum vector size");
-    }
+    validate_vector_capacity(n_cells);
+    // The anchor defines its own exponent profile, so the pattern-based
+    // wrapper does not apply; this entry point calls make_faces directly.
     const long double anchor = static_cast<long double>(anchor_fraction) *
                                static_cast<long double>(n_cells - 1U);
     std::vector<long double> exponents(n_cells);
@@ -461,49 +439,14 @@ std::vector<double> Make_Faces_With_Min_Width_At(const geometry::Domain1D& domai
     for (long double& exponent : exponents) {
         exponent -= minimum_exponent;
     }
-    if ((uniform_width - static_cast<long double>(min_width)) / uniform_width <= 1e-12L) {
+    if ((uniform_width - static_cast<long double>(min_width)) / uniform_width <= uniform_tolerance) {
         return make_faces(domain, n_cells, exponents, 0.0L);
     }
     if (*std::max_element(exponents.begin(), exponents.end()) == 0.0L) {
         throw std::invalid_argument("1D grading pattern cannot produce the requested minimum cell width");
     }
-    const double r = solve_growth_factor(exponents, length, min_width, domain, n_cells, grading_type);
+    const double r = solve_growth_factor(exponents, length, min_width);
     return make_faces(domain, n_cells, exponents, std::log(static_cast<long double>(r)));
 }
 
 }  // namespace cfd::mesh::grading
-
-
-/* =========================================================================
- * C++ LITERAL SUFFIXES QUICK REFERENCE GUIDE
- * =========================================================================
- * Code Notation    | Data Type          | Suffix Name          | Main Use Case
- * -------------------------------------------------------------------------
- * 2                | int                | (Default)            | Simple counters & standard integers
- * 2U / 2u          | unsigned int       | Unsigned             | Comparing with vector size/indices w/o warnings
- * 2L / 2l          | long int           | Long                 | Very large integers (64-bit)
- * 2ULL             | unsigned long long | Unsigned Long Long   | Maximum possible unsigned integer
- * 2.0              | double             | (Default)            | 99% of floating-point math & CFD
- * 2.0f / 2.0F      | float              | Float                | Graphics & CUDA programming (32-bit precision)
- * 2.0L             | long double        | Long Double          | Extended precision (80/128-bit) for sensitive math
- * ========================================================================= */
-
-/*
- * ====================================================================================
- *  APEX-FVM INTEGERS REFERENCE GUIDE (Integer Types, Modifiers & Size Aliases)
- * ====================================================================================
- *  Format: [Type / Modifier] -> Bytes | Approximate Range | CFD Use Case
- * ------------------------------------------------------------------------------------
- *  1. short               -> 2 Bytes | -32,768 to 32,767                 | Tiny local counters
- *  2. unsigned short      -> 2 Bytes | 0 to 65,535                       | Small positive IDs
- *  3. int                 -> 4 Bytes | -2B to +2B (~ -2.1e9 to +2.1e9)     | Standard loops, general vars
- *  4. unsigned int        -> 4 Bytes | 0 to 4.2B (~ 4.29e9)              | Standard cell/face IDs (> 0)
- *  5. long                -> 8 Bytes | -9E18 to +9E18 (on Linux 64-bit)  | Large scale counters
- *  6. unsigned long       -> 8 Bytes | 0 to 1.8E19 (on Linux 64-bit)     | Massive mesh indices
- *  7. long long           -> 8 Bytes | -9E18 to +9E18 (Guaranteed)       | Astronomical / Global IDs
- *  8. unsigned long long  -> 8 Bytes | 0 to 1.8E19 (Guaranteed)          | Ultimate non-negative scale
- * ------------------------------------------------------------------------------------
- *  SPECIAL SYSTEM ALIAS:
- *  9. std::size_t         -> 8 Bytes (on Linux 64-bit) | 0 to 1.8E19     | Container sizes & Loop indices (.size())
- * ====================================================================================
- */
