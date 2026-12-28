@@ -30,7 +30,7 @@ cmake --build build
 
 The current `Domain1D` interface uses `From_Start_And_Length` and `Set_End_Coord`, but `test_domain1d` and `test_uniform_mesh1d` still call their former names; those test targets need their call sites updated before they can compile.
 
-The current working tree deletes `include/cfd/mesh/mesh3d/uniform_fv_mesh3d.hpp`, but `src/mesh/mesh3d/uniform_fv_mesh3d.cpp` still includes it and is part of `cfd_toolkit`; the library build requires that mismatch to be resolved. The 2D mesh header is also deleted, although its corresponding source is empty.
+The 2D and 3D uniform mesh source placeholders are absent, but `CMakeLists.txt` still lists both paths; remove those stale source entries before building the library.
 
 The `Sf`, `Sf_Owner`, and `Sf_Neighbour` declarations describe internal faces only, while their implementations also accept boundary faces; resolve that contract mismatch before relying on boundary behavior.
 
