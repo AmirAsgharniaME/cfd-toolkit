@@ -127,7 +127,13 @@ $$
 
 It is not an independent state variable. Storing `(x₀, x₁)` is a minimal coordinate choice on the set of non-degenerate intervals: any two of `{x₀, x₁, L}` determine the third, so storing all three would require maintaining the relation `L = x₁ − x₀` as an extra invariant. Computing `L` from the endpoints satisfies that relation identically, at every moment.
 
-Note the distinction between two quantities: the **requested** length `L_req` that a caller supplies, and the **represented** length `L_rep = x₁ − x₀` that the stored endpoints actually span. They can differ ([Section 2.5](#25-represented-length-versus-requested-length)), and the class always reports the represented one.
+Note the distinction between the **requested** length `L_req` that a caller supplies and the **represented** length that the stored endpoints actually span:
+
+$$
+L_{\mathrm{rep}} = x_1 - x_0.
+$$
+
+They can differ ([Section 2.5](#25-represented-length-versus-requested-length)), and the class always reports the represented one.
 
 ## 2.4 Construction: three maps, one of them rounded
 
@@ -181,13 +187,35 @@ The round-to-nearest boundary between `x` and `next(x)` is half the gap. An incr
 
 The examples below assume IEEE-754 binary64 (`double`) with round-to-nearest, ties-to-even.
 
-**Rounding loses the increment (V2 violation).** For `x₀ = 1e16` the gap is `2`, so `1e16 + 1` lies exactly on the midpoint between `1e16` and `1e16 + 2`. Ties-to-even keeps the even significand, which is `1e16`, so `fl(x₀ + 1) = x₀` and the construction is rejected.
+**Rounding loses the increment (V2 violation).** For `x₀ = 1e16` the gap is `2`, so `1e16 + 1` lies exactly on the midpoint between `1e16` and `1e16 + 2`. Ties-to-even keeps the even significand, which is `1e16`:
 
-**Rounding inflates the length.** For `x₀ = 1e10` the gap is `1.9073486328125e-6`, half of it is `9.5367431640625e-7`. A request `L_req = 1e-6` is above that midpoint, so `x₁ = next(1e10)` and `L_rep = 1.9073486328125e-6`, roughly twice the request. A request `L_req = 5e-7` is below the midpoint, so the sum rounds back to `x₀` and the construction is rejected.
+$$
+\operatorname{fl}(x_0 + 1) = x_0.
+$$
+
+The construction is rejected.
+
+**Rounding inflates the length.** For `x₀ = 1e10` the gap is `1.9073486328125e-6`, half of it is `9.5367431640625e-7`. A request `L_req = 1e-6` is above that midpoint, giving:
+
+$$
+x_1 = \operatorname{next}(10^{10}), \qquad L_{\mathrm{rep}} = 1.9073486328125\times 10^{-6}.
+$$
+
+The represented length is roughly twice the request. A request `L_req = 5e-7` is below the midpoint, so the sum rounds back to `x₀` and the construction is rejected.
 
 **Rounding is deterministic, hence repeatable.** `1e16 + 3` lies halfway between `1e16 + 2` and `1e16 + 4`; the even significand is `1e16 + 4`, so `L_rep = 4.0` for a request of `3.0`. The same inputs reproduce the same result on every conforming platform, which is what makes exact equality ([Section 2.8](#28-equality)) meaningful.
 
-**Overflow of the difference (V3 violation).** `x₀ = −1e308`, `x₁ = +1e308`: both endpoints are finite, but `x₁ − x₀ = 2e308` exceeds the largest double and rounds to `+∞`, so the state is rejected even though V1 and V2 hold. Likewise a computed endpoint itself can overflow: `fl(1e308 + 1e308) = +∞`, rejected by V1.
+**Overflow of the difference (V3 violation).** Both endpoints below are finite, but their difference exceeds the largest double and rounds to `+∞`:
+
+$$
+x_0 = -10^{308}, \qquad x_1 = +10^{308}, \qquad x_1 - x_0 = 2\times10^{308}.
+$$
+
+The state is rejected even though V1 and V2 hold. Likewise a computed endpoint itself can overflow and be rejected by V1:
+
+$$
+\operatorname{fl}(10^{308} + 10^{308}) = +\infty.
+$$
 
 Two further facts about the binary64 format are used by the diagnostics ([Section 3.5](#35-validation)):
 
@@ -210,7 +238,13 @@ Special values are handled by the comparison rules of IEEE-754, not by special-c
 
 ## 2.7 Mutation as partial maps, and the strong guarantee
 
-The valid-state set is `S = {(x₀, x₁) : V1 ∧ V2 ∧ V3}`. Each mutator is a **partial** map on `S`:
+The valid-state set is:
+
+$$
+S = \{(x_0, x_1) : V1 \land V2 \land V3\}.
+$$
+
+Each mutator is a **partial** map on `S`:
 
 $$
 \begin{aligned}

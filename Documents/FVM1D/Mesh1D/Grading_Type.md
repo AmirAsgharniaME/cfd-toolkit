@@ -79,7 +79,14 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 
 ## 2.2 Formalisation of a cell-width distribution
 
-Let the domain be $\Omega = [x_0, x_1]$, let it be partitioned by the faces $x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}$ with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N} = x_1$, and index $N$ cells by $p = 0, \dots, N-1$ from the start boundary to the end boundary. The cell widths are
+Let the domain be partitioned by faces, with $N$ cells indexed from the start boundary to the end boundary:
+
+$$
+\Omega = [x_0, x_1], \qquad x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}, \qquad
+x^{\mathrm{face}}_{0} = x_0, \quad x^{\mathrm{face}}_{N} = x_1, \quad p = 0, \dots, N-1.
+$$
+
+The cell widths are
 
 $$Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .$$
 
@@ -105,7 +112,13 @@ The symmetry in the last two rows is an involution on the index set,
 
 $$\sigma(p) = N - 1 - p, \qquad \sigma \circ \sigma = \mathrm{id},$$
 
-and the condition is the invariance of $Δx$ under it, $Δx \circ \sigma = Δx$. For $N$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
+and the condition is the invariance of $Δx$ under it:
+
+$$
+Δx \circ \sigma = Δx.
+$$
+
+For $N$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
 
 ## 2.4 Invariants
 
@@ -125,8 +138,23 @@ An element $g \in \mathcal{G}$ determines the *order* of the widths but not thei
 
 1. **The ratio.** For a geometric width progression,
    $$Δx_p = Δx_{\min} r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^S,$$
-   where $r=1$ produces equal widths and $S$ is the largest exponent in the selected pattern. For `Forward` and `Backward`, $S=N-1$; for `BothEnds` and `Center`, $S=\lfloor (N-1)/2\rfloor$. The type does not choose either $R$ or $r$. The grading interface accepts either ratio directly; see [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) for the exponent and conversion rules. Choosing the contrast is a separate decision made by the consumer, from the physics of the layer to be resolved ([Section 1.3](#13-the-five-physical-situations)).
-2. **The transformation family.** Whether $Δx_p$ is geometric, or follows a stretched coordinate such as $x = L\,\tanh(\eta)/\tanh(1)$, is not fixed; the classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
+   where $r=1$ produces equal widths and $S$ is the largest exponent in the selected pattern:
+
+   $$
+   S = \begin{cases}
+   N-1, & \text{Forward and Backward}, \\
+   \lfloor (N-1)/2\rfloor, & \text{BothEnds and Center}.
+   \end{cases}
+   $$
+
+   The type does not choose either $R$ or $r$. The grading interface accepts either ratio directly; see [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) for the exponent and conversion rules. Choosing the contrast is a separate decision made by the consumer, from the physics of the layer to be resolved ([Section 1.3](#13-the-five-physical-situations)).
+2. **The transformation family.** Whether $Δx_p$ is geometric or follows a stretched coordinate is not fixed. An example of the latter is:
+
+   $$
+   x = L\,\tanh(\eta)/\tanh(1).
+   $$
+
+   The classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
 3. **The $N$.** Unconstrained by the pattern.
 4. **The ratio convention for the symmetric classes.** For `BothEnds` and `Center` the progression is mirrored, so the ratio applies from the boundary to the centre; how that is expressed in terms of a single parameter is the consumer's convention.
 
@@ -138,7 +166,13 @@ The enumerators have no numerical content. Their underlying values (0–4) recor
 
 ## 2.7 Representation count
 
-Five values need $\lceil \log_2 5 \rceil = 3$ bits; the smallest standard unsigned type, `std::uint8_t`, provides eight. The representation therefore holds 256 values, of which 5 are enumerators and 251 are unnamed ([Section 3.7](#37-relationships-to-other-components)). The choice of one byte is an implementation decision discussed at [Section 3.4](#34-underlying-type-stduint8_t).
+Five values need this many bits:
+
+$$
+\lceil \log_2 5 \rceil = 3.
+$$
+
+The smallest standard unsigned type, `std::uint8_t`, provides eight. The representation therefore holds 256 values, of which 5 are enumerators and 251 are unnamed ([Section 3.7](#37-relationships-to-other-components)). The choice of one byte is an implementation decision discussed at [Section 3.4](#34-underlying-type-stduint8_t).
 
 ---
 

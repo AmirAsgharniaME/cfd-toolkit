@@ -184,6 +184,7 @@ Omit the rows a document does not use; add its own symbols (anchor fraction, exp
 - Plain declarative present tense. Third person: "the class", "the code", "the module". No first person, no hype, no filler ("obviously", "simply", "powerful").
 - Assume the reader knows CFD and C++ but not this code. Never explain Navier–Stokes or what a mesh is; do explain the link between the physics and this code.
 - Tables for any enumeration of three or more items. Display math `$$…$$`, inline math `$…$`.
+- Place formulas on separate lines or in dedicated sections using display math, rather than embedding them in paragraphs. Short symbol references may remain inline when they aid readability.
 - Markdown numbered headings `# 1.`, `## 2.5.`, etc. Consistent heading numbering throughout.
 - Be explicit about what is *not* stored, *not* validated, *not* allowed, and why.
 - Every claim must be traceable to the source files or to IEEE-754 / standard floating-point facts.
@@ -202,5 +203,6 @@ Omit the rows a document does not use; add its own symbols (anchor fraction, exp
 - [ ] Exact error strings and code snippets match the source verbatim; declared omissions are stated.
 - [ ] No API, message, or behaviour invented.
 - [ ] Floating-point claims are numerically correct; examples state the true result.
+- [ ] Formulas appear on separate lines or in dedicated sections for readability.
 - [ ] Guarantees-after-success table, design-decisions table, pitfalls-with-best-practices, and usage examples present.
 - [ ] If the module has no state, that is stated; if a previous revision differs from the code, the old value is labelled and the correction given.

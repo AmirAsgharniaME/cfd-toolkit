@@ -170,7 +170,13 @@ $$
 (x_0,x_1) = \bigcup_{p=0}^{N-1} (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1}), \qquad (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\cap(x^{\mathrm{face}}_{q},x^{\mathrm{face}}_{q+1})=\varnothing \quad (p\ne q).
 $$
 
-The boundary of the mesh consists of $x^{\mathrm{face}}_{0}=x_0$ and $x^{\mathrm{face}}_{N}=x_1$. Interior faces $x^{\mathrm{face}}_{1},\dots,x^{\mathrm{face}}_{N-1}$ are shared by adjacent cells.
+The boundary of the mesh consists of the two end faces:
+
+$$
+x^{\mathrm{face}}_{0}=x_0, \qquad x^{\mathrm{face}}_{N}=x_1.
+$$
+
+Interior faces $x^{\mathrm{face}}_{1},\dots,x^{\mathrm{face}}_{N-1}$ are shared by adjacent cells.
 
 ## 2.2 Stored state and derived quantities
 
@@ -367,7 +373,16 @@ $$
 D_{\mathrm{OF}}(f)=D(\operatorname{owner}(f),f).
 $$
 
-At $f=0$ it is $x^{\mathrm{cell}}_{0}-x^{\mathrm{face}}_{0}$; at an internal face it is $x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}$; at $f=N$ it is $x^{\mathrm{face}}_{N}-x^{\mathrm{cell}}_{N-1}$.
+For the two boundary faces and the internal faces, respectively, this gives:
+
+$$
+D_{\mathrm{OF}}(f)=
+\begin{cases}
+x^{\mathrm{cell}}_{0}-x^{\mathrm{face}}_{0}, & f=0, \\
+x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}, & 1\le f<N, \\
+x^{\mathrm{face}}_{N}-x^{\mathrm{cell}}_{N-1}, & f=N.
+\end{cases}
+$$
 
 The neighbour-face distance is defined only for an internal face:
 
@@ -1079,7 +1094,13 @@ The perspective helpers are
 }
 ```
 
-These implement $S_f^{\mathrm{owner}}=S_f$ and $S_f^{\mathrm{neighbour}}=-S_f$ in [Section 2.8](#28-unit-direction-and-signed-surface-vectors). Neither helper contains a separate internal-face check. Consequently both accept boundaries through `Sf()`, contrary to their header comments describing internal use and boundary rejection. At an internal face, their values are opposite; at either boundary, the neighbour helper returns the negation of the outward boundary vector even though the face has no neighbour.
+These implement the relations in [Section 2.8](#28-unit-direction-and-signed-surface-vectors):
+
+$$
+S_f^{\mathrm{owner}}=S_f, \qquad S_f^{\mathrm{neighbour}}=-S_f.
+$$
+
+Neither helper contains a separate internal-face check. Consequently both accept boundaries through `Sf()`, contrary to their header comments describing internal use and boundary rejection. At an internal face, their values are opposite; at either boundary, the neighbour helper returns the negation of the outward boundary vector even though the face has no neighbour.
 
 ## 3.13 Copy and move construction
 
