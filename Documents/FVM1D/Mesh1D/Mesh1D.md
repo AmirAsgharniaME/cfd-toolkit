@@ -164,11 +164,14 @@ $$
 
 The notation agrees with the preceding documents: $R$ is the largest-to-smallest width ratio, $r$ is the exponent-step growth factor, $e_p$ is the cell exponent and $S$ is the exponent span, distinct from the face surface vector $S_f$. Those quantities determine the faces during graded construction; they are not stored in the mesh.
 
-The set of cell interiors partitions the open domain,
+The cell interiors are pairwise disjoint. Together with the internal faces,
+they cover the open domain:
 
 $$
-(x_0,x_1) = \bigcup_{p=0}^{N-1} (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1}), \qquad (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\cap(x^{\mathrm{face}}_{q},x^{\mathrm{face}}_{q+1})=\varnothing \quad (p\ne q).
+(x_0,x_1) = \left(\bigcup_{p=0}^{N-1} (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\right) \cup \{x^{\mathrm{face}}_1,\dots,x^{\mathrm{face}}_{N-1}\}, \qquad (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\cap(x^{\mathrm{face}}_{q},x^{\mathrm{face}}_{q+1})=\varnothing \quad (p\ne q).
 $$
+
+The previous revision equated the open domain with the union of cell interiors alone; that omitted the internal faces.
 
 The boundary of the mesh consists of the two end faces:
 
@@ -390,7 +393,7 @@ $$
 D_{\mathrm{NF}}(f)=D(f,f)=x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f},\qquad 1\le f<N.
 $$
 
-The total owner-neighbour distance is
+In exact arithmetic, the total owner-neighbour distance is
 
 $$
 d_{\mathrm{ON}}(f)=D_{\mathrm{OF}}(f)+D_{\mathrm{NF}}(f)
@@ -398,7 +401,7 @@ d_{\mathrm{ON}}(f)=D_{\mathrm{OF}}(f)+D_{\mathrm{NF}}(f)
 \qquad 1\le f<N.
 $$
 
-It is therefore the represented distance between the two adjacent cell centres, independent of the face position between them. A boundary face has no neighbour and is outside the domain of $D_{\mathrm{NF}}$ and $d_{\mathrm{ON}}$.
+In exact arithmetic this is the distance between the two adjacent cell centres, independent of the face position. The implementation subtracts each centre from the face and adds the results in `double`; rounding can make that result differ from a direct centre-to-centre subtraction. The previous revision described the two represented results as equal without this qualification. A boundary face has no neighbour and is outside the domain of $D_{\mathrm{NF}}$ and $d_{\mathrm{ON}}$.
 
 ## 2.8 Unit direction and signed surface vectors
 
@@ -468,7 +471,7 @@ The moved-from state is not wholly empty in the physical sense of storage: it re
 
 ## 2.10 Detail printing
 
-Detail printing emits the start and end coordinates, counts, and a table containing each cell's face $p$ coordinate, centre, face $p+1$ coordinate and volume. It does not change the mesh. Coordinates and centres are formatted in fixed notation with six digits after the decimal point; volumes are formatted in scientific notation with six digits after the decimal point. Stream formatting flags and precision are restored after the table. The mesh rejects printing when its face sequence is empty, which identifies the ordinary moved-from state.
+Detail printing emits the start and end coordinates, counts, and a table containing each cell's face $p$ coordinate, centre, face $p+1$ coordinate and volume. It does not change the mesh. Coordinates and centres are formatted in fixed notation with six digits after the decimal point; volumes are formatted in scientific notation with six digits after the decimal point. Stream formatting flags and precision are restored after the table on normal completion. If stream output throws, restoration is not guaranteed. The previous revision stated restoration without that qualification. The mesh rejects printing when its face sequence is empty, which identifies the ordinary moved-from state.
 
 ---
 
@@ -815,7 +818,7 @@ The three non-owning views are
 
 Each returns a view over its stored vector without copying, implementing the sequence access of [Section 2.6](#26-indexed-geometry-and-non-owning-views). The views are `const`, so they do not permit mutation through the returned span. They are `noexcept` because constructing a span from a vector does not throw.
 
-These views do not expose `face_areas_`. Areas are queried by index through `Face_Area()`. The spans remain tied to the mesh's storage: they are valid only while the referenced mesh remains alive and is not moved.
+These views do not expose `face_areas_`. Areas are queried by index through `Face_Area()`. The spans refer to the vectors' elements and do not own them. Moving a mesh transfers the face, centre and volume storage to the destination, so existing spans refer to elements now owned by that destination and must not outlive it. The previous revision stated that moving the source invalidates these spans; the vector swaps transfer their element storage instead.
 
 The indexed queries are
 
@@ -1136,7 +1139,7 @@ The constructor swaps the face, centre and volume vectors. It does not swap `fac
 
 This is the implementation defect described in [Section 2.9](#29-copy-and-move-states). `N_Cells()` and `N_Faces()` report the transferred counts on the destination and zero on the source, while `Face_Area()` on the destination reaches `face_areas_.at(f)` with an empty vector. The source retains an area vector whose size no longer agrees with its reported zero faces. Copy construction does not have this defect.
 
-Both assignment operators are deleted. A mesh may be constructed by copy or move, but an existing mesh cannot be rebound to another mesh's storage. This supports the lifetime rule in [Section 1.5](#15-a-snapshot-with-stable-query-relationships): components may hold a mesh reference or a span into its vectors for the mesh object's lifetime without assignment silently changing the referenced data.
+Both assignment operators are deleted. A mesh may be constructed by copy or move, but an existing mesh cannot be rebound to another mesh's storage. Assignment therefore cannot silently replace referenced data. A move transfers the storage behind existing spans to the destination, so its lifetime governs those spans; a reference to the source mesh still refers to the moved-from object ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 3.9](#39-span-views-and-indexed-geometry-queries)). The previous revision described span lifetime solely in terms of the source mesh object's lifetime, which does not account for a move.
 
 The destructor is defaulted and destroys all four vectors normally.
 
@@ -1175,7 +1178,7 @@ void FvMesh1D::Print_Details(std::ostream& output) const
 }
 ```
 
-The function records the stream's formatting flags and precision before changing them and restores both at the end. Coordinates and centres use `std::fixed` with precision six; each volume switches to `std::scientific` with precision six. `std::setw(4)` and `std::setw(14)` set field widths for the following insertion only, implementing the column layout described in [Section 2.10](#210-detail-printing).
+The function records the stream's formatting flags and precision before changing them and restores both at the end on normal completion. An exception during output bypasses those final restoration calls. Coordinates and centres use `std::fixed` with precision six; each volume switches to `std::scientific` with precision six. `std::setw(4)` and `std::setw(14)` set field widths for the following insertion only, implementing the column layout described in [Section 2.10](#210-detail-printing).
 
 The empty-face check throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. On a current moved-to mesh the face sequence is present, so printing succeeds without accessing the missing area vector.
 

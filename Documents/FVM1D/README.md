@@ -10,8 +10,14 @@ This directory describes the one-dimensional finite-volume modelling path from a
 
 2. **[Grading_Type.md](Mesh1D/Grading_Type.md)** — Where should the cells be small? `GradingType` names the cell-width distribution pattern, from `Uniform` to patterns concentrated at a boundary, both boundaries, or the center. It supplies a pattern to `Grading1D`; it does not itself specify a ratio or generate face coordinates.
 
-3. **[Grading1D.md](Mesh1D/Grading1D.md)** — How do the interval and grading pattern become face coordinates? The document explains ratio conversion and the generation of an ordered face sequence, including the constraints on the faces and cell centres. It hands those coordinates to `FvMesh1D`; it also distinguishes the total width ratio `R` from the per-step growth factor `r` accepted by the graded mesh constructor.
+3. **[Grading1D.md](Mesh1D/Grading1D.md)** — How do the interval and grading pattern become face coordinates? The document explains ratio and width-based face generation, including constraints on the resulting geometry. It distinguishes the total width ratio `R` from the per-step growth factor `r`: the graded mesh constructor delegates to the local-ratio function and accepts `r` directly.
 
-4. **[Mesh1D.md](Mesh1D/Mesh1D.md)** — How do those faces become a finite-volume mesh? `FvMesh1D` combines the domain and face coordinates with cell centres, volumes, unit face areas, owner-neighbour topology and directed face geometry. It supplies the geometry and connectivity used by finite-volume operations.
+4. **[Mesh1D.md](Mesh1D/Mesh1D.md)** — How do those faces become a finite-volume mesh? `FvMesh1D` constructs uniform or graded faces from a domain and builds cell centres, volumes, unit face areas, owner-neighbour topology and directed face geometry. It supplies the geometry and connectivity used by finite-volume operations.
+
+## Current implementation notes
+
+- The graded constructor takes a local ratio, despite the end-to-start ratio description in its header comment. See [graded construction](Mesh1D/Mesh1D.md#232-graded-construction).
+- `Sf()` and its owner and neighbour helpers accept boundary faces in the implementation, although their header comments describe boundary rejection. A boundary face has no neighbour. See [signed surface vectors](Mesh1D/Mesh1D.md#312-signed-surface-vectors).
+- The current move constructor does not transfer face areas, so area and surface-vector queries on a moved-to mesh fail. Keep meshes stationary while fields or matrices reference them. See [copy and move states](Mesh1D/Mesh1D.md#29-copy-and-move-states).
 
 Together, these documents move from the region being modelled to the placement of resolution and then to the geometric and topological data of the mesh. Their Physics, Mathematics and C++ implementation layers connect each stage's purpose and constraints to its implementation.
