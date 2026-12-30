@@ -45,8 +45,8 @@ int main()
     properties[1] = 6.0;
     cfd::fv_matrix::FvMatrix1D matrix(mesh);
     cfd::fvm::Laplacian(properties, matrix);
-    const double expected = 1.0 / (mesh.Distance_Owner_face(1) / 2.0 +
-                                    mesh.Distance_Neighbour_face(1) / 6.0);
+    const double expected = 1.0 / (mesh.d_OF(1) / 2.0 +
+                                    mesh.d_NF(1) / 6.0);
     check(matrix.a_P(0), expected);
     check(matrix.a_E(0), -expected);
     check(matrix.a_W(1), -expected);

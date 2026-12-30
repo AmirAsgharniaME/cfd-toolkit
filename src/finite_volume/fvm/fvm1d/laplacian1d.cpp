@@ -61,8 +61,8 @@ for (mesh::FaceId f = 1; f < n_face - 1; ++f)
     const mesh::CellId neighbour = *mesh.Neighbour(f);
 
     // Positive distances from each incident cell centre to this face.
-    const double d_owner     = mesh.Distance_Owner_face(f);
-    const double d_neighbour = mesh.Distance_Neighbour_face(f);
+    const double d_owner     = mesh.d_OF(f);
+    const double d_neighbour = mesh.d_NF(f);
 
     // Face diffusivity by harmonic (distance-weighted) interpolation
     const double gamma_face =

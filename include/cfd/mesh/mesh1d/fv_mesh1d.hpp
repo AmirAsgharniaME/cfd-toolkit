@@ -212,13 +212,15 @@ public:
 
     // --- FVM stencil distance metrics ---
 
-    /// Distance between the owner cell center and face f, including boundaries.
+    /// Distance from the owner cell center to the center of face f.
+    /// Valid for internal and boundary faces.
     /// Throws std::out_of_range for an invalid face.
-    [[nodiscard]] double Distance_Owner_face(FaceId f) const;
+    [[nodiscard]] double d_OF(FaceId f) const;
 
-    /// Distance between face f and the neighbour cell center.
-    /// Throws std::out_of_range for boundary or invalid faces.
-    [[nodiscard]] double Distance_Neighbour_face(FaceId f) const;
+    /// Distance from the neighbour cell center to the center of face f.
+    /// Valid for internal faces only.
+    /// Throws std::out_of_range for a boundary or invalid face.
+    [[nodiscard]] double d_NF(FaceId f) const;
 
     /// Distance between the owner and neighbour cell centers for an internal face.
     /// Throws std::out_of_range for boundary or invalid faces.

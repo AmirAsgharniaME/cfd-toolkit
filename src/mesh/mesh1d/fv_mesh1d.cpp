@@ -172,11 +172,11 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
                          : Face_Coord(f) - Cell_Center_Coord(p);
 }
 
-[[nodiscard]] double FvMesh1D::Distance_Owner_face(FaceId f) const
+[[nodiscard]] double FvMesh1D::d_OF(FaceId f) const
 {
     return Cell_Face_Distance(Owner(f), f);
 }
-[[nodiscard]] double FvMesh1D::Distance_Neighbour_face(FaceId f) const
+[[nodiscard]] double FvMesh1D::d_NF(FaceId f) const
 {
     if (f == 0 || f >= N_Cells())
         throw std::out_of_range("FvMesh1D: face is not internal.");
@@ -186,7 +186,7 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
 
 [[nodiscard]] double FvMesh1D::d_ON(FaceId f) const
 {
-    return Distance_Owner_face(f) + Distance_Neighbour_face(f);
+    return d_OF(f) + d_NF(f);
 }
 
 [[nodiscard]] double FvMesh1D::Sf(FaceId f) const

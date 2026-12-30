@@ -73,7 +73,7 @@ BoundaryAssemblyContext1D BoundaryCondition1D::Prepare_Assembly(
                                     " diffusion coefficient must be finite and nonnegative");
     }
 
-    const double owner_face_distance = mesh.Distance_Owner_face(face_id);
+    const double owner_face_distance = mesh.d_OF(face_id);
     if (!std::isfinite(owner_face_distance) || !(owner_face_distance > 0.0))
     {
         throw std::invalid_argument(condition +

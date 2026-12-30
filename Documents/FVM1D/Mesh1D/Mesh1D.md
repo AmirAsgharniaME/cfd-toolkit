@@ -370,16 +370,16 @@ $$
 
 Both quantities are positive for a valid cell. The implementation validates incidence before selecting the formula.
 
-The owner-face distance is defined for every valid face:
+Let $O$, $N$ and $F$ denote the owner centre, neighbour centre and face centre, respectively; lowercase $f$ is the face index. The owner-face distance is defined for every valid face:
 
 $$
-D_{\mathrm{OF}}(f)=D(O(f),f).
+d_{OF}(f)=D(O(f),f).
 $$
 
 For the two boundary faces and the internal faces, respectively, this gives:
 
 $$
-D_{\mathrm{OF}}(f)=
+d_{OF}(f)=
 \begin{cases}
 x^{\mathrm{cell}}_{0}-x^{\mathrm{face}}_{0}, & f=0, \\
 x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}, & 1\le f<N_c, \\
@@ -390,18 +390,18 @@ $$
 The neighbour-face distance is defined only for an internal face:
 
 $$
-D_{\mathrm{NF}}(f)=D(N(f),f)=x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f},\qquad 1\le f<N_c.
+d_{NF}(f)=D(N(f),f)=x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f},\qquad 1\le f<N_c.
 $$
 
 In exact arithmetic, the total owner-neighbour distance is
 
 $$
-d_{\mathrm{ON}}(f)=D_{\mathrm{OF}}(f)+D_{\mathrm{NF}}(f)
+d_{\mathrm{ON}}(f)=d_{OF}(f)+d_{NF}(f)
 =x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}+x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f}=x^{\mathrm{cell}}_{f}-x^{\mathrm{cell}}_{f-1},
 \qquad 1\le f<N_c.
 $$
 
-In exact arithmetic this is the distance between the two adjacent cell centres, independent of the face position. The implementation subtracts each centre from the face and adds the results in `double`; rounding can make that result differ from a direct centre-to-centre subtraction. The previous revision described the two represented results as equal without this qualification. A boundary face has no neighbour and is outside the domain of $D_{\mathrm{NF}}$ and $d_{\mathrm{ON}}$.
+In exact arithmetic this is the distance between the two adjacent cell centres, independent of the face position. The implementation subtracts each centre from the face and adds the results in `double`; rounding can make that result differ from a direct centre-to-centre subtraction. The previous revision described the two represented results as equal without this qualification. A boundary face has no neighbour and is outside the domain of $d_{NF}$ and $d_{\mathrm{ON}}$.
 
 ## 2.8 Unit direction and signed surface vectors
 
@@ -517,9 +517,9 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $Δx_c$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
 | `Cell_Faces(p)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{c,c+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
 | `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(c,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects the difference for face $c$ or $c+1$ |
-| `Distance_Owner_face(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner(f)` |
-| `Distance_Neighbour_face(f)` | neighbour-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{NF}}(f)$ ([Section 2.7](#27-distances)) | internal-face check, then incidence query |
-| `d_ON(f)` | owner-to-neighbour centre distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ ([Section 2.7](#27-distances)) | sum of the two centre-face distances |
+| `d_OF(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{OF}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner(f)` |
+| `d_NF(f)` | neighbour-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{NF}(f)$ ([Section 2.7](#27-distances)) | internal-face check, then incidence query |
+| `d_ON(f)` | owner-to-neighbour centre distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{OF}+d_{NF}$ ([Section 2.7](#27-distances)) | sum of the two centre-face distances |
 | `Sf(f)` | signed directed face area ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | boundary signs and checked internal orientation |
 | `Sf_Owner(f)` | surface vector from owner side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{owner}}$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | delegates to `Sf(f)` |
 | `Sf_Neighbour(f)` | surface vector from neighbour side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{neighbour}}=-S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | negates `Sf(f)` |
@@ -887,12 +887,12 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
 The owner and neighbour distances are
 
 ```cpp
-[[nodiscard]] double FvMesh1D::Distance_Owner_face(FaceId f) const
+[[nodiscard]] double FvMesh1D::d_OF(FaceId f) const
 {
     return Cell_Face_Distance(Owner(f), f);
 }
 
-[[nodiscard]] double FvMesh1D::Distance_Neighbour_face(FaceId f) const
+[[nodiscard]] double FvMesh1D::d_NF(FaceId f) const
 {
     if (f == 0 || f >= N_Cells())
         throw std::out_of_range("FvMesh1D: face is not internal.");
@@ -902,15 +902,15 @@ The owner and neighbour distances are
 
 [[nodiscard]] double FvMesh1D::d_ON(FaceId f) const
 {
-    return Distance_Owner_face(f) + Distance_Neighbour_face(f);
+    return d_OF(f) + d_NF(f);
 }
 ```
 
-`Distance_Owner_face()` implements $D_{\mathrm{OF}}$ for every valid face by asking the owner cell for its incident-face distance. `Owner()` supplies the invalid-face diagnostic if needed. Boundaries are included because every boundary face has an owner.
+`d_OF()` implements $d_{OF}$ for every valid face by asking the owner cell for its incident-face distance. `Owner()` supplies the invalid-face diagnostic if needed. Boundaries are included because every boundary face has an owner.
 
-`Distance_Neighbour_face()` implements $D_{\mathrm{NF}}$ only on $1\le f<N_c$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour()`, which is known to hold a cell because the face is internal.
+`d_NF()` implements $d_{NF}$ only on $1\le f<N_c$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour()`, which is known to hold a cell because the face is internal.
 
-`d_ON()` implements the sum $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ from [Section 2.7](#27-distances). Its internal-face restriction comes from `Distance_Neighbour_face()`, so a boundary call throws that function's diagnostic rather than adding an independent check.
+`d_ON()` implements the sum $d_{OF}+d_{NF}$ from [Section 2.7](#27-distances). Its internal-face restriction comes from `d_NF()`, so a boundary call throws that function's diagnostic rather than adding an independent check.
 
 ## 3.11 Internal unit direction
 
@@ -1209,7 +1209,7 @@ The source-defined diagnostics are:
 | `Face_Area()` | `std::out_of_range` | `"Invalid face index in Face_Area query"` |
 | `Cell_Faces()` | `std::out_of_range` | `"FvMesh1D: cell index out of range."` |
 | `Cell_Face_Distance()` for a non-incident face | `std::out_of_range` | `"FvMesh1D: face is not incident to cell."` |
-| `Distance_Neighbour_face()` for a boundary face | `std::out_of_range` | `"FvMesh1D: face is not internal."` |
+| `d_NF()` for a boundary face | `std::out_of_range` | `"FvMesh1D: face is not internal."` |
 | `e_ON()` for a boundary face | `std::out_of_range` | `"FvMesh1D::e_ON: face is not internal."` |
 | `e_ON()` for unordered centres | `std::logic_error` | `"FvMesh1D::e_ON: invalid mesh ordering—neighbour cell center must be strictly greater than owner cell center"` |
 | `Sf()` beyond the last face | `std::out_of_range` | `"FvMesh1D::Sf: face index out of range"` |
@@ -1222,7 +1222,7 @@ standard library supplies `what()`; this source does not define that text.
 move-constructed destination can therefore pass the face-count check and then
 throw from `std::vector::at()` because its area vector is empty ([Section 2.9](#29-copy-and-move-states)).
 
-`Distance_Owner_face()` delegates to `Owner()` and
+`d_OF()` delegates to `Owner()` and
 `Cell_Face_Distance()`. `d_ON()` delegates to both face-distance operations,
 so an invalid face reaches the owner error first and a boundary face reaches
 the neighbour error after the owner distance succeeds. `Sf_Owner()` and
@@ -1477,9 +1477,9 @@ int main()
                 std::cout << ", neighbour " << *neighbour
                           << ", e_ON " << mesh.e_ON(f)
                           << ", owner distance "
-                          << mesh.Distance_Owner_face(f)
+                          << mesh.d_OF(f)
                           << ", neighbour distance "
-                          << mesh.Distance_Neighbour_face(f)
+                          << mesh.d_NF(f)
                           << ", d_ON " << mesh.d_ON(f)
                           << ", owner surface " << mesh.Sf_Owner(f)
                           << ", neighbour surface "
@@ -1781,8 +1781,8 @@ int main() {
               << "  Owner cell: " << mesh.Owner(f) << "\n";
     if (auto nb = mesh.Neighbour(f)) {
         std::cout << "  Neighbour cell: " << *nb << "\n";
-        std::cout << "  Distance owner-face: " << mesh.Distance_Owner_face(f) << "\n";
-        std::cout << "  Distance neighbour-face: " << mesh.Distance_Neighbour_face(f) << "\n";
+        std::cout << "  Distance owner-face: " << mesh.d_OF(f) << "\n";
+        std::cout << "  Distance neighbour-face: " << mesh.d_NF(f) << "\n";
         std::cout << "  Distance owner-neighbour (d_ON): " << mesh.d_ON(f) << "\n";
         std::cout << "  Unit normal (e_ON): " << mesh.e_ON(f) << "\n";
         std::cout << "  Surface vector (Sf): " << mesh.Sf(f) << "\n";

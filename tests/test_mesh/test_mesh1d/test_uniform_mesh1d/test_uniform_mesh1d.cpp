@@ -93,15 +93,15 @@ void check_contracts()
         const auto neighbour = mesh.Neighbour(f);
         require(owner == (f == 0 ? 0 : f - 1), "Incorrect face owner");
         require(mesh.Sf_Owner(f) == (f == 0 ? -1.0 : 1.0) &&
-                mesh.Distance_Owner_face(f) == mesh.Cell_Face_Distance(owner, f),
+                mesh.d_OF(f) == mesh.Cell_Face_Distance(owner, f),
                 "Incorrect owner orientation");
         if (f > 0 && f < mesh.N_Cells())
         {
             require(neighbour && *neighbour == f &&
                     mesh.Sf_Neighbour(f) == -mesh.Sf_Owner(f) &&
                     mesh.e_ON(f) == 1.0 &&
-                    mesh.Distance_Neighbour_face(f) == mesh.Cell_Face_Distance(*neighbour, f) &&
-                    mesh.d_ON(f) == mesh.Distance_Owner_face(f) + mesh.Distance_Neighbour_face(f),
+                    mesh.d_NF(f) == mesh.Cell_Face_Distance(*neighbour, f) &&
+                    mesh.d_ON(f) == mesh.d_OF(f) + mesh.d_NF(f),
                     "Incorrect neighbour orientation");
         }
         else require(!neighbour, "Boundary face has a neighbour");
@@ -113,10 +113,10 @@ void check_contracts()
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(0); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(4); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(5); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Distance_Owner_face(5); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Distance_Neighbour_face(0); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Distance_Neighbour_face(4); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Distance_Neighbour_face(5); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_OF(5); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_NF(0); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_NF(4); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_NF(5); });
 
     const FvMesh1D one(Domain1D(0.0, 1.0), 1);
     require(one.Owner(0) == 0 && one.Owner(1) == 0 &&
@@ -124,10 +124,10 @@ void check_contracts()
             one.Cell_Faces(0)[0] == 0 && one.Cell_Faces(0)[1] == 1 &&
             one.Cell_Face_Distance(0, 0) == 0.5 && one.Cell_Face_Distance(0, 1) == 0.5 &&
             one.Sf_Owner(0) == -1.0 && one.Sf_Owner(1) == 1.0 &&
-            one.Distance_Owner_face(0) == 0.5 && one.Distance_Owner_face(1) == 0.5,
+            one.d_OF(0) == 0.5 && one.d_OF(1) == 0.5,
             "Single cell topology is incorrect");
     require_exception<std::out_of_range>([&] { (void)one.e_ON(0); });
-    require_exception<std::out_of_range>([&] { (void)one.Distance_Neighbour_face(1); });
+    require_exception<std::out_of_range>([&] { (void)one.d_NF(1); });
     const cfd::boundary::NeumannBoundary1D left_gradient(
         "left", cfd::boundary::BoundarySide1D::Start, 2.0);
     const cfd::boundary::NeumannBoundary1D right_gradient(
@@ -327,8 +327,8 @@ void check_contracts()
     cfd::fv_matrix::FvMatrix1D one_system(one);
     cfd::fvm::Laplacian(one_gamma, one_system);
     require(one.Owner(0) == 0 && one.Owner(one.N_Cells()) == 0 &&
-                one.Distance_Owner_face(0) == 0.5 &&
-                one.Distance_Owner_face(one.N_Cells()) == 0.5 &&
+                one.d_OF(0) == 0.5 &&
+                one.d_OF(one.N_Cells()) == 0.5 &&
                 one.Face_Area(0) == 1.0 && one.Face_Area(one.N_Cells()) == 1.0,
             "Boundary geometry accessors must be valid on both faces of a single-cell mesh");
     cfd::boundary::DirichletBoundary1D left_one(
@@ -366,7 +366,7 @@ void check_contracts()
         analytic_intercept + analytic_slope * non_uniform.Cell_Center_Coord(0);
     const double analytic_neighbour_value =
         analytic_intercept + analytic_slope * non_uniform.Cell_Center_Coord(1);
-    const double boundary_distance = non_uniform.Distance_Owner_face(0);
+    const double boundary_distance = non_uniform.d_OF(0);
     const double boundary_conductance =
         non_uniform_gamma[0] * non_uniform.Face_Area(0) / boundary_distance;
     const double internal_conductance =
@@ -438,9 +438,9 @@ void check_contracts()
     {
         const auto owner = graded.Owner(f);
         const auto neighbour = *graded.Neighbour(f);
-        require(graded.Distance_Owner_face(f) == graded.Cell_Face_Distance(owner, f) &&
-                graded.Distance_Neighbour_face(f) == graded.Cell_Face_Distance(neighbour, f) &&
-                graded.d_ON(f) == graded.Distance_Owner_face(f) + graded.Distance_Neighbour_face(f) &&
+        require(graded.d_OF(f) == graded.Cell_Face_Distance(owner, f) &&
+                graded.d_NF(f) == graded.Cell_Face_Distance(neighbour, f) &&
+                graded.d_ON(f) == graded.d_OF(f) + graded.d_NF(f) &&
                 graded.Sf_Owner(f) == 1.0 && graded.Sf_Neighbour(f) == -1.0 &&
                 graded.e_ON(f) == 1.0,
                 "Graded mesh face geometry is inconsistent");

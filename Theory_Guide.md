@@ -1064,8 +1064,8 @@ std::optional<std::size_t> Neighbour(std::size_t f) const;   // Neighbor (if int
 **Distance and orientation:**
 ```cpp
 double d_ON(std::size_t f) const;              // Distance owner → neighbor centers
-double Distance_Owner_face(std::size_t f) const;
-double Distance_Neighbour_face(std::size_t f) const;
+double d_OF(std::size_t f) const;
+double d_NF(std::size_t f) const;
 ```
 
 ---
