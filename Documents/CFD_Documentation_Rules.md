@@ -82,6 +82,8 @@ Formalise Section 1. Consult the [registry](CFD_Symbol_Registry.md) before writi
 
 Apply the same registry workflow to C++ comments. Separate logical coordinates, mesh indices and algebraic indices, and separate connectivity from geometry. State local ordering and dimensional assumptions. Explain the orientation of normals and directed areas and distinguish flux density from integrated signed flux; verify how each consuming operator uses them. Check source mappings and links before completion.
 
+Follow the registry's [structured cell field indexing convention](CFD_Symbol_Registry.md#structured-cell-field-indexing) when documenting structured fields; keep generic face-based operators independent of storage layout.
+
 1. **Set and definitions.** Give the object as a set with its boundary and interior, in display math:
    `Ω = { x ∈ ℝ : x₀ ≤ x ≤ x₁ }`, `∂Ω`, `int Ω`, `|Ω|`. For a free-function module, also state the result set (e.g. the vectors of $N_c+1$ doubles with exact endpoints that the functions return) here, before any operation.
 2. **Operations as maps, one subsection per entry point or operation group.** Construction, mutation, and each grading entry point are written as maps, e.g.

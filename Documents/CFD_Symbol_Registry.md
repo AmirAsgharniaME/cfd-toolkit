@@ -1,9 +1,10 @@
 # CFD Symbol Registry
 
-Search by concept, exact LaTeX or literal C++ identifier. Entries describe the documented 1D scope; a dash means no direct code counterpart. Identifiers are qualified where the receiver matters. Local notation and assumptions remain in the guides.
+Search by concept, exact LaTeX or literal C++ identifier. Entries describe the documented 1D scope unless a project convention is explicitly identified; a dash means no direct code counterpart. Identifiers are qualified where the receiver matters. Local notation and assumptions remain in the guides.
 
 - [Domain and boundary](#domain-and-boundary)
 - [Mesh counts and indices](#mesh-counts-and-indices)
+- [Structured cell field indexing](#structured-cell-field-indexing)
 - [Mesh geometry](#mesh-geometry)
 - [Grading ratios](#grading-ratios)
 - [Grading indices and exponents](#grading-indices-and-exponents)
@@ -32,7 +33,62 @@ Search by concept, exact LaTeX or literal C++ identifier. Entries describe the d
 | $\mathcal F(c)$, $\mathcal N(c)$ | `\mathcal F(c)`, `\mathcal N(c)` | Incident faces and adjacent cells; mathematical sets, not stored containers. | `mesh.Cell_Faces(p)` supplies the 1D incident pair; no neighbour-set accessor. | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $I_{\mathrm{cell}}$, $I_{\mathrm{face}}$ | `I_{\mathrm{cell}}`, `I_{\mathrm{face}}` | Cell and face index sets, respectively. | Derived from `mesh.N_Cells()`, `mesh.N_Faces()` | [Field §2.1](FVM1D/Field1D/Field1D.md#21-domain-and-state-set), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 
-For zero-based contiguous structured numbering with the first direction fastest, examples are $c=i$, $c=i+N_xj$, and $c=i+N_x(j+N_yk)$. These are conditional mappings. A mesh index need not be a persistent or global ID, degree of freedom, or matrix row.
+## Structured cell field indexing
+
+This is the **project convention for structured cell fields**, not evidence of a 2D class or accessor. It selects zero-based, first-direction-fastest row-major indexing for compact rectangular fields; C++ does not prescribe a single layout for all matrix libraries.
+
+| Question | Notation | Meaning |
+|---|---|---|
+| Logical cell | $(i,j)$ | First logical direction, then second logical direction. |
+| Field entry | $A_{j,i}$ or `A[j][i]` | Row $j$, column $i$; $N_y$ rows by $N_x$ columns. |
+| Compact flat sample | `flat[j * Nx + i]` | Offset in elements, not bytes. |
+| Cell in a face balance | $c$ | Mesh cell index; equal to the offset only with matching numbering and storage. |
+
+Here $A$ is a grid-shaped field, not the assembled linear-system matrix. `A[j][i]` illustrates a two-subscript view, not a required allocation or an operation supported by a flat C++ container. Physical point and function arguments retain coordinate order: for point samples on a tensor-product grid, $A_{j,i}=a(x_i,y_j)$. A finite-volume cell average is not a point value: with matching numbering, $\bar q_{j,i}=\bar q_c$, where $\bar q_c=V_c^{-1}\int_{\Omega_c}q\,dV$.
+
+In an axis-aligned Cartesian example, $i$ increases along positive $x$ and $j$ along positive $y$. Increasing $i$ at fixed $j$ walks across a row; increasing $j$ at fixed $i$ walks along a column. Logical axes need not coincide with Cartesian axes on other meshes.
+
+In 1D, use $i$ along the sole logical direction when needed; $c=i$ under matching zero-based contiguous numbering. Generic balances retain $c$ for cells and $f$ for faces, while location-independent storage operations retain the sample index $\alpha$.
+
+For a full rectangular 2D mesh with positive cell counts $N_x,N_y$, $0\le i<N_x$, $0\le j<N_y$, and $N_c=N_xN_y$. With matching numbering and $i$ fastest,
+
+$$
+c(i,j)=jN_x+i,\qquad i=c\bmod N_x,\qquad j=\left\lfloor c/N_x\right\rfloor,\qquad 0\le c<N_c.
+$$
+
+The expression $i+N_xj$ is identical: switching from coordinate order $(i,j)$ to array order `[j][i]` does not transpose the mapping. The row stride is the number of columns $N_x$, not the number of rows. In illustrative C++, `Nx` and `Ny` are the cell counts $N_x$ and $N_y$, not vertex counts, face counts, or physical lengths. For valid nonnegative indices the inverse uses `c % Nx` and integer division `c / Nx`. Coordinate bounds and representable arithmetic are required; checking only the flat offset cannot validate both coordinates.
+
+For one compact cell-centred scalar sample per cell in the same order, the following is illustrative notation:
+
+```text
+logical cell     (i, j)
+field entry      A[j][i]
+flat sample      flat[j * Nx + i]
+mesh cell        c = j * Nx + i  (matching numbering only)
+```
+
+A sequential traversal uses the outer loop for `j` and the inner loop for `i`, demonstrating contiguous access without prescribing the order of existing numerical loops:
+
+```cpp
+for (std::size_t j = 0; j < Ny; ++j)
+    for (std::size_t i = 0; i < Nx; ++i)
+        consume(flat[j * Nx + i]);
+```
+
+For $N_x=4$, $N_y=3$, this is a physical sketch with positive $y$ upward, not the sequence in memory:
+
+```text
+             i=0  i=1  i=2  i=3
+j=2           8    9   10   11
+j=1           4    5    6    7
+j=0           0    1    2    3
+```
+
+Memory starts with `j=0`, storing `0,1,2,3` before `4,5,6,7`. A matrix printout may put row zero at the top; display does not reverse $j$ in storage. At $(i,j)=(2,1)$, the entry is `A[1][2]`, offset `6`, and the inverse gives $i=2$, $j=1$. After $(3,0)$ the next flat index `4` represents $(0,1)$, not a positive-$x$ neighbour. The invalid pair $(4,0)$ also computes `4` if unchecked, demonstrating why both coordinate bounds matter.
+
+Padding, halo cells, permutations, additional components and other layouts require their own mappings; this cell formula does not apply to face arrays. The consistent first-direction-fastest 3D example is $c=i+N_x(j+N_yk)$ with view `[k][j][i]`. A mesh index need not be a persistent or global ID, degree of freedom, or equation row.
+
+Numbering does not determine face orientation, boundary status, or connectivity. Generic operators use $\mathcal F(c)$, $O(f)$, and $N(f)$ where a neighbour exists; a neighbour must not be inferred solely from `c + 1` or `c + Nx`. The symbol $p$ denotes pressure when applicable, not a flattened cell index.
 
 ## Mesh geometry
 
