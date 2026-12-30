@@ -32,9 +32,9 @@ int main()
               << "Cell size: " << mesh.Cell_Volume(0) << " m\n\n";
 
     std::cout << "Initial temperature field (K):\n";
-    for (std::size_t p = 0; p < T.size(); ++p)
+    for (std::size_t c = 0; c < T.size(); ++c)
     {
-        std::cout << "  cell " << p << ": " << T[p] << '\n';
+        std::cout << "  cell " << c << ": " << T[c] << '\n';
     }
     std::cout << '\n';
 
@@ -68,11 +68,11 @@ int main()
     std::copy(solution.begin(), solution.end(), T.values().begin());
 
     std::cout << "Steady-state temperature solution (K):\n";
-    for (std::size_t p = 0; p < T.size(); ++p)
+    for (std::size_t c = 0; c < T.size(); ++c)
     {
-        std::cout << "  cell " << p
-                  << " (x = " << mesh.Cell_Center_Coord(p) << " m): "
-                  << T[p] << '\n';
+        std::cout << "  cell " << c
+                  << " (x = " << mesh.Cell_Center_Coord(c) << " m): "
+                  << T[c] << '\n';
     }
     std::cout << '\n';
 
@@ -80,13 +80,13 @@ int main()
     std::cout << "--- Assembled Tridiagonal Matrix ---\n";
     std::cout << "Row |   Lower (A_w)  | Diagonal (A_p) |   Upper (A_e)  |    RHS (b)    \n";
     std::cout << "----+----------------+----------------+----------------+---------------\n";
-    for (std::size_t p = 0; p < mesh.N_Cells(); ++p)
+    for (std::size_t c = 0; c < mesh.N_Cells(); ++c)
     {
-        std::cout << std::setw(3) << p << " | "
-                  << std::setw(14) << matrix.Matrix().Lower()[p] << " | "
-                  << std::setw(14) << matrix.Matrix().Diag()[p]  << " | "
-                  << std::setw(14) << matrix.Matrix().Upper()[p] << " | "
-                  << std::setw(14) << matrix.Matrix().Source()[p] << '\n';
+        std::cout << std::setw(3) << c << " | "
+                  << std::setw(14) << matrix.Matrix().Lower()[c] << " | "
+                  << std::setw(14) << matrix.Matrix().Diag()[c]  << " | "
+                  << std::setw(14) << matrix.Matrix().Upper()[c] << " | "
+                  << std::setw(14) << matrix.Matrix().Source()[c] << '\n';
     }
     std::cout << "--------------------------------------------------------------------\n\n";
 

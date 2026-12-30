@@ -155,7 +155,7 @@ c - c_u, & c > c_u, \\
 \end{cases}
 $$
 
-There are two central zeros when $N_c$ is even and one when $N_c$ is odd. For BothEnds the peak is one cell when $N_c$ is odd and two cells when $N_c$ is even. In Forward grading, the source's `exponents[p] = p` maps to $e_c=c$, giving $0$ at $c=0$ and $N_c-1$ at $c=N_c-1$.
+There are two central zeros when $N_c$ is even and one when $N_c$ is odd. For BothEnds the peak is one cell when $N_c$ is odd and two cells when $N_c$ is even. In Forward grading, the source's `exponents[c] = c` maps to $e_c=c$, giving $0$ at $c=0$ and $N_c-1$ at $c=N_c-1$.
 
 ```
 Uniform:
@@ -390,7 +390,7 @@ The algorithm has four phases:
 
 | Phase | Work | Where |
 |---|---|---|
-| 1. Exponent generation | `exponents[p]` for cells `p = 0 … n_cells-1` ([Section 2.3](#23-exponent-patterns-and-spans)) | `make_exponents`, called by `Make_Faces_With_Local_Ratio` |
+| 1. Exponent generation | `exponents[c]` for cells `c = 0 … n_cells-1` ([Section 2.3](#23-exponent-patterns-and-spans)) | `make_exponents`, called by `Make_Faces_With_Local_Ratio` |
 | 2. Weight normalization | raw exponents to scaled weights | `make_faces` |
 | 3. Coordinate calculation | cumulative weights to fractions of the length | `make_faces` |
 | 4. Validation | finite, strictly increasing faces; representable interior centres | `make_faces` |
@@ -458,28 +458,28 @@ The shared exponent builder retains the pattern-specific calculations:
     case GradingType::Uniform:
         break;
     case GradingType::Forward:
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            exponents[p] = static_cast<long double>(p);
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            exponents[c] = static_cast<long double>(c);
         }
         break;
     case GradingType::Backward:
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            exponents[p] = static_cast<long double>(n_cells - 1U - p);
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            exponents[c] = static_cast<long double>(n_cells - 1U - c);
         }
         break;
     case GradingType::BothEnds:
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            exponents[p] = static_cast<long double>(std::min(p, n_cells - 1U - p));
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            exponents[c] = static_cast<long double>(std::min(c, n_cells - 1U - c));
         }
         break;
     case GradingType::Center: {
         const std::size_t center_lower = (n_cells - 1U) / 2U;
         const std::size_t center_upper = n_cells / 2U;
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            const std::size_t distance = p < center_lower ? center_lower - p
-                                      : p > center_upper ? p - center_upper
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            const std::size_t distance = c < center_lower ? center_lower - c
+                                      : c > center_upper ? c - center_upper
                                                          : 0U;
-            exponents[p] = static_cast<long double>(distance);
+            exponents[c] = static_cast<long double>(distance);
         }
         break;
     }
@@ -1087,9 +1087,9 @@ The following snippet was recorded in the previous revision and uses outdated im
 
     std::vector<long double> weights(cell_count);
     long double weight_sum = 0.0L;
-    for (std::size_t p = 0; p < cell_count; ++p) {
-        weights[p] = std::exp(exponents[p] * log_r - largest_log_weight);
-        weight_sum += weights[p];
+    for (std::size_t c = 0; c < cell_count; ++c) {
+        weights[c] = std::exp(exponents[c] * log_r - largest_log_weight);
+        weight_sum += weights[c];
     }
     if (!std::isfinite(weight_sum) || weight_sum <= 0.0L) {
         throw std::invalid_argument("1D grading could not normalize cell widths");
@@ -1163,9 +1163,9 @@ Current definition from `grading1d.cpp`:
 
     std::vector<long double> weights(n_cells);
     long double weight_sum = 0.0L;
-    for (std::size_t p = 0; p < n_cells; ++p) {
-        weights[p] = std::exp(exponents[p] * log_r - largest_log_weight);
-        weight_sum += weights[p];
+    for (std::size_t c = 0; c < n_cells; ++c) {
+        weights[c] = std::exp(exponents[c] * log_r - largest_log_weight);
+        weight_sum += weights[c];
     }
     if (!std::isfinite(weight_sum) || weight_sum <= 0.0L) {
         throw std::invalid_argument("1D grading could not normalize cell widths");

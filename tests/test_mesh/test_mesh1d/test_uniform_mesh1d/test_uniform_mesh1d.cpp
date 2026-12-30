@@ -77,38 +77,38 @@ void check_contracts()
                 "Incorrect uniform face geometry");
         require(mesh.Face_Area(f) == 1.0, "Incorrect face area");
     }
-    for (std::size_t p = 0; p < mesh.N_Cells(); ++p)
+    for (std::size_t c = 0; c < mesh.N_Cells(); ++c)
     {
-        const auto faces = mesh.Cell_Faces(p);
-        require(mesh.Cell_Center_Coord(p) == -1.5 + static_cast<double>(p) &&
-                mesh.Cell_Volume(p) == 1.0 &&
-                faces[0] == p && faces[1] == p + 1 &&
-                mesh.Cell_Face_Distance(p, faces[0]) == 0.5 &&
-                mesh.Cell_Face_Distance(p, faces[1]) == 0.5,
+        const auto faces = mesh.Cell_Face_Indices(c);
+        require(mesh.Cell_Center_Coord(c) == -1.5 + static_cast<double>(c) &&
+                mesh.Cell_Volume(c) == 1.0 &&
+                faces[0] == c && faces[1] == c + 1 &&
+                mesh.d_CF(c, faces[0]) == 0.5 &&
+                mesh.d_CF(c, faces[1]) == 0.5,
                 "Incorrect cell geometry");
     }
     for (std::size_t f = 0; f < mesh.N_Faces(); ++f)
     {
-        const auto owner = mesh.Owner(f);
-        const auto neighbour = mesh.Neighbour(f);
+        const auto owner = mesh.Owner_Index(f);
+        const auto neighbour = mesh.Neighbour_Index(f);
         require(owner == (f == 0 ? 0 : f - 1), "Incorrect face owner");
         require(mesh.Sf_Owner(f) == (f == 0 ? -1.0 : 1.0) &&
-                mesh.d_OF(f) == mesh.Cell_Face_Distance(owner, f),
+                mesh.d_OF(f) == mesh.d_CF(owner, f),
                 "Incorrect owner orientation");
         if (f > 0 && f < mesh.N_Cells())
         {
             require(neighbour && *neighbour == f &&
                     mesh.Sf_Neighbour(f) == -mesh.Sf_Owner(f) &&
                     mesh.e_ON(f) == 1.0 &&
-                    mesh.d_NF(f) == mesh.Cell_Face_Distance(*neighbour, f) &&
+                    mesh.d_NF(f) == mesh.d_CF(*neighbour, f) &&
                     mesh.d_ON(f) == mesh.d_OF(f) + mesh.d_NF(f),
                     "Incorrect neighbour orientation");
         }
         else require(!neighbour, "Boundary face has a neighbour");
     }
-    require_exception<std::out_of_range>([&] { (void)mesh.Owner(5); });
+    require_exception<std::out_of_range>([&] { (void)mesh.Owner_Index(5); });
     require_exception<std::out_of_range>([&] { (void)mesh.Face_Area(mesh.N_Faces()); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Neighbour(5); });
+    require_exception<std::out_of_range>([&] { (void)mesh.Neighbour_Index(5); });
     require_exception<std::out_of_range>([&] { (void)mesh.Sf(5); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(0); });
     require_exception<std::out_of_range>([&] { (void)mesh.e_ON(4); });
@@ -119,10 +119,10 @@ void check_contracts()
     require_exception<std::out_of_range>([&] { (void)mesh.d_NF(5); });
 
     const FvMesh1D one(Domain1D(0.0, 1.0), 1);
-    require(one.Owner(0) == 0 && one.Owner(1) == 0 &&
-            !one.Neighbour(0) && !one.Neighbour(1) &&
-            one.Cell_Faces(0)[0] == 0 && one.Cell_Faces(0)[1] == 1 &&
-            one.Cell_Face_Distance(0, 0) == 0.5 && one.Cell_Face_Distance(0, 1) == 0.5 &&
+    require(one.Owner_Index(0) == 0 && one.Owner_Index(1) == 0 &&
+            !one.Neighbour_Index(0) && !one.Neighbour_Index(1) &&
+            one.Cell_Face_Indices(0)[0] == 0 && one.Cell_Face_Indices(0)[1] == 1 &&
+            one.d_CF(0, 0) == 0.5 && one.d_CF(0, 1) == 0.5 &&
             one.Sf_Owner(0) == -1.0 && one.Sf_Owner(1) == 1.0 &&
             one.d_OF(0) == 0.5 && one.d_OF(1) == 0.5,
             "Single cell topology is incorrect");
@@ -320,13 +320,13 @@ void check_contracts()
     require(system.a_P(0) == 3.0 && system.a_P(3) == 3.0 && system.b(3) == 8.0,
             "Dirichlet boundary stencil is incorrect");
     const auto solution = cfd::linear_algebra::TDMASolver::solve(system.Matrix());
-    for (std::size_t p = 0; p < mesh.N_Cells(); ++p)
-        require(std::abs(solution[p] - (static_cast<double>(p) + 0.5)) < 1e-12,
+    for (std::size_t c = 0; c < mesh.N_Cells(); ++c)
+        require(std::abs(solution[c] - (static_cast<double>(c) + 0.5)) < 1e-12,
                 "Diffusion solution is not linear");
     cfd::field::VolScalarField1D one_gamma("gamma", one, 1.0);
     cfd::fv_matrix::FvMatrix1D one_system(one);
     cfd::fvm::Laplacian(one_gamma, one_system);
-    require(one.Owner(0) == 0 && one.Owner(one.N_Cells()) == 0 &&
+    require(one.Owner_Index(0) == 0 && one.Owner_Index(one.N_Cells()) == 0 &&
                 one.d_OF(0) == 0.5 &&
                 one.d_OF(one.N_Cells()) == 0.5 &&
                 one.Face_Area(0) == 1.0 && one.Face_Area(one.N_Cells()) == 1.0,
@@ -387,10 +387,10 @@ void check_contracts()
     require(mesh.d_ON(1) == 1.0 && mesh.d_ON(3) == 1.0, "Incorrect cell distance");
     require_exception<std::out_of_range>([&] { (void)mesh.d_ON(0); });
     require_exception<std::out_of_range>([&] { (void)mesh.d_ON(4); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Cell_Faces(4); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Cell_Face_Distance(0, 2); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Cell_Face_Distance(3, 5); });
-    require_exception<std::out_of_range>([&] { (void)mesh.Cell_Face_Distance(4, 4); });
+    require_exception<std::out_of_range>([&] { (void)mesh.Cell_Face_Indices(4); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_CF(0, 2); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_CF(3, 5); });
+    require_exception<std::out_of_range>([&] { (void)mesh.d_CF(4, 4); });
     require_exception<std::out_of_range>([&] { (void)mesh.Face_Coord(5); });
     require_exception<std::out_of_range>([&] { (void)mesh.Cell_Volume(4); });
 
@@ -424,22 +424,22 @@ void check_contracts()
     const FvMesh1D fractional(Domain1D(1.0), 11);
     require(fractional.Face_Coord(0) == 0.0 && fractional.Face_Coord(11) == 1.0,
             "Boundary coordinates were not preserved exactly");
-    for (std::size_t p = 0; p < fractional.N_Cells(); ++p)
+    for (std::size_t c = 0; c < fractional.N_Cells(); ++c)
     {
-        require(fractional.Cell_Volume(p) ==
-                    fractional.Face_Coord(p + 1) - fractional.Face_Coord(p) &&
-                fractional.Face_Coord(p) < fractional.Cell_Center_Coord(p) &&
-                fractional.Cell_Center_Coord(p) < fractional.Face_Coord(p + 1),
+        require(fractional.Cell_Volume(c) ==
+                    fractional.Face_Coord(c + 1) - fractional.Face_Coord(c) &&
+                fractional.Face_Coord(c) < fractional.Cell_Center_Coord(c) &&
+                fractional.Cell_Center_Coord(c) < fractional.Face_Coord(c + 1),
                 "Rounded geometry does not match represented faces");
     }
 
     const FvMesh1D graded(Domain1D(0.0, 1.0), 4, cfd::mesh::GradingType::Forward, 2.0);
     for (std::size_t f = 1; f < graded.N_Cells(); ++f)
     {
-        const auto owner = graded.Owner(f);
-        const auto neighbour = *graded.Neighbour(f);
-        require(graded.d_OF(f) == graded.Cell_Face_Distance(owner, f) &&
-                graded.d_NF(f) == graded.Cell_Face_Distance(neighbour, f) &&
+        const auto owner = graded.Owner_Index(f);
+        const auto neighbour = *graded.Neighbour_Index(f);
+        require(graded.d_OF(f) == graded.d_CF(owner, f) &&
+                graded.d_NF(f) == graded.d_CF(neighbour, f) &&
                 graded.d_ON(f) == graded.d_OF(f) + graded.d_NF(f) &&
                 graded.Sf_Owner(f) == 1.0 && graded.Sf_Neighbour(f) == -1.0 &&
                 graded.e_ON(f) == 1.0,
@@ -476,7 +476,7 @@ void check_contracts()
     require(moved.N_Cells() == 3, "Move construction lost geometry");
     // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from contract is under test.
     require(source.N_Cells() == 0 && source.N_Faces() == 0, "Moved-from mesh is not empty");
-    require_exception<std::out_of_range>([&] { (void)source.Owner(0); });
+    require_exception<std::out_of_range>([&] { (void)source.Owner_Index(0); });
     require_exception<std::out_of_range>([&] { (void)source.Sf(0); });
     require_exception<std::logic_error>([&] { (void)source.Start_Coord(); });
     require_exception<std::logic_error>([&] { (void)source.End_Coord(); });

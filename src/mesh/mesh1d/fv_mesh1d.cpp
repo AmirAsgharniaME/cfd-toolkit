@@ -66,10 +66,10 @@ void build_cell_geometry(
     cell_volumes.resize(n_cells);
     face_areas.resize(n_faces, 1.0);
 
-    for (CellId p = 0; p < n_cells; ++p)
+    for (CellId c = 0; c < n_cells; ++c)
     {
-        const double face_p = face_coords[p];           // Lower-indexed face of cell p
-        const double face_p_plus_1 = face_coords[p + 1]; // Higher-indexed face of cell p
+        const double face_p = face_coords[c];           // Lower-indexed face of cell c
+        const double face_p_plus_1 = face_coords[c + 1]; // Higher-indexed face of cell c
 
         if (!std::isfinite(face_p) || !std::isfinite(face_p_plus_1))
             throw std::invalid_argument(
@@ -90,12 +90,12 @@ void build_cell_geometry(
             throw std::invalid_argument(
                 "FvMesh1D: cell has no distinct representable interior center.");
 
-        if (p > 0 && cell_center_coord <= cell_center_coords[p - 1])
+        if (c > 0 && cell_center_coord <= cell_center_coords[c - 1])
             throw std::invalid_argument(
                 "FvMesh1D: cell centers must be strictly increasing.");
 
-        cell_center_coords[p] = cell_center_coord;
-        cell_volumes[p] = cell_width;
+        cell_center_coords[c] = cell_center_coord;
+        cell_volumes[c] = cell_width;
     }
 }
 
@@ -154,34 +154,34 @@ double FvMesh1D::Face_Area(FaceId f) const
     return face_areas_.at(f);
 }
 
-std::array<FaceId, 2> FvMesh1D::Cell_Faces(CellId p) const
+std::array<FaceId, 2> FvMesh1D::Cell_Face_Indices(CellId c) const
 {
-    if (p >= N_Cells())
+    if (c >= N_Cells())
         throw std::out_of_range("FvMesh1D: cell index out of range.");
 
-    return {p, p + 1};
+    return {c, c + 1};
 }
 
-double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
+double FvMesh1D::d_CF(CellId c, FaceId f) const
 {
-    const auto faces = Cell_Faces(p);
+    const auto faces = Cell_Face_Indices(c);
     if (f != faces[0] && f != faces[1])
         throw std::out_of_range("FvMesh1D: face is not incident to cell.");
 
-    return f == faces[0] ? Cell_Center_Coord(p) - Face_Coord(f)
-                         : Face_Coord(f) - Cell_Center_Coord(p);
+    return f == faces[0] ? Cell_Center_Coord(c) - Face_Coord(f)
+                         : Face_Coord(f) - Cell_Center_Coord(c);
 }
 
 [[nodiscard]] double FvMesh1D::d_OF(FaceId f) const
 {
-    return Cell_Face_Distance(Owner(f), f);
+    return d_CF(Owner_Index(f), f);
 }
 [[nodiscard]] double FvMesh1D::d_NF(FaceId f) const
 {
     if (f == 0 || f >= N_Cells())
         throw std::out_of_range("FvMesh1D: face is not internal.");
 
-    return Cell_Face_Distance(*Neighbour(f), f);
+    return d_CF(*Neighbour_Index(f), f);
 }
 
 [[nodiscard]] double FvMesh1D::d_ON(FaceId f) const

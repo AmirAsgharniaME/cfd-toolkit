@@ -71,9 +71,9 @@ The description is indexed rather than oriented: cells and faces are identified 
 
 ### 1.3.1 Face-based addressing
 
-The mesh provides face-to-cell addressing through `Owner(f)` and `Neighbour(f)`: for an internal face `f`, the owner is cell `f - 1` and the neighbour is cell `f`. Boundary faces have an owner and `Neighbour(f)` returns `std::nullopt`. The reverse relation `Cell_Faces(p)` returns `{p, p + 1}`; these indices are computed from the face and cell indices rather than stored in a connectivity table.
+The mesh provides face-to-cell addressing through `Owner_Index(f)` and `Neighbour_Index(f)`: for an internal face `f`, the owner is cell `f - 1` and the neighbour is cell `f`. Boundary faces have an owner and `Neighbour_Index(f)` returns `std::nullopt`. The reverse relation `Cell_Face_Indices(c)` returns `{c, c + 1}`; these indices are computed from the face and cell indices rather than stored in a connectivity table.
 
-In a cell loop, each internal face is encountered from both incident cells. Conservation requires the same integrated transfer to enter their outward balances with opposite signs; independently evaluating it twice does not by itself guarantee agreement. A face loop can compute the transfer once and add it to one cell balance and subtract it from the other; a boundary face contributes to its owner according to the boundary condition. The owner and neighbour relation distinguishes the two cells in this one-dimensional mesh, and the same face loop structure applies to unstructured 2D and 3D meshes with connectivity supplied by the mesh. `FvMesh1D` provides the topology and geometry; the `Laplacian` assembly loops over internal faces using `Owner(f)` and `Neighbour(f)`, while boundary conditions are applied separately.
+In a cell loop, each internal face is encountered from both incident cells. Conservation requires the same integrated transfer to enter their outward balances with opposite signs; independently evaluating it twice does not by itself guarantee agreement. A face loop can compute the transfer once and add it to one cell balance and subtract it from the other; a boundary face contributes to its owner according to the boundary condition. The owner and neighbour relation distinguishes the two cells in this one-dimensional mesh, and the same face loop structure applies to unstructured 2D and 3D meshes with connectivity supplied by the mesh. `FvMesh1D` provides the topology and geometry; the `Laplacian` assembly loops over internal faces using `Owner_Index(f)` and `Neighbour_Index(f)`, while boundary conditions are applied separately.
 
 ## 1.4 Orientation and flux conservation
 
@@ -505,19 +505,19 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `Start_Coord()` | start of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{0}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked front of face sequence |
 | `End_Coord()` | end of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{N_c}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked back of face sequence |
 | `Length()` | represented extent ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{N_c}-x^{\mathrm{face}}_{0}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | difference of the two extent queries |
-| `Owner(f)` | owner cell of every face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | owner map ([Section 2.5](#25-face-to-cell-topology)) | checked inline index map |
-| `Neighbour(f)` | cell across an internal face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | partial neighbour map ([Section 2.5](#25-face-to-cell-topology)) | checked inline map returning `std::optional` |
+| `Owner_Index(f)` | owner cell of every face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | owner map ([Section 2.5](#25-face-to-cell-topology)) | checked inline index map |
+| `Neighbour_Index(f)` | cell across an internal face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | partial neighbour map ([Section 2.5](#25-face-to-cell-topology)) | checked inline map returning `std::optional` |
 | `e_ON(f)` | internal owner-to-neighbour direction ([Section 1.4](#14-orientation-and-flux-conservation)) | $\Delta x_f/\lvert\Delta x_f\rvert=1$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | checked coordinate-derived unit component |
 | `Face_Coords()` | face-location access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
 | `Cell_Center_Coords()` | centre access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N_c-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
 | `Cell_Volumes()` | volume access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(Δx_0,\dots,Δx_{N_c-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
 | `Face_Area(f)` | flux cross-section ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $A_f$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked face-index query into the area vector |
 | `Face_Coord(f)` | one face location ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $x^{\mathrm{face}}_{f}$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Center_Coord(p)` | one cell centre ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $x^{\mathrm{cell}}_{c}$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $Δx_c$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Faces(p)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{c,c+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
-| `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(c,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects the difference for face $c$ or $c+1$ |
-| `d_OF(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{OF}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner(f)` |
+| `Cell_Center_Coord(c)` | one cell centre ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $x^{\mathrm{cell}}_{c}$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Volume(c)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $Δx_c$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Face_Indices(c)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{c,c+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
+| `d_CF(c,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(c,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects the difference for face $c$ or $c+1$ |
+| `d_OF(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{OF}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner_Index(f)` |
 | `d_NF(f)` | neighbour-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{NF}(f)$ ([Section 2.7](#27-distances)) | internal-face check, then incidence query |
 | `d_ON(f)` | owner-to-neighbour centre distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $d_{OF}+d_{NF}$ ([Section 2.7](#27-distances)) | sum of the two centre-face distances |
 | `Sf(f)` | signed directed face area ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | boundary signs and checked internal orientation |
@@ -667,10 +667,10 @@ void build_cell_geometry(
     cell_volumes.resize(n_cells);
     face_areas.resize(n_faces, 1.0);
 
-    for (CellId p = 0; p < n_cells; ++p)
+    for (CellId c = 0; c < n_cells; ++c)
     {
-        const double face_p = face_coords[p];           // Lower-indexed face of cell p
-        const double face_p_plus_1 = face_coords[p + 1]; // Higher-indexed face of cell p
+        const double face_p = face_coords[c];           // Lower-indexed face of cell c
+        const double face_p_plus_1 = face_coords[c + 1]; // Higher-indexed face of cell c
 
         if (!std::isfinite(face_p) || !std::isfinite(face_p_plus_1))
             throw std::invalid_argument(
@@ -691,12 +691,12 @@ void build_cell_geometry(
             throw std::invalid_argument(
                 "FvMesh1D: cell has no distinct representable interior center.");
 
-        if (p > 0 && cell_center_coord <= cell_center_coords[p - 1])
+        if (c > 0 && cell_center_coord <= cell_center_coords[c - 1])
             throw std::invalid_argument(
                 "FvMesh1D: cell centers must be strictly increasing.");
 
-        cell_center_coords[p] = cell_center_coord;
-        cell_volumes[p] = cell_width;
+        cell_center_coords[c] = cell_center_coord;
+        cell_volumes[c] = cell_width;
     }
 }
 ```
@@ -763,7 +763,7 @@ double FvMesh1D::Length() const
 ## 3.8 Owner and neighbour topology
 
 ```cpp
-[[nodiscard]] CellId Owner(FaceId f) const
+[[nodiscard]] CellId Owner_Index(FaceId f) const
 {
     if (f >= N_Faces())
     {
@@ -773,7 +773,7 @@ double FvMesh1D::Length() const
     return (f == 0) ? 0 : f - 1;
 }
 
-[[nodiscard]] std::optional<CellId> Neighbour(FaceId f) const
+[[nodiscard]] std::optional<CellId> Neighbour_Index(FaceId f) const
 {
     if (f >= N_Faces())
     {
@@ -791,7 +791,9 @@ double FvMesh1D::Length() const
 
 These inline functions implement the maps of [Section 2.5](#25-face-to-cell-topology). Both first compare the face index with `N_Faces()`, so an index outside $0,\dots,N_c$ throws `std::out_of_range` with `"Invalid face index"` on an ordinary mesh.
 
-`Owner(f)` always returns a cell for a valid face. At face zero it returns cell zero; otherwise it returns $f-1$, including at the end boundary $f=N_c$. `Neighbour(f)` returns `std::nullopt` at faces zero and $N_c$, and cell $f$ at every internal face. The optional result makes the absent neighbour an explicit state rather than a sentinel cell index.
+The face argument is a mesh face index. The returned `CellId` is a cell index in this mesh connectivity, not a cell object, face index, logical coordinate, field storage offset, degree of freedom, matrix row, or guaranteed persistent global ID. Connectivity in other mesh layouts can be explicit. Both accessors throw `std::out_of_range` for an invalid face.
+
+`Owner_Index(f)` always returns a cell index for a valid face. At face zero it returns cell zero; otherwise it returns $f-1$, including at the end boundary $f=N_c$. `Neighbour_Index(f)` returns `std::nullopt` at faces zero and $N_c$, and cell $f$ at every internal face. The optional result makes the absent neighbour an explicit state rather than a sentinel cell index.
 
 On an ordinary moved-from mesh, `N_Faces()` is zero, so every face index is rejected by the explicit bounds check. On the moved-to mesh, the face sequence is intact and these topology queries operate normally.
 
@@ -830,14 +832,14 @@ The indexed queries are
     return face_coords_.at(f);
 }
 
-[[nodiscard]] double Cell_Center_Coord(CellId p) const
+[[nodiscard]] double Cell_Center_Coord(CellId c) const
 {
-    return cell_center_coords_.at(p);
+    return cell_center_coords_.at(c);
 }
 
-[[nodiscard]] double Cell_Volume(CellId p) const
+[[nodiscard]] double Cell_Volume(CellId c) const
 {
-    return cell_volumes_.at(p);
+    return cell_volumes_.at(c);
 }
 ```
 
@@ -861,35 +863,35 @@ The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge
 ## 3.10 Cell-face incidence and distances
 
 ```cpp
-std::array<FaceId, 2> FvMesh1D::Cell_Faces(CellId p) const
+std::array<FaceId, 2> FvMesh1D::Cell_Face_Indices(CellId c) const
 {
-    if (p >= N_Cells())
+    if (c >= N_Cells())
         throw std::out_of_range("FvMesh1D: cell index out of range.");
 
-    return {p, p + 1};
+    return {c, c + 1};
 }
 
-double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
+double FvMesh1D::d_CF(CellId c, FaceId f) const
 {
-    const auto faces = Cell_Faces(p);
+    const auto faces = Cell_Face_Indices(c);
     if (f != faces[0] && f != faces[1])
         throw std::out_of_range("FvMesh1D: face is not incident to cell.");
 
-    return f == faces[0] ? Cell_Center_Coord(p) - Face_Coord(f)
-                         : Face_Coord(f) - Cell_Center_Coord(p);
+    return f == faces[0] ? Cell_Center_Coord(c) - Face_Coord(f)
+                         : Face_Coord(f) - Cell_Center_Coord(c);
 }
 ```
 
-`Cell_Faces()` implements $\{c,c+1\}$ from [Section 2.5](#25-face-to-cell-topology). An invalid cell throws `std::out_of_range` with `"FvMesh1D: cell index out of range."`. The returned array is ordered by increasing face index and coordinate.
+`Cell_Face_Indices()` implements $\{c,c+1\}$ from [Section 2.5](#25-face-to-cell-topology). An invalid cell throws `std::out_of_range` with `"FvMesh1D: cell index out of range."`. The returned array is ordered by increasing face index and coordinate.
 
-`Cell_Face_Distance()` first obtains the bounding pair and rejects a face that is not incident to the cell with `std::out_of_range` and `"FvMesh1D: face is not incident to cell."`. This check also rejects an invalid face for a valid cell. For face $c$ it returns $x^{\mathrm{cell}}_{c}-x^{\mathrm{face}}_{c}$; for face $c+1$ it returns $x^{\mathrm{face}}_{c+1}-x^{\mathrm{cell}}_{c}$, implementing the two cases of $D(c,f)$ in [Section 2.7](#27-distances).
+`d_CF()` first obtains the bounding pair and rejects a face that is not incident to the cell with `std::out_of_range` and `"FvMesh1D: face is not incident to cell."`. This check also rejects an invalid face for a valid cell. For face $c$ it returns $x^{\mathrm{cell}}_{c}-x^{\mathrm{face}}_{c}$; for face $c+1$ it returns $x^{\mathrm{face}}_{c+1}-x^{\mathrm{cell}}_{c}$, implementing the two cases of $D(c,f)$ in [Section 2.7](#27-distances).
 
 The owner and neighbour distances are
 
 ```cpp
 [[nodiscard]] double FvMesh1D::d_OF(FaceId f) const
 {
-    return Cell_Face_Distance(Owner(f), f);
+    return d_CF(Owner_Index(f), f);
 }
 
 [[nodiscard]] double FvMesh1D::d_NF(FaceId f) const
@@ -897,7 +899,7 @@ The owner and neighbour distances are
     if (f == 0 || f >= N_Cells())
         throw std::out_of_range("FvMesh1D: face is not internal.");
 
-    return Cell_Face_Distance(*Neighbour(f), f);
+    return d_CF(*Neighbour_Index(f), f);
 }
 
 [[nodiscard]] double FvMesh1D::d_ON(FaceId f) const
@@ -906,9 +908,9 @@ The owner and neighbour distances are
 }
 ```
 
-`d_OF()` implements $d_{OF}$ for every valid face by asking the owner cell for its incident-face distance. `Owner()` supplies the invalid-face diagnostic if needed. Boundaries are included because every boundary face has an owner.
+`d_OF()` implements $d_{OF}$ for every valid face by asking the owner cell for its incident-face distance. `Owner_Index()` supplies the invalid-face diagnostic if needed. Boundaries are included because every boundary face has an owner.
 
-`d_NF()` implements $d_{NF}$ only on $1\le f<N_c$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour()`, which is known to hold a cell because the face is internal.
+`d_NF()` implements $d_{NF}$ only on $1\le f<N_c$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour_Index()`, which is known to hold a cell because the face is internal.
 
 `d_ON()` implements the sum $d_{OF}+d_{NF}$ from [Section 2.7](#27-distances). Its internal-face restriction comes from `d_NF()`, so a boundary call throws that function's diagnostic rather than adding an independent check.
 
@@ -1205,10 +1207,10 @@ The source-defined diagnostics are:
 | Shared geometry helper, non-interior or non-finite centre | `std::invalid_argument` | `"FvMesh1D: cell has no distinct representable interior center."` |
 | Shared geometry helper, non-increasing centres | `std::invalid_argument` | `"FvMesh1D: cell centers must be strictly increasing."` |
 | `Start_Coord()`, `End_Coord()`, `Length()`, `Print_Details()` | `std::logic_error` | `"FvMesh1D: mesh is empty (moved-from)."` |
-| `Owner()`, `Neighbour()` | `std::out_of_range` | `"Invalid face index"` |
+| `Owner_Index()`, `Neighbour_Index()` | `std::out_of_range` | `"Invalid face index"` |
 | `Face_Area()` | `std::out_of_range` | `"Invalid face index in Face_Area query"` |
-| `Cell_Faces()` | `std::out_of_range` | `"FvMesh1D: cell index out of range."` |
-| `Cell_Face_Distance()` for a non-incident face | `std::out_of_range` | `"FvMesh1D: face is not incident to cell."` |
+| `Cell_Face_Indices()` | `std::out_of_range` | `"FvMesh1D: cell index out of range."` |
+| `d_CF()` for a non-incident face | `std::out_of_range` | `"FvMesh1D: face is not incident to cell."` |
 | `d_NF()` for a boundary face | `std::out_of_range` | `"FvMesh1D: face is not internal."` |
 | `e_ON()` for a boundary face | `std::out_of_range` | `"FvMesh1D::e_ON: face is not internal."` |
 | `e_ON()` for unordered centres | `std::logic_error` | `"FvMesh1D::e_ON: invalid mesh ordering—neighbour cell center must be strictly greater than owner cell center"` |
@@ -1222,8 +1224,8 @@ standard library supplies `what()`; this source does not define that text.
 move-constructed destination can therefore pass the face-count check and then
 throw from `std::vector::at()` because its area vector is empty ([Section 2.9](#29-copy-and-move-states)).
 
-`d_OF()` delegates to `Owner()` and
-`Cell_Face_Distance()`. `d_ON()` delegates to both face-distance operations,
+`d_OF()` delegates to `Owner_Index()` and
+`d_CF()`. `d_ON()` delegates to both face-distance operations,
 so an invalid face reaches the owner error first and a boundary face reaches
 the neighbour error after the owner distance succeeds. `Sf_Owner()` and
 `Sf_Neighbour()` delegate to `Sf()` without an additional check. These paths
@@ -1345,8 +1347,8 @@ double value = volumes.at(0);  // compile error: std::span has no at()
 A `std::span` has `operator[]` and `size()`, but no checked `.at()` member.
 Its `operator[]` does not perform the range check of `std::vector::at()`.
 
-*Best practice:* use an index loop with `p < mesh.N_Cells()` for a span, or
-call `mesh.Cell_Volume(p)` when a checked indexed query is wanted. See [Section 2.6](#26-indexed-geometry-and-non-owning-views)
+*Best practice:* use an index loop with `c < mesh.N_Cells()` for a span, or
+call `mesh.Cell_Volume(c)` when a checked indexed query is wanted. See [Section 2.6](#26-indexed-geometry-and-non-owning-views)
 and [Section 3.9](#39-span-views-and-indexed-geometry-queries).
 
 ### 3.18.4 Using `Face_Area()` after move construction
@@ -1378,7 +1380,7 @@ double opposite = mesh.Sf_Neighbour(0);
 boundaries, as described by the current header.
 `Sf_Owner()` and `Sf_Neighbour()` delegate to `Sf()` without a boundary check.
 
-*Best practice:* test `Neighbour(f)` before asking for an owner-to-neighbour
+*Best practice:* test `Neighbour_Index(f)` before asking for an owner-to-neighbour
 direction or neighbour perspective. Treat `Sf()` as boundary-aware geometry,
 and do not call `Sf_Neighbour()` where no neighbour exists. See [Section 2.5](#25-face-to-cell-topology) and
 [Section 2.8](#28-unit-direction-and-signed-surface-vectors).
@@ -1410,7 +1412,7 @@ The span accessor supplies a non-owning view. Subscripting does not validate
 the index.
 
 *Best practice:* keep the index below `N_Cells()` in a loop, or use
-`Cell_Volume(p)` for a checked indexed query. See [Section 2.6](#26-indexed-geometry-and-non-owning-views) and [Section 3.9](#39-span-views-and-indexed-geometry-queries).
+`Cell_Volume(c)` for a checked indexed query. See [Section 2.6](#26-indexed-geometry-and-non-owning-views) and [Section 3.9](#39-span-views-and-indexed-geometry-queries).
 
 ## 3.19 Complete C++20 usage example
 
@@ -1453,23 +1455,23 @@ int main()
 
         const auto centres = mesh.Cell_Center_Coords();
         const auto volumes = mesh.Cell_Volumes();
-        for (std::size_t p = 0; p < mesh.N_Cells(); ++p)
+        for (std::size_t c = 0; c < mesh.N_Cells(); ++c)
         {
-            const auto bounds = mesh.Cell_Faces(p);
-            std::cout << "Cell " << p
+            const auto bounds = mesh.Cell_Face_Indices(c);
+            std::cout << "Cell " << c
                       << ": [" << mesh.Face_Coord(bounds[0])
                       << ", " << mesh.Face_Coord(bounds[1]) << "]"
-                      << ", centre " << centres[p]
-                      << ", volume " << volumes[p] << '\n';
+                      << ", centre " << centres[c]
+                      << ", volume " << volumes[c] << '\n';
         }
 
         for (std::size_t f = 0; f < mesh.N_Faces(); ++f)
         {
-            const auto neighbour = mesh.Neighbour(f);
+            const auto neighbour = mesh.Neighbour_Index(f);
             std::cout << "Face " << f
                       << ": coordinate " << mesh.Face_Coord(f)
                       << ", area " << mesh.Face_Area(f)
-                      << ", owner " << mesh.Owner(f)
+                      << ", owner " << mesh.Owner_Index(f)
                       << ", surface vector " << mesh.Sf(f);
 
             if (neighbour.has_value())
@@ -1496,7 +1498,7 @@ int main()
 
         try
         {
-            (void)mesh.Cell_Faces(mesh.N_Cells());
+            (void)mesh.Cell_Face_Indices(mesh.N_Cells());
         }
         catch (const std::out_of_range& error)
         {
@@ -1778,8 +1780,8 @@ int main() {
     std::cout << "\nFace " << f << ":\n"
               << "  Coordinate: " << mesh.Face_Coord(f) << "\n"
               << "  Area: " << mesh.Face_Area(f) << "\n"
-              << "  Owner cell: " << mesh.Owner(f) << "\n";
-    if (auto nb = mesh.Neighbour(f)) {
+              << "  Owner cell: " << mesh.Owner_Index(f) << "\n";
+    if (auto nb = mesh.Neighbour_Index(f)) {
         std::cout << "  Neighbour cell: " << *nb << "\n";
         std::cout << "  Distance owner-face: " << mesh.d_OF(f) << "\n";
         std::cout << "  Distance neighbour-face: " << mesh.d_NF(f) << "\n";

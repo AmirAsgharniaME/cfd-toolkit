@@ -30,9 +30,9 @@ void validate_source(double value,
 
     // Validate the whole contribution before touching the matrix so that
     // a rejected call cannot leave a partially assembled source vector.
-    for (std::size_t p = 0; p < n_cells; ++p)
+    for (std::size_t c = 0; c < n_cells; ++c)
     {
-        const double cell_volume = mesh.Cell_Volume(p);
+        const double cell_volume = mesh.Cell_Volume(c);
         if (!std::isfinite(cell_volume) || !(cell_volume > 0.0))
         {
             throw std::invalid_argument(
@@ -46,7 +46,7 @@ void validate_source(double value,
                 "Volumetric source contribution is not finite");
         }
 
-        if (!std::isfinite(matrix.b(p) + contribution))
+        if (!std::isfinite(matrix.b(c) + contribution))
         {
             throw std::overflow_error(
                 "Accumulated volumetric source is not finite");
@@ -75,9 +75,9 @@ void Source1D::Apply(fv_matrix::FvMatrix1D& matrix) const
 
     // The source is independent of the unknown, so only the right-hand side
     // changes: b_c += S * V_c.
-    for (std::size_t p = 0; p < n_cells; ++p)
+    for (std::size_t c = 0; c < n_cells; ++c)
     {
-        matrix.Add_b(p, value_ * mesh.Cell_Volume(p));
+        matrix.Add_b(c, value_ * mesh.Cell_Volume(c));
     }
 }
 

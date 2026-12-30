@@ -60,7 +60,7 @@ BoundaryAssemblyContext1D BoundaryCondition1D::Prepare_Assembly(
     }
 
 
-    const std::size_t owner = mesh.Owner(face_id);
+    const std::size_t owner = mesh.Owner_Index(face_id);
     if (owner >= n_cells)
     {
         throw std::invalid_argument(condition + " boundary owner is outside the mesh");

@@ -57,8 +57,8 @@ void Laplacian(const field::VolScalarField1D& gamma,
 // Each internal face is visited once, excluding both boundary faces.
 for (mesh::FaceId f = 1; f < n_face - 1; ++f)
 {
-    const mesh::CellId owner     = mesh.Owner(f);
-    const mesh::CellId neighbour = *mesh.Neighbour(f);
+    const mesh::CellId owner     = mesh.Owner_Index(f);
+    const mesh::CellId neighbour = *mesh.Neighbour_Index(f);
 
     // Positive distances from each incident cell centre to this face.
     const double d_owner     = mesh.d_OF(f);

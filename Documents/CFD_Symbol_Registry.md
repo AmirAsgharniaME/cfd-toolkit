@@ -29,9 +29,9 @@ Search by concept, exact LaTeX or literal C++ identifier. Entries describe the d
 |---|---|---|---|---|
 | $N_c$ | `N_c` | Cell count. | Input `n_cells`; `mesh.N_Cells()` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $N_f$ | `N_f` | Face count; $N_f=N_c+1$ for the ordinary nonperiodic 1D subdivision. | `mesh.N_Faces()`; local `n_faces` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
-| $c$, $f$ | `c`, `f` | Zero-based cell and face indices: $0\le c<N_c$, $0\le f<N_f$. | `cfd::mesh::CellId`, `cfd::mesh::FaceId`; legacy public cell parameter `p`, face parameter `f` | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $c$, $f$ | `c`, `f` | Zero-based cell and face indices: $0\le c<N_c$, $0\le f<N_f$. | `cfd::mesh::CellId`, `cfd::mesh::FaceId`; cell parameter `c`, face parameter `f` | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $i,j,k$ | `i,j,k` | Logical structured directions; no structured addressing is required for general connectivity. | — | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh) |
-| $\mathcal F(c)$, $\mathcal N(c)$ | `\mathcal F(c)`, `\mathcal N(c)` | Incident faces and adjacent cells; mathematical sets, not stored containers. | `mesh.Cell_Faces(p)` supplies the 1D incident pair; no neighbour-set accessor. | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $\mathcal F(c)$, $\mathcal N(c)$ | `\mathcal F(c)`, `\mathcal N(c)` | Incident faces and adjacent cells; mathematical sets, not stored containers. | `mesh.Cell_Face_Indices(c)` supplies the indices of the 1D incident pair; no neighbour-set accessor. | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $I_{\mathrm{cell}}$, $I_{\mathrm{face}}$ | `I_{\mathrm{cell}}`, `I_{\mathrm{face}}` | Cell and face index sets, respectively. | Derived from `mesh.N_Cells()`, `mesh.N_Faces()` | [Field §2.1](FVM1D/Field1D/Field1D.md#21-domain-and-state-set), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 
 ## Structured cell field indexing
@@ -95,9 +95,10 @@ Numbering does not determine face orientation, boundary status, or connectivity.
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $\mathbf x_f$, $\mathbf x_c$ | `\mathbf x_f`, `\mathbf x_c` | Face and cell centres; scalar 1D components may be written $x^{\mathrm{face}}_f$, $x^{\mathrm{cell}}_c$. | `mesh.Face_Coord(f)`, `mesh.Cell_Center_Coord(p)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
-| $\Omega_c$, $V_c$, $\Delta x_c$ | `\Omega_c`, `V_c`, `\Delta x_c` | Cell region, measure $V_c=\int_{\Omega_c}dV$, and width; volume equals width for unit cross-section. | Region —; `mesh.Cell_Volume(p)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $\mathbf x_f$, $\mathbf x_c$ | `\mathbf x_f`, `\mathbf x_c` | Face and cell centres; scalar 1D components may be written $x^{\mathrm{face}}_f$, $x^{\mathrm{cell}}_c$. | `mesh.Face_Coord(f)`, `mesh.Cell_Center_Coord(c)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $\Omega_c$, $V_c$, $\Delta x_c$ | `\Omega_c`, `V_c`, `\Delta x_c` | Cell region, measure $V_c=\int_{\Omega_c}dV$, and width; volume equals width for unit cross-section. | Region —; `mesh.Cell_Volume(c)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $A_f$ | `A_f` | Undirected face area, one in this mesh. | `mesh.Face_Area(f)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $D(c,f)$ | `D(c,f)` | Scalar centre-to-centre distance for cell $c$ and incident face $f$; the cell may be owner or neighbour. | `mesh.d_CF(c, f)` | [Mesh §2.7](FVM1D/Mesh1D/Mesh1D.md#27-distances), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 
 ## Grading ratios
 
@@ -121,7 +122,7 @@ Naming policy for grading: public ratio parameters use `local_ratio` and `total_
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $O(f)$, $N(f)$ | `O(f)`, `N(f)` | Owner and neighbour cell indices. Neighbour exists only on an internal face. | `mesh.Owner(f)`, `mesh.Neighbour(f)` (`std::nullopt` on boundaries) | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $O(f)$, $N(f)$ | `O(f)`, `N(f)` | Owner and neighbour cell indices. Neighbour exists only on an internal face. | `mesh.Owner_Index(f)`, `mesh.Neighbour_Index(f)` (`std::nullopt` on boundaries) | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $\mathbf n_f$, $\mathbf S_f$ | `\mathbf n_f`, `\mathbf S_f` | Geometric unit normal and directed area, $\mathbf S_f=A_f\mathbf n_f$. Internally the normal is oriented outward from the owner; on a boundary it points outward. | Normal —; scalar 1D area component `mesh.Sf(f)` | [Mesh §2.8](FVM1D/Mesh1D/Mesh1D.md#28-unit-direction-and-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 | $S_f$ | `S_f` | Directed face area: owner to neighbour internally, outward at boundaries. | `mesh.Sf(f)` | [Mesh §2.8](FVM1D/Mesh1D/Mesh1D.md#28-unit-direction-and-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 | $S_f^{\mathrm{owner}}$, $S_f^{\mathrm{neighbour}}$ | `S_f^{\mathrm{owner}}`, `S_f^{\mathrm{neighbour}}` | Owner and neighbour perspectives; opposite internally. The neighbour helper also negates the boundary value although there is no boundary neighbour. | `mesh.Sf_Owner(f)`, `mesh.Sf_Neighbour(f)` | [Mesh §3.12](FVM1D/Mesh1D/Mesh1D.md#312-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |

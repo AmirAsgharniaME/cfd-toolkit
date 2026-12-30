@@ -78,11 +78,11 @@ public:
     /// \throws std::logic_error If the mesh is moved-from (empty).
     [[nodiscard]] double Length() const;
 
-    /// Returns the owner cell for face f. The owner is defined as the
-    /// lower-indexed adjacent cell on an internal face. For boundary face 0,
-    /// the sole owner is cell 0. For all other faces f, the owner is cell (f-1).
+    /// Returns the owner cell index in this mesh for face index f, including
+    /// boundary faces. In this 1D numbering, face 0 has owner 0; every
+    /// other valid face f has owner f - 1.
     /// Throws std::out_of_range for an invalid face.
-    [[nodiscard]] CellId Owner(FaceId f) const
+    [[nodiscard]] CellId Owner_Index(FaceId f) const
     {
         if (f >= N_Faces())
         {
@@ -92,9 +92,10 @@ public:
         return (f == 0) ? 0 : f - 1;
     }
 
-    /// Returns the cell across an internal face, or nullopt at a boundary.
+    /// Returns the other cell index in this mesh for an internal face index f,
+    /// or nullopt at either boundary. In this 1D numbering, that index is f.
     /// Throws std::out_of_range for an invalid face.
-    [[nodiscard]] std::optional<CellId> Neighbour(FaceId f) const
+    [[nodiscard]] std::optional<CellId> Neighbour_Index(FaceId f) const
     {
         if (f >= N_Faces())
         {
@@ -180,7 +181,7 @@ public:
     }
 
     // --- Indexed geometry queries ---
-    // f: face index; legacy public parameter p: cell index c.
+    // c: cell index; f: face index.
     /// \brief Returns the cross-sectional area of face f.
     /// \param f Face index identifier.
     /// \return Cross-sectional area (1.0 for a unit cross-section).
@@ -192,23 +193,23 @@ public:
         return face_coords_.at(f);
     }
 
-    [[nodiscard]] double Cell_Center_Coord(CellId p) const
+    [[nodiscard]] double Cell_Center_Coord(CellId c) const
     {
-        return cell_center_coords_.at(p);
+        return cell_center_coords_.at(c);
     }
 
-    [[nodiscard]] double Cell_Volume(CellId p) const
+    [[nodiscard]] double Cell_Volume(CellId c) const
     {
-        return cell_volumes_.at(p);
+        return cell_volumes_.at(c);
     }
 
-    /// Returns the two bounding faces in increasing coordinate order.
-    /// Throws std::out_of_range for an invalid cell.
-    [[nodiscard]] std::array<FaceId, 2> Cell_Faces(CellId p) const;
+    /// Returns the indices of the two faces bounding cell c in increasing coordinate order.
+    /// Throws std::out_of_range for an invalid cell index.
+    [[nodiscard]] std::array<FaceId, 2> Cell_Face_Indices(CellId c) const;
 
-    /// Distance from a cell center to an incident face.
-    /// Throws std::out_of_range for invalid or non-incident indices.
-    [[nodiscard]] double Cell_Face_Distance(CellId p, FaceId f) const;
+    /// Returns the scalar distance from the center of cell c to the center of incident face f.
+    /// Throws std::out_of_range for an invalid index or a face not incident on cell c.
+    [[nodiscard]] double d_CF(CellId c, FaceId f) const;
 
     // --- FVM stencil distance metrics ---
 

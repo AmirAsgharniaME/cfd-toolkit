@@ -98,28 +98,28 @@ struct WidthGeometry {
     case GradingType::Uniform:
         break;
     case GradingType::Forward:
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            exponents[p] = static_cast<long double>(p);
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            exponents[c] = static_cast<long double>(c);
         }
         break;
     case GradingType::Backward:
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            exponents[p] = static_cast<long double>(n_cells - 1U - p);
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            exponents[c] = static_cast<long double>(n_cells - 1U - c);
         }
         break;
     case GradingType::BothEnds:
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            exponents[p] = static_cast<long double>(std::min(p, n_cells - 1U - p));
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            exponents[c] = static_cast<long double>(std::min(c, n_cells - 1U - c));
         }
         break;
     case GradingType::Center: {
         const std::size_t center_lower = (n_cells - 1U) / 2U;
         const std::size_t center_upper = n_cells / 2U;
-        for (std::size_t p = 0; p < n_cells; ++p) {
-            const std::size_t distance = p < center_lower ? center_lower - p
-                                      : p > center_upper ? p - center_upper
+        for (std::size_t c = 0; c < n_cells; ++c) {
+            const std::size_t distance = c < center_lower ? center_lower - c
+                                      : c > center_upper ? c - center_upper
                                                          : 0U;
-            exponents[p] = static_cast<long double>(distance);
+            exponents[c] = static_cast<long double>(distance);
         }
         break;
     }
@@ -222,9 +222,9 @@ template<typename Residual>
 
     std::vector<long double> weights(n_cells);
     long double weight_sum = 0.0L;
-    for (std::size_t p = 0; p < n_cells; ++p) {
-        weights[p] = std::exp(exponents[p] * log_r - largest_log_weight);
-        weight_sum += weights[p];
+    for (std::size_t c = 0; c < n_cells; ++c) {
+        weights[c] = std::exp(exponents[c] * log_r - largest_log_weight);
+        weight_sum += weights[c];
     }
     if (!std::isfinite(weight_sum) || weight_sum <= 0.0L) {
         throw std::invalid_argument("1D grading could not normalize cell widths");

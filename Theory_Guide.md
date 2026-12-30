@@ -1046,19 +1046,19 @@ std::size_t N_Faces() const;              // N_c + 1 for a valid mesh
 **Coordinate queries:**
 ```cpp
 double Face_Coord(std::size_t f) const;           // x_f
-double Cell_Center_Coord(std::size_t p) const;   // x^cell_c; p is the API parameter
+double Cell_Center_Coord(std::size_t c) const;   // x^cell_c
 ```
 
 **Geometric queries:**
 ```cpp
-double Cell_Volume(std::size_t p) const;    // V_c = Δx_c; p is the API parameter
+double Cell_Volume(std::size_t c) const;    // V_c = Δx_c
 double Face_Area(std::size_t f) const;      // A_f = 1.0
 ```
 
 **Topological queries:**
 ```cpp
-std::size_t Owner(std::size_t f) const;                        // Owner cell
-std::optional<std::size_t> Neighbour(std::size_t f) const;   // Neighbor (if internal)
+std::size_t Owner_Index(std::size_t f) const;                        // Owner cell
+std::optional<std::size_t> Neighbour_Index(std::size_t f) const;   // Neighbor (if internal)
 ```
 
 **Distance and orientation:**
