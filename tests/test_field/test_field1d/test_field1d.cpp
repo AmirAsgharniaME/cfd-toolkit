@@ -43,7 +43,7 @@ int main()
         const cfd::mesh::FvMesh1D mesh(domain, 4);
 
         // Volume fields allocate one value per cell.
-        cfd::field::Field1D<double, cfd::field::CellLocation> temperature("temperature", mesh);
+        cfd::field::Field1D<double, cfd::field::CellCenter> temperature("temperature", mesh);
         require(temperature.size() == mesh.N_Cells(),
                 "A cell field should have one entry per mesh cell.");
         require_near(temperature[0], 0.0, "The default initial value should be zero.");
@@ -97,8 +97,8 @@ int main()
         static_assert(!std::is_constructible_v<Field, std::string, Mesh&&>);
 
         using FaceField = cfd::field::SurfaceScalarField1D;
-        static_assert(std::is_same_v<Field, cfd::field::Field1D<double, cfd::field::CellLocation>>);
-        static_assert(std::is_same_v<FaceField, cfd::field::Field1D<double, cfd::field::FaceLocation>>);
+        static_assert(std::is_same_v<Field, cfd::field::Field1D<double, cfd::field::CellCenter>>);
+        static_assert(std::is_same_v<FaceField, cfd::field::Field1D<double, cfd::field::FaceCenter>>);
         static_assert(!std::is_constructible_v<FaceField, std::string, Mesh&&>);
         static_assert(!Addable<Field, FaceField>);
         static_assert(!std::is_assignable_v<Field&, FaceField>);
@@ -109,9 +109,9 @@ int main()
         using VolVectorField = cfd::field::VolVectorField1D;
         using SurfaceVectorField = cfd::field::SurfaceVectorField1D;
         static_assert(std::is_same_v<VolVectorField,
-                                     cfd::field::Field1D<cfd::vector::Vector1D, cfd::field::CellLocation>>);
+                                     cfd::field::Field1D<cfd::vector::Vector1D, cfd::field::CellCenter>>);
         static_assert(std::is_same_v<SurfaceVectorField,
-                                     cfd::field::Field1D<cfd::vector::Vector1D, cfd::field::FaceLocation>>);
+                                     cfd::field::Field1D<cfd::vector::Vector1D, cfd::field::FaceCenter>>);
         static_assert(!Addable<VolVectorField, FaceField>);
 
         VolVectorField cell_velocity("cell_velocity", mesh, cfd::vector::Vector1D{1.5});

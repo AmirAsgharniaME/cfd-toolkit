@@ -3,7 +3,6 @@
 > **C++ implementation References**
 > - `Field1D` Class — [field1d.hpp](../../../include/cfd/field/field1d/field1d.hpp) · [field1d.cpp](../../../src/field/field1d/field1d.cpp)
 > - Field arithmetic Functions — [field1d_operators.hpp](../../../include/cfd/field/field1d/field1d_operators.hpp)
-> - `FieldLocation` enum class — [types.hpp](../../../include/cfd/field/types.hpp)
 > - `FvMesh1D` Class — [fv_mesh1d.hpp](../../../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) · [fv_mesh1d.cpp](../../../src/mesh/mesh1d/fv_mesh1d.cpp)
 > - `Vector1D` value type — [vector1d.hpp](../../../include/cfd/vector/vector1d.hpp)
 
@@ -125,7 +124,7 @@ $$
 |---|---|---|
 | $M$ | `mesh` | Mesh object identity. |
 | $N$, $N_f$ | `mesh.N_Cells()`, `mesh.N_Faces()` | Cell and face counts. |
-| $\ell$, $T$ | `LocationTag`, `ValueType` | Sample location and value representation. |
+| $\ell$, $T$ | `StorageTag`, `FieldValueType` | Sample location and value representation. |
 | $n$, $u$, $m$ | `name_`, `values_`, `size()` | Name, sample sequence, and its current length. |
 | $i$, $v$ | `index`, `value` or `initial_val` | Stored sample index and sample value. |
 | $a$, $w$ | `scalar`, right operand's `values_` | Uniform factor and right operand's samples. |
@@ -160,7 +159,7 @@ The equal-count relation is a postcondition of ordinary construction, not an inv
 | ID | Condition or guard | Meaning of failure or branch |
 |---|---|---|
 | V1 | $T$ is `double` or `cfd::vector::Vector1D`. | Other representations fail at compile time. |
-| V2 | $\ell$ is `CellLocation` or `FaceLocation`. | Other locations fail at compile time. |
+| V2 | $\ell$ is `CellCenter` or `FaceCenter`. | Other locations fail at compile time. |
 | V3 | The deleted overload rejects a nonconst mesh rvalue; the caller must keep the mesh alive and stationary. | The overload blocks an ordinary temporary mesh, but cannot enforce lifetime in general. |
 | V4 | Copy assignment: identical $M$. | Separate mesh objects describe distinct site identities, even if their coordinates match. |
 | V5 | Move assignment: same field object. | Returns immediately for self move. |
@@ -254,22 +253,18 @@ The shared-face terms $+J_1$ and $-J_1$ cancel. Adding the cell balances therefo
 |---|---|---|
 | `include/cfd/field/field1d/field1d.hpp` | `src/field/field1d/field1d.cpp` | `cfd::field` |
 | `include/cfd/field/field1d/field1d_operators.hpp` | Same header | `cfd::field` |
-| `include/cfd/field/types.hpp` | Enum declaration only | `cfd::field` |
 | `include/cfd/vector/vector1d.hpp` | Same header | `cfd::vector` |
 | `include/cfd/mesh/mesh1d/fv_mesh1d.hpp` | `src/mesh/mesh1d/fv_mesh1d.cpp` | `cfd::mesh` |
 
-The class header declares the template, constrains its supported types, and declares the aliases and external instantiations. It forward declares the mesh because the state holds a reference. The source includes the complete mesh definition to query its counts, defines the out-of-line members, and explicitly instantiates all four specialisations. Free operator templates are defined in their header for use at the call site. The standalone enum is separate from the template tags.
+The class header declares the template, constrains its supported types, and declares the aliases and external instantiations. It forward declares the mesh because the state holds a reference. The source includes the complete mesh definition to query its counts, defines the out-of-line members, and explicitly instantiates all four specialisations. Free operator templates are defined in their header for use at the call site.
 
 ## 3.2. API map
 
 | C++ element | Physics | Mathematics | Implementation role |
 |---|---|---|---|
-| `CellLocation` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Represents sample placement; the enum is separate from the tags. |
-| `FaceLocation` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Represents sample placement; the enum is separate from the tags. |
-| `FieldLocation` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Represents sample placement; the enum is separate from the tags. |
-| `FieldLocation::Cell_Face` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Represents sample placement; the enum is separate from the tags. |
-| `FieldLocation::Cell_Center` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Represents sample placement; the enum is separate from the tags. |
-| `ValueType, LocationTag (internal)` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Identifies or instantiates the supported specialisations. |
+| `CellCenter` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Empty tag selecting cell-centred storage at compile time. |
+| `FaceCenter` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Empty tag selecting face-centred storage at compile time. |
+| `FieldValueType, StorageTag (internal)` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Identifies or instantiates the supported specialisations. |
 | `VolScalarField1D` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Identifies or instantiates the supported specialisations. |
 | `SurfaceScalarField1D` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Identifies or instantiates the supported specialisations. |
 | `VolVectorField1D` | [Section 1.1](#11-sample-location-and-value-shape) | [Section 2.1](#21-domain-and-state-set) | Identifies or instantiates the supported specialisations. |
@@ -319,51 +314,41 @@ The class header declares the template, constrains its supported types, and decl
 ```cpp
     std::string name_;
     const cfd::mesh::FvMesh1D& mesh_;
-    std::vector<ValueType> values_;
+    std::vector<FieldValueType> values_;
 ```
 
 The string names the data, the reference fixes mesh identity without copying geometry, and the vector owns contiguous sample storage. Counts are derived from storage ([Section 2.1](#21-domain-and-state-set)).
 
 
 ```cpp
-struct CellLocation {};
-struct FaceLocation {};
+struct CellCenter {};
+struct FaceCenter {};
 
-template<typename ValueType, typename LocationTag>
+template<typename FieldValueType, typename StorageTag>
 class Field1D
 {
-    static_assert(std::is_same_v<ValueType, double> ||
-                  std::is_same_v<ValueType, cfd::vector::Vector1D>, "Unsupported field type");
-    static_assert(std::is_same_v<LocationTag, CellLocation> ||
-                  std::is_same_v<LocationTag, FaceLocation>, "Unsupported field location");
+    static_assert(std::is_same_v<FieldValueType, double> ||
+                  std::is_same_v<FieldValueType, cfd::vector::Vector1D>, "Unsupported field type");
+    static_assert(std::is_same_v<StorageTag, CellCenter> ||
+                  std::is_same_v<StorageTag, FaceCenter>, "Unsupported field storage tag");
 
 ```
 
-The class excerpt omits the member declarations. The compile-time assertions enforce V1 and V2 using the exact diagnostics `Unsupported field type` and `Unsupported field location`. The tags select the indexed sites ([Section 1.1](#11-sample-location-and-value-shape)).
+The excerpt combines the tag and class declarations and omits documentation comments and member declarations. The compile-time assertions enforce V1 and V2 using the exact diagnostics `Unsupported field type` and `Unsupported field storage tag`. The tags select the indexed sites without adding per-field storage ([Section 1.1](#11-sample-location-and-value-shape)).
+
+The previous revision described `CellLocation`, `FaceLocation`, and a separate `FieldLocation` enum in `types.hpp`. Those names and that file no longer describe the current sources: the class now uses `CellCenter` and `FaceCenter` as its storage tags.
 
 
 ```cpp
-/// Where a field's values are sampled on the mesh.
-enum class FieldLocation : std::uint8_t
-{
-    Cell_Face,
-    Cell_Center
-};
-```
+extern template class Field1D<double, CellCenter>;
+extern template class Field1D<double, FaceCenter>;
+extern template class Field1D<cfd::vector::Vector1D, CellCenter>;
+extern template class Field1D<cfd::vector::Vector1D, FaceCenter>;
 
-`FieldLocation` names face or centre placement as a scoped enum with `std::uint8_t` as its underlying type. None of the four files uses it to select a `Field1D` specialisation; the template takes a tag type ([Section 2.1](#21-domain-and-state-set)).
-
-
-```cpp
-extern template class Field1D<double, CellLocation>;
-extern template class Field1D<double, FaceLocation>;
-extern template class Field1D<cfd::vector::Vector1D, CellLocation>;
-extern template class Field1D<cfd::vector::Vector1D, FaceLocation>;
-
-using VolScalarField1D = Field1D<double, CellLocation>;
-using SurfaceScalarField1D = Field1D<double, FaceLocation>;
-using VolVectorField1D = Field1D<cfd::vector::Vector1D, CellLocation>;
-using SurfaceVectorField1D = Field1D<cfd::vector::Vector1D, FaceLocation>;
+using VolScalarField1D = Field1D<double, CellCenter>;
+using SurfaceScalarField1D = Field1D<double, FaceCenter>;
+using VolVectorField1D = Field1D<cfd::vector::Vector1D, CellCenter>;
+using SurfaceVectorField1D = Field1D<cfd::vector::Vector1D, FaceCenter>;
 ```
 
 | Alias | Representation | Location |
@@ -373,14 +358,14 @@ using SurfaceVectorField1D = Field1D<cfd::vector::Vector1D, FaceLocation>;
 | `VolVectorField1D` | `Vector1D` | Cell |
 | `SurfaceVectorField1D` | `Vector1D` | Face |
 
-The external declarations pair with these explicit instantiation definitions. Consumers link the field implementation for the out-of-line methods ([Section 3.1](#31-file-layout)).
+The header excerpt omits documentation comments between declarations. The external declarations pair with these explicit instantiation definitions. Consumers link the field implementation for the out-of-line methods ([Section 3.1](#31-file-layout)).
 
 
 ```cpp
-template class Field1D<double, CellLocation>;
-template class Field1D<double, FaceLocation>;
-template class Field1D<cfd::vector::Vector1D, CellLocation>;
-template class Field1D<cfd::vector::Vector1D, FaceLocation>;
+template class Field1D<double, CellCenter>;
+template class Field1D<double, FaceCenter>;
+template class Field1D<cfd::vector::Vector1D, CellCenter>;
+template class Field1D<cfd::vector::Vector1D, FaceCenter>;
 ```
 
 These definitions supply the same four type and location combinations ([Section 2.1](#21-domain-and-state-set)).
@@ -396,13 +381,12 @@ These definitions supply the same four type and location combinations ([Section 
     (
         std::string name,
         const cfd::mesh::FvMesh1D& mesh,
-        const ValueType& initial_val = ValueType{}
+        const FieldValueType& initial_val = FieldValueType{}
     );
-    // Delete rvalue mesh constructor to prevent dangling reference to temporary mesh objects
-    Field1D(std::string, cfd::mesh::FvMesh1D&&, const ValueType& = ValueType{}) = delete;
+    Field1D(std::string, cfd::mesh::FvMesh1D&&, const FieldValueType& = FieldValueType{}) = delete;
 ```
 
-The declaration supplies `explicit` and the default value, neither of which repeats in the definition. The rvalue overload is deleted at its declaration.
+The excerpt omits the header's documentation comments. The declaration supplies `explicit` and the default value, neither of which repeats in the definition. The rvalue overload is deleted at its declaration.
 
 | Parameter | Meaning |
 |---|---|
@@ -420,19 +404,19 @@ The declaration supplies `explicit` and the default value, neither of which repe
 | Populate | Select the mesh count and fill storage. | Constructor body. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>::Field1D(std::string name, const cfd::mesh::FvMesh1D& mesh,
-                                   const ValueType& initial_val)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>::Field1D(std::string name, const cfd::mesh::FvMesh1D& mesh,
+                                   const FieldValueType& initial_val)
     : name_(std::move(name)), mesh_(mesh)
 {
-    if constexpr (std::is_same_v<LocationTag, CellLocation>)
+    if constexpr (std::is_same_v<StorageTag, CellCenter>)
         values_.assign(mesh.N_Cells(), initial_val);
     else
         values_.assign(mesh.N_Faces(), initial_val);
 }
 ```
 
-The constructor selects the count at compile time from V2. V3 leaves the lifetime obligation with the caller ([Section 2.2](#22-construction-and-assignment)).
+The definition omits its explanatory comments. The constructor selects the count at compile time from V2. V3 leaves the lifetime obligation with the caller ([Section 2.2](#22-construction-and-assignment)).
 
 ### 3.4.2. Copy and move construction
 
@@ -479,25 +463,25 @@ Neither declaration adds a qualifier absent from its definition.
 | Commit | Copy or move the name and vector. | After the guard. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator=(const Field1D<ValueType, LocationTag>& rhs)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator=(const Field1D<FieldValueType, StorageTag>& rhs)
 {
     if (&mesh_ != &rhs.mesh_)
     {
-        throw std::invalid_argument("Field1D<Type, LocationTag>::operator=: mesh mismatch");
+        throw std::invalid_argument("Field1D<Type, StorageTag>::operator=: mesh mismatch");
     }
     name_ = rhs.name_;
     values_ = rhs.values_;
     return *this;
 }
 
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator=(Field1D<ValueType, LocationTag>&& rhs)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator=(Field1D<FieldValueType, StorageTag>&& rhs)
 {
     if (this == &rhs) return *this;
     if (&mesh_ != &rhs.mesh_)
     {
-        throw std::invalid_argument("Field1D<Type, LocationTag>::operator=: mesh mismatch");
+        throw std::invalid_argument("Field1D<Type, StorageTag>::operator=: mesh mismatch");
     }
     name_ = std::move(rhs.name_);
     values_ = std::move(rhs.values_);
@@ -505,7 +489,7 @@ Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator=(Fiel
 }
 ```
 
-Copy checks V4 before the two assignments. Move takes the V5 early return for self move, checks V6, and then transfers both members. Rejection precedes mutation, with the copy allocation limitation described in [Section 2.2](#22-construction-and-assignment).
+The definitions omit explanatory comments. Copy checks V4 before the two assignments. Move takes the V5 early return for self move, checks V6, and then transfers both members. Rejection precedes mutation, with the copy allocation limitation described in [Section 2.2](#22-construction-and-assignment).
 
 ### 3.4.4. Destruction
 
@@ -547,8 +531,8 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A const reference to the stored name.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-const std::string& Field1D<ValueType, LocationTag>::Name() const noexcept
+template<typename FieldValueType, typename StorageTag>
+const std::string& Field1D<FieldValueType, StorageTag>::Name() const noexcept
 { return name_; }
 ```
 
@@ -573,8 +557,8 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A const reference to the bound mesh.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-const cfd::mesh::FvMesh1D& Field1D<ValueType, LocationTag>::Mesh() const noexcept
+template<typename FieldValueType, typename StorageTag>
+const cfd::mesh::FvMesh1D& Field1D<FieldValueType, StorageTag>::Mesh() const noexcept
 { return mesh_; }
 ```
 
@@ -599,8 +583,8 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - The number of elements currently stored.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-std::size_t Field1D<ValueType, LocationTag>::size() const noexcept
+template<typename FieldValueType, typename StorageTag>
+std::size_t Field1D<FieldValueType, StorageTag>::size() const noexcept
 { return values_.size(); }
 ```
 
@@ -611,7 +595,7 @@ The vector supplies the count. See [Section 2.3](#23-observation-and-fill).
 **Purpose:** The number of elements currently stored in a face field.
 
 ```cpp
-    [[nodiscard]] std::size_t N_Faces() const noexcept requires std::is_same_v<LocationTag, FaceLocation>;
+    [[nodiscard]] std::size_t N_Faces() const noexcept requires std::is_same_v<StorageTag, FaceCenter>;
 ```
 
 The declarations add `[[nodiscard]]`; the out-of-line definitions retain the other shown qualifiers.
@@ -625,8 +609,8 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - The number of elements currently stored in a face field.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-std::size_t Field1D<ValueType, LocationTag>::N_Faces() const noexcept requires std::is_same_v<LocationTag, FaceLocation>
+template<typename FieldValueType, typename StorageTag>
+std::size_t Field1D<FieldValueType, StorageTag>::N_Faces() const noexcept requires std::is_same_v<StorageTag, FaceCenter>
 { return values_.size(); }
 ```
 
@@ -637,8 +621,8 @@ V7 restricts this query to face fields. It reports the vector length, including 
 **Purpose:** Read or update one sample with a valid index.
 
 ```cpp
-    [[nodiscard]] ValueType& operator[](std::size_t index) noexcept;
-    [[nodiscard]] const ValueType& operator[](std::size_t index) const noexcept;
+    [[nodiscard]] FieldValueType& operator[](std::size_t index) noexcept;
+    [[nodiscard]] const FieldValueType& operator[](std::size_t index) const noexcept;
 ```
 
 The declarations add `[[nodiscard]]`; the out-of-line definitions retain the other shown qualifiers.
@@ -652,12 +636,12 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A mutable reference on a mutable field or a const reference on a const field.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-ValueType& Field1D<ValueType, LocationTag>::operator[](std::size_t index) noexcept
+template<typename FieldValueType, typename StorageTag>
+FieldValueType& Field1D<FieldValueType, StorageTag>::operator[](std::size_t index) noexcept
 { return values_[index]; }
 
-template<typename ValueType, typename LocationTag>
-const ValueType& Field1D<ValueType, LocationTag>::operator[](std::size_t index) const noexcept
+template<typename FieldValueType, typename StorageTag>
+const FieldValueType& Field1D<FieldValueType, StorageTag>::operator[](std::size_t index) const noexcept
 { return values_[index]; }
 ```
 
@@ -668,8 +652,8 @@ The vector is indexed directly, so V8 is a caller precondition ([Section 2.3](#2
 **Purpose:** Read or update a sample after checking its index.
 
 ```cpp
-    [[nodiscard]] ValueType& at(std::size_t index);
-    [[nodiscard]] const ValueType& at(std::size_t index) const;
+    [[nodiscard]] FieldValueType& at(std::size_t index);
+    [[nodiscard]] const FieldValueType& at(std::size_t index) const;
 ```
 
 The declarations add `[[nodiscard]]`; the out-of-line definitions retain the other shown qualifiers.
@@ -683,17 +667,17 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A mutable or const reference; an invalid index throws `std::out_of_range`.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-ValueType& Field1D<ValueType, LocationTag>::at(std::size_t index)
+template<typename FieldValueType, typename StorageTag>
+FieldValueType& Field1D<FieldValueType, StorageTag>::at(std::size_t index)
 {
-    if (index >= values_.size()) throw std::out_of_range("Field1D<Type, LocationTag>::at: index out of range");
+    if (index >= values_.size()) throw std::out_of_range("Field1D<Type, StorageTag>::at: index out of range");
     return values_[index];
 }
 
-template<typename ValueType, typename LocationTag>
-const ValueType& Field1D<ValueType, LocationTag>::at(std::size_t index) const
+template<typename FieldValueType, typename StorageTag>
+const FieldValueType& Field1D<FieldValueType, StorageTag>::at(std::size_t index) const
 {
-    if (index >= values_.size()) throw std::out_of_range("Field1D<Type, LocationTag>::at: index out of range");
+    if (index >= values_.size()) throw std::out_of_range("Field1D<Type, StorageTag>::at: index out of range");
     return values_[index];
 }
 ```
@@ -705,8 +689,8 @@ Both overloads check V9 before indexing ([Section 2.3](#23-observation-and-fill)
 **Purpose:** View the current sample buffer.
 
 ```cpp
-    [[nodiscard]] std::span<ValueType> values() noexcept;
-    [[nodiscard]] std::span<const ValueType> values() const noexcept;
+    [[nodiscard]] std::span<FieldValueType> values() noexcept;
+    [[nodiscard]] std::span<const FieldValueType> values() const noexcept;
 ```
 
 The declarations add `[[nodiscard]]`; the out-of-line definitions retain the other shown qualifiers.
@@ -720,12 +704,12 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A mutable or const span with the field's current length.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-std::span<ValueType> Field1D<ValueType, LocationTag>::values() noexcept
+template<typename FieldValueType, typename StorageTag>
+std::span<FieldValueType> Field1D<FieldValueType, StorageTag>::values() noexcept
 { return values_; }
 
-template<typename ValueType, typename LocationTag>
-std::span<const ValueType> Field1D<ValueType, LocationTag>::values() const noexcept
+template<typename FieldValueType, typename StorageTag>
+std::span<const FieldValueType> Field1D<FieldValueType, StorageTag>::values() const noexcept
 { return values_; }
 ```
 
@@ -736,8 +720,8 @@ The vector converts directly to a span. All three spellings view the same storag
 **Purpose:** View the current sample buffer.
 
 ```cpp
-    [[nodiscard]] std::span<ValueType> span() noexcept;
-    [[nodiscard]] std::span<const ValueType> span() const noexcept;
+    [[nodiscard]] std::span<FieldValueType> span() noexcept;
+    [[nodiscard]] std::span<const FieldValueType> span() const noexcept;
 ```
 
 The declarations add `[[nodiscard]]`; the out-of-line definitions retain the other shown qualifiers.
@@ -751,12 +735,12 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A mutable or const span with the field's current length.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-std::span<ValueType> Field1D<ValueType, LocationTag>::span() noexcept
+template<typename FieldValueType, typename StorageTag>
+std::span<FieldValueType> Field1D<FieldValueType, StorageTag>::span() noexcept
 { return values_; }
 
-template<typename ValueType, typename LocationTag>
-std::span<const ValueType> Field1D<ValueType, LocationTag>::span() const noexcept
+template<typename FieldValueType, typename StorageTag>
+std::span<const FieldValueType> Field1D<FieldValueType, StorageTag>::span() const noexcept
 { return values_; }
 ```
 
@@ -767,8 +751,8 @@ The vector converts directly to a span. All three spellings view the same storag
 **Purpose:** View the current sample buffer.
 
 ```cpp
-    [[nodiscard]] std::span<ValueType> Values() noexcept;
-    [[nodiscard]] std::span<const ValueType> Values() const noexcept;
+    [[nodiscard]] std::span<FieldValueType> Values() noexcept;
+    [[nodiscard]] std::span<const FieldValueType> Values() const noexcept;
 ```
 
 The declarations add `[[nodiscard]]`; the out-of-line definitions retain the other shown qualifiers.
@@ -782,12 +766,12 @@ The declarations add `[[nodiscard]]`; the out-of-line definitions retain the oth
 - A mutable or const span with the field's current length.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-std::span<ValueType> Field1D<ValueType, LocationTag>::Values() noexcept
+template<typename FieldValueType, typename StorageTag>
+std::span<FieldValueType> Field1D<FieldValueType, StorageTag>::Values() noexcept
 { return values_; }
 
-template<typename ValueType, typename LocationTag>
-std::span<const ValueType> Field1D<ValueType, LocationTag>::Values() const noexcept
+template<typename FieldValueType, typename StorageTag>
+std::span<const FieldValueType> Field1D<FieldValueType, StorageTag>::Values() const noexcept
 { return values_; }
 ```
 
@@ -798,7 +782,7 @@ The vector converts directly to a span. All three spellings view the same storag
 **Purpose:** Replace every sample with a uniform value.
 
 ```cpp
-    void Fill(const ValueType& value);
+    void Fill(const FieldValueType& value);
 ```
 
 The declaration adds no qualifiers.
@@ -812,8 +796,8 @@ The declaration adds no qualifiers.
 - No return value; the existing entries are overwritten.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-void Field1D<ValueType, LocationTag>::Fill(const ValueType& value) { std::fill(values_.begin(), values_.end(), value); }
+template<typename FieldValueType, typename StorageTag>
+void Field1D<FieldValueType, StorageTag>::Fill(const FieldValueType& value) { std::fill(values_.begin(), values_.end(), value); }
 ```
 
 The fill uses the current storage range and preserves its length ([Section 2.3](#23-observation-and-fill)).
@@ -844,11 +828,11 @@ The declaration adds no qualifiers absent from the definition.
 | Update | Apply the operation sample by sample. | Loop body. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator+=(const Field1D<ValueType, LocationTag>& rhs)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator+=(const Field1D<FieldValueType, StorageTag>& rhs)
 {
-    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, LocationTag>::operator+=: mesh mismatch");
-    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, LocationTag>::operator+=: size mismatch");
+    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, StorageTag>::operator+=: mesh mismatch");
+    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, StorageTag>::operator+=: size mismatch");
     for (std::size_t i = 0; i < values_.size(); ++i) values_[i] += rhs.values_[i];
     return *this;
 }
@@ -880,11 +864,11 @@ The declaration adds no qualifiers absent from the definition.
 | Update | Apply the operation sample by sample. | Loop body. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator-=(const Field1D<ValueType, LocationTag>& rhs)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator-=(const Field1D<FieldValueType, StorageTag>& rhs)
 {
-    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, LocationTag>::operator-=: mesh mismatch");
-    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, LocationTag>::operator-=: size mismatch");
+    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, StorageTag>::operator-=: mesh mismatch");
+    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, StorageTag>::operator-=: size mismatch");
     for (std::size_t i = 0; i < values_.size(); ++i) values_[i] -= rhs.values_[i];
     return *this;
 }
@@ -897,7 +881,7 @@ V12 and V13 apply before any writes. The loop updates the corresponding stored v
 **Purpose:** Multiply corresponding scalar samples.
 
 ```cpp
-    Field1D& operator*=(const Field1D& rhs) requires std::is_same_v<ValueType, double>;
+    Field1D& operator*=(const Field1D& rhs) requires std::is_same_v<FieldValueType, double>;
 ```
 
 The declaration adds no qualifiers absent from the definition.
@@ -916,11 +900,11 @@ The declaration adds no qualifiers absent from the definition.
 | Update | Apply the operation sample by sample. | Loop body. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator*=(const Field1D<ValueType, LocationTag>& rhs) requires std::is_same_v<ValueType, double>
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator*=(const Field1D<FieldValueType, StorageTag>& rhs) requires std::is_same_v<FieldValueType, double>
 {
-    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, LocationTag>::operator*=: mesh mismatch");
-    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, LocationTag>::operator*=: size mismatch");
+    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, StorageTag>::operator*=: mesh mismatch");
+    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, StorageTag>::operator*=: size mismatch");
     for (std::size_t i = 0; i < values_.size(); ++i) values_[i] *= rhs.values_[i];
     return *this;
 }
@@ -933,7 +917,7 @@ V14, then V15 and V16 at runtime govern availability and validation. The loop up
 **Purpose:** Divide corresponding scalar samples.
 
 ```cpp
-    Field1D& operator/=(const Field1D& rhs) requires std::is_same_v<ValueType, double>;
+    Field1D& operator/=(const Field1D& rhs) requires std::is_same_v<FieldValueType, double>;
 ```
 
 The declaration adds no qualifiers absent from the definition.
@@ -952,14 +936,14 @@ The declaration adds no qualifiers absent from the definition.
 | Update | Apply the operation sample by sample. | Loop body. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator/=(const Field1D<ValueType, LocationTag>& rhs) requires std::is_same_v<ValueType, double>
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator/=(const Field1D<FieldValueType, StorageTag>& rhs) requires std::is_same_v<FieldValueType, double>
 {
-    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, LocationTag>::operator/=: mesh mismatch");
-    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, LocationTag>::operator/=: size mismatch");
+    if (&mesh_ != &rhs.mesh_) throw std::invalid_argument("Field1D<Type, StorageTag>::operator/=: mesh mismatch");
+    if (values_.size() != rhs.values_.size()) throw std::invalid_argument("Field1D<Type, StorageTag>::operator/=: size mismatch");
     if (std::find(rhs.values_.begin(), rhs.values_.end(), 0.0) != rhs.values_.end())
     {
-        throw std::invalid_argument("Field1D<Type, LocationTag>::operator/=: division by zero");
+        throw std::invalid_argument("Field1D<Type, StorageTag>::operator/=: division by zero");
     }
     for (std::size_t i = 0; i < values_.size(); ++i)
     {
@@ -990,10 +974,10 @@ The declaration adds no qualifiers absent from the definition.
 - A reference to the updated field.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator*=(double scalar)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator*=(double scalar)
 {
-    for (ValueType& value : values_) value *= scalar;
+    for (FieldValueType& value : values_) value *= scalar;
     return *this;
 }
 ```
@@ -1024,11 +1008,11 @@ The declaration adds no qualifiers absent from the definition.
 | Update | Apply the operation sample by sample. | Loop body. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-Field1D<ValueType, LocationTag>& Field1D<ValueType, LocationTag>::operator/=(double scalar)
+template<typename FieldValueType, typename StorageTag>
+Field1D<FieldValueType, StorageTag>& Field1D<FieldValueType, StorageTag>::operator/=(double scalar)
 {
-    if (scalar == 0.0) throw std::invalid_argument("Field1D<Type, LocationTag>::operator/=: division by zero");
-    for (ValueType& value : values_) value /= scalar;
+    if (scalar == 0.0) throw std::invalid_argument("Field1D<Type, StorageTag>::operator/=: division by zero");
+    for (FieldValueType& value : values_) value /= scalar;
     return *this;
 }
 ```
@@ -1042,11 +1026,11 @@ V21 applies before any writes. The loop updates the corresponding stored values 
 **Purpose:** Add two fields with matching mesh and location.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator+
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator+
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 ```
 
@@ -1067,11 +1051,11 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator+
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator+
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 {
     lhs += rhs;
@@ -1086,11 +1070,11 @@ The operator delegates to `operator+=`; V10 and V11 apply ([Section 2.4](#24-ari
 **Purpose:** Subtract one field from another with matching mesh and location.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator-
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator-
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 ```
 
@@ -1111,11 +1095,11 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator-
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator-
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 {
     lhs -= rhs;
@@ -1130,8 +1114,8 @@ The operator delegates to `operator-=`; V12 and V13 apply ([Section 2.4](#24-ari
 **Purpose:** Negate every value in a field.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator-(Field1D<ValueType, LocationTag> field)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator-(Field1D<FieldValueType, StorageTag> field)
 ```
 
 The signature is shown as an excerpt; the header defines the function in place with `[[nodiscard]]`. The leading comment is omitted from the definition because the purpose above covers it.
@@ -1150,8 +1134,8 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator-(Field1D<ValueType, LocationTag> field)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator-(Field1D<FieldValueType, StorageTag> field)
 {
     field *= -1.0;
     return field;
@@ -1165,8 +1149,8 @@ The operator delegates to `operator*=` with a factor of −1; no compatibility c
 **Purpose:** Multiply a field by a scalar.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator*(Field1D<ValueType, LocationTag> lhs, double scalar)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator*(Field1D<FieldValueType, StorageTag> lhs, double scalar)
 ```
 
 The signature is shown as an excerpt; the header defines the function in place with `[[nodiscard]]`. The leading comment is omitted from the definition because the purpose above covers it.
@@ -1186,8 +1170,8 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator*(Field1D<ValueType, LocationTag> lhs, double scalar)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator*(Field1D<FieldValueType, StorageTag> lhs, double scalar)
 {
     lhs *= scalar;
     return lhs;
@@ -1201,8 +1185,8 @@ The operator delegates to `operator*=`; no compatibility check is needed ([Secti
 **Purpose:** Multiply a field by a scalar.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator*(double scalar, Field1D<ValueType, LocationTag> rhs)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator*(double scalar, Field1D<FieldValueType, StorageTag> rhs)
 ```
 
 The signature is shown as an excerpt; the header defines the function in place with `[[nodiscard]]`. The leading comment is omitted from the definition because the purpose above covers it.
@@ -1222,8 +1206,8 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator*(double scalar, Field1D<ValueType, LocationTag> rhs)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator*(double scalar, Field1D<FieldValueType, StorageTag> rhs)
 {
     rhs *= scalar;
     return std::move(rhs);
@@ -1237,8 +1221,8 @@ The operator delegates to `operator*=` and explicitly moves the local result on 
 **Purpose:** Divide a field by a scalar.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator/(Field1D<ValueType, LocationTag> lhs, double scalar)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator/(Field1D<FieldValueType, StorageTag> lhs, double scalar)
 ```
 
 The signature is shown as an excerpt; the header defines the function in place with `[[nodiscard]]`. The leading comment is omitted from the definition because the purpose above covers it.
@@ -1258,8 +1242,8 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator/(Field1D<ValueType, LocationTag> lhs, double scalar)
+template<typename FieldValueType, typename StorageTag>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator/(Field1D<FieldValueType, StorageTag> lhs, double scalar)
 {
     lhs /= scalar;
     return lhs;
@@ -1273,12 +1257,12 @@ The operator delegates to `operator/=`; V21 applies ([Section 2.4](#24-arithmeti
 **Purpose:** Multiply two scalar fields with matching mesh and location.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-    requires std::is_same_v<ValueType, double>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator*
+template<typename FieldValueType, typename StorageTag>
+    requires std::is_same_v<FieldValueType, double>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator*
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 ```
 
@@ -1299,12 +1283,12 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-    requires std::is_same_v<ValueType, double>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator*
+template<typename FieldValueType, typename StorageTag>
+    requires std::is_same_v<FieldValueType, double>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator*
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 {
     lhs *= rhs;
@@ -1319,12 +1303,12 @@ The operator delegates to `operator*=`; V14–V16 apply ([Section 2.4](#24-arith
 **Purpose:** Divide one scalar field by another with matching mesh and location.
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-    requires std::is_same_v<ValueType, double>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator/
+template<typename FieldValueType, typename StorageTag>
+    requires std::is_same_v<FieldValueType, double>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator/
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 ```
 
@@ -1345,12 +1329,12 @@ The signature is shown as an excerpt; the header defines the function in place w
 | Return | Return the updated field. | Return statement. |
 
 ```cpp
-template<typename ValueType, typename LocationTag>
-    requires std::is_same_v<ValueType, double>
-[[nodiscard]] Field1D<ValueType, LocationTag> operator/
+template<typename FieldValueType, typename StorageTag>
+    requires std::is_same_v<FieldValueType, double>
+[[nodiscard]] Field1D<FieldValueType, StorageTag> operator/
 (
-    Field1D<ValueType, LocationTag> lhs,
-    const Field1D<ValueType, LocationTag>& rhs
+    Field1D<FieldValueType, StorageTag> lhs,
+    const Field1D<FieldValueType, StorageTag>& rhs
 )
 {
     lhs /= rhs;
@@ -1404,7 +1388,7 @@ Field division validates all divisors before modifying any sample. For example, 
 |---|---|---|
 | Mesh reference | Own or duplicate geometry. | All samples identify sites on the original object ([Section 2.1](#21-domain-and-state-set)). |
 | Vector storage, derived count | Cache a redundant count. | Access and iteration use the actual buffer length, including on moved-from fields ([Section 2.3](#23-observation-and-fill)). |
-| Location tags | Store the standalone location enum on every field. | The type prevents ordinary mixed-location arithmetic and removes the need to store location per instance ([Section 3.3](#33-state-tags-and-specialisations)). |
+| Location tags | Store a runtime location value on every field. | The type prevents ordinary mixed-location arithmetic and removes the need to store location per instance ([Section 3.3](#33-state-tags-and-specialisations)). |
 | Exact mesh identity | Compare mesh coordinates. | Compatibility means sharing the same site identity ([Section 2.2](#22-construction-and-assignment)). |
 | Division preflight | Reject a zero after earlier entries are overwritten. | The scan leaves all samples unchanged on a zero divisor ([Section 3.8](#38-validation-and-diagnostics)). |
 | Free operators reuse compound operators | Maintain separate validation and loops. | The same checks and arithmetic apply to both forms ([Section 3.7](#37-free-arithmetic-contracts)). |
@@ -1421,10 +1405,7 @@ Field division validates all divisors before modifying any sample. For example, 
 | [Domain1D](../Domain1D/Domain1D.md) | Supplies the interval from which the mesh is built; the field does not retain the domain. |
 | [Mesh1D](../Mesh1D/Mesh1D.md) | Supplies the borrowed mesh identity and initial site counts. Its current move constructor omits face-area storage, and its surface-vector header comments say boundary faces throw even though the implementation handles them. A mesh used by a field must remain stationary. |
 | `Vector1D` | Supplies the one-component vector representation and its componentwise arithmetic. |
-| `FieldLocation` | The separate enum declares `Cell_Face` and `Cell_Center`; the actual `Field1D` template accepts the types `FaceLocation` and `CellLocation`, respectively. The enum values are not the tags and no conversion between them appears in these sources. |
 | `Laplacian` | Consumes a cell scalar diffusivity field and performs its own geometric and numerical checks. |
-
-The enum naming discrepancy is a difference between two declarations, not an implicit mapping in the code. The correct template argument corresponding to `Cell_Face` is the type `FaceLocation`; for `Cell_Center` it is `CellLocation`.
 
 ## 3.11. Pitfalls and best practices
 

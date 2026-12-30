@@ -6,8 +6,9 @@ namespace cfd::vector
 /// A lightweight one-dimensional vector value.
 struct Vector1D
 {
-    double x{0.0};
+    double x{0.0};  // Supplies zero when the defaulted constructor runs.
 
+    // Uses the member initializer, so Vector1D{} is a zero vector.
     constexpr Vector1D() noexcept = default;
     explicit constexpr Vector1D(double val) noexcept : x(val) {}
 
