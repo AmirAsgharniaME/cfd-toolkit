@@ -56,11 +56,11 @@ For this one-dimensional class the area is always one, but the mesh still expose
 
 ## 1.3 Numbering, ownership and neighbour relationships
 
-Faces are indexed $f=0,\dots,N$ in increasing coordinate order; cells are indexed $p=0,\dots,N-1$ in the same order, where $N$ is the cell count (see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices)). Cell $p$ is bounded by faces $p$ and $p+1$. Consequently:
+Faces are indexed $f=0,\dots,N_c$ in increasing coordinate order; cells are indexed $c=0,\dots,N_c-1$ in the same order, where $N_c$ is the cell count (see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices)). Cell $c$ is bounded by faces $c$ and $c+1$. Consequently:
 
 - face zero belongs to the boundary at the domain start and is owned by the first cell;
 - an internal face has a lower-indexed owner and a higher-indexed neighbour;
-- face $N$ belongs to the boundary at the domain end and is owned by the last cell;
+- face $N_c$ belongs to the boundary at the domain end and is owned by the last cell;
 - a boundary face has no neighbour across the exterior.
 
 Every face has exactly one owner, including each boundary face. The neighbour exists only on an internal face. This convention makes a flux sign independent of how a solver happens to loop over cells.
@@ -81,9 +81,9 @@ An internal face has a directed area whose normal points from owner to neighbour
 
 This convention has a direct physical purpose. If the same diffusive flux is expressed once from the owner perspective and once from the neighbour perspective, the two contributions are exact negatives. What leaves one cell enters the other. The paired signs make that conservation identity explicit during matrix assembly and avoid evaluating a face flux twice with independently chosen orientations.
 
-At face 0 the orientation points outward in the $-x$ direction; at face $N$ it points outward in the $+x$ direction. Boundary data are not part of the mesh, but an outward orientation gives boundary contributions a consistent sign when another component applies them.
+At face 0 the orientation points outward in the $-x$ direction; at face $N_c$ it points outward in the $+x$ direction. Boundary data are not part of the mesh, but an outward orientation gives boundary contributions a consistent sign when another component applies them.
 
-In one dimension the internal owner-to-neighbour direction is positive and the boundary directions are negative at face 0 and positive at face $N$. The implementation still derives the internal direction from cell-centre coordinates, so its sign follows from the stored ordering rather than from a disconnected hard-coded assumption.
+In one dimension the internal owner-to-neighbour direction is positive and the boundary directions are negative at face 0 and positive at face $N_c$. The implementation checks the cell-centre ordering before selecting the internal directed-area sign.
 
 ## 1.5 A snapshot with stable query relationships
 
@@ -111,7 +111,7 @@ The public interface follows the physical questions in this section:
 
 | Physical question | Operation family |
 |---|---|
-| How was the mesh subdivided, and what is its extent? | uniform or graded construction; $N$ and $N_f$; start, end and length |
+| How was the mesh subdivided, and what is its extent? | uniform or graded construction; $N_c$ and $N_f$; start, end and length |
 | Where are the stored geometry values? | face, centre, volume and area queries, including span views |
 | Which cells belong to a face or a cell? | owner, neighbour and cell-face incidence |
 | How far is a centre from a face or another centre? | cell-face, owner-face, neighbour-face and owner-neighbour distances |
@@ -126,49 +126,53 @@ Copy and move construction preserve the mesh as a value while respecting the lif
 
 ## 2.1 Symbols and the valid mesh
 
+The approved [mesh indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) are cell $c$, face $f$, and counts $N_c$ and $N_f$. Some later material still uses the older cell-index and count notation and is pending migration. These are mesh indices, not necessarily global identifiers, degrees of freedom or matrix rows. Structured logical coordinates $i,j,k$ are separate: for zero-based contiguous first-direction-fastest numbering, $c=i$, $c=i+N_xj$, or $c=i+N_x(j+N_yk)$ in one, two, or three dimensions respectively. General face connectivity needs no structured coordinates.
+
+For this increasing-coordinate mesh, $O(f)=f-1$ and $N(f)=f$ on $1\le f<N_c$. Face $0$ belongs to cell $0$, face $N_c$ belongs to cell $N_c-1$, and neither has a neighbour. A single-cell mesh has two boundaries and no internal face. On an internal face the code checks $x_{N(f)}-x_{O(f)}>0$ and selects $+A_f$; it does not normalize that difference in `Sf()`. The boundary branches select $-A_f$ and $+A_f$. `e_ON()` separately divides the positive difference by itself. The [reference area](../../CFD_Symbol_Registry.md#face-orientation) satisfies $\mathbf S_f=A_f\mathbf n_f$, with opposite cell-outward signs on the two sides. In a non-orthogonal multidimensional mesh a centre displacement is not generally a face normal.
+
 Let the [domain](../../CFD_Symbol_Registry.md#domain-and-boundary) be
 
 $$
 \Omega = [x_0, x_1], \qquad L = x_1 - x_0 > 0,
 $$
 
-with $N \ge 1$ cells. The 1D mesh has $N_f=N+1$ faces; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
+with $N_c \ge 1$ cells. The 1D mesh has $N_f=N_c+1$ faces; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
 
 $$
-x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N} = x_1
+x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N_c} = x_1
 $$
 
-and $N$ cells indexed by $p=0,\dots,N-1$. Cell $p$ is the closed interval between consecutive faces,
+and $N_c$ cells indexed by $c=0,\dots,N_c-1$. Cell $c$ is the closed interval between consecutive faces,
 
 $$
-C_p = [x^{\mathrm{face}}_{p}, x^{\mathrm{face}}_{p+1}],
+\Omega_c = [x^{\mathrm{face}}_{c}, x^{\mathrm{face}}_{c+1}],
 $$
 
 with width or one-dimensional volume
 
 $$
-Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0,
+Δx_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_{c} > 0,
 $$
 
 and represented centre
 
 $$
-x^{\mathrm{cell}}_{p} = \operatorname{fl}\!\left(\operatorname{midpoint}(x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\right),
+x^{\mathrm{cell}}_{c} = \operatorname{fl}\!\left(\operatorname{midpoint}(x^{\mathrm{face}}_{c},x^{\mathrm{face}}_{c+1})\right),
 $$
 
 where `midpoint` is the operation implemented by `std::midpoint`. Each face has cross-sectional area
 
 $$
-A_f = 1, \qquad f=0,\dots,N.
+A_f = 1, \qquad f=0,\dots,N_c.
 $$
 
-The notation agrees with the preceding documents: $R$ is the largest-to-smallest width ratio, $r$ is the exponent-step growth factor, $e_p$ is the cell exponent and $S$ is the exponent span, distinct from the face surface vector $S_f$. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios), [grading exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents), and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Those grading quantities determine the faces during graded construction; they are not stored in the mesh.
+The notation agrees with the preceding documents: $R$ is the largest-to-smallest width ratio, $r$ is the exponent-step growth factor, $e_c$ is the cell exponent and $S$ is the exponent span, distinct from the face surface vector $S_f$. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios), [grading exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents), and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Those grading quantities determine the faces during graded construction; they are not stored in the mesh.
 
 The cell interiors are pairwise disjoint. Together with the internal faces,
 they cover the open domain:
 
 $$
-(x_0,x_1) = \left(\bigcup_{p=0}^{N-1} (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\right) \cup \{x^{\mathrm{face}}_1,\dots,x^{\mathrm{face}}_{N-1}\}, \qquad (x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1})\cap(x^{\mathrm{face}}_{q},x^{\mathrm{face}}_{q+1})=\varnothing \quad (p\ne q).
+(x_0,x_1) = \left(\bigcup_{c=0}^{N_c-1} (x^{\mathrm{face}}_{c},x^{\mathrm{face}}_{c+1})\right) \cup \{x^{\mathrm{face}}_1,\dots,x^{\mathrm{face}}_{N_c-1}\}, \qquad (x^{\mathrm{face}}_{c},x^{\mathrm{face}}_{c+1})\cap(x^{\mathrm{face}}_{q},x^{\mathrm{face}}_{q+1})=\varnothing \quad (c\ne q).
 $$
 
 The previous revision equated the open domain with the union of cell interiors alone; that omitted the internal faces.
@@ -176,10 +180,10 @@ The previous revision equated the open domain with the union of cell interiors a
 The boundary of the mesh consists of the two end faces:
 
 $$
-x^{\mathrm{face}}_{0}=x_0, \qquad x^{\mathrm{face}}_{N}=x_1.
+x^{\mathrm{face}}_{0}=x_0, \qquad x^{\mathrm{face}}_{N_c}=x_1.
 $$
 
-Interior faces $x^{\mathrm{face}}_{1},\dots,x^{\mathrm{face}}_{N-1}$ are shared by adjacent cells.
+Interior faces $x^{\mathrm{face}}_{1},\dots,x^{\mathrm{face}}_{N_c-1}$ are shared by adjacent cells; this set is empty when $N_c=1$.
 
 ## 2.2 Stored state and derived quantities
 
@@ -187,19 +191,19 @@ The implementation stores four finite sequences:
 
 | State | Mathematical content | Size after successful construction |
 |---|---|---|
-| face coordinates | $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N})$ | $N+1$ |
-| cell centres | $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N-1})$ | $N$ |
-| cell volumes | $(Δx_0,\dots,Δx_{N-1})$ | $N$ |
-| face areas | $(A_0,\dots,A_N)=(1,\dots,1)$ | $N+1$ |
+| face coordinates | $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c})$ | $N_c+1$ |
+| cell centres | $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N_c-1})$ | $N_c$ |
+| cell volumes | $(Δx_0,\dots,Δx_{N_c-1})$ | $N_c$ |
+| face areas | $(A_0,\dots,A_{N_c})=(1,\dots,1)$ | $N_c+1$ |
 
 Counts, extent and length are derived from these sequences:
 
 $$
-N_f=N+1,
+N_f=N_c+1,
 $$
 
 $$
-x_0=x^{\mathrm{face}}_{0},\qquad x_1=x^{\mathrm{face}}_{N},\qquad L=x^{\mathrm{face}}_{N}-x^{\mathrm{face}}_{0}.
+x_0=x^{\mathrm{face}}_{0},\qquad x_1=x^{\mathrm{face}}_{N_c},\qquad L=x^{\mathrm{face}}_{N_c}-x^{\mathrm{face}}_{0}.
 $$
 
 The representation is not minimal. A width can be recovered from two faces, a centre can be recomputed by midpoint, and an area is known to be one in the current unit-area model. The implementation nevertheless stores all four arrays so each query reads the same constructed value and so the face area can be returned as mesh data. The geometry builder creates centres, widths and areas together from the authoritative face sequence.
@@ -207,7 +211,7 @@ The representation is not minimal. A width can be recovered from two faces, a ce
 For a fully valid state the relations
 
 $$
-Δx_p=x^{\mathrm{face}}_{p+1}-x^{\mathrm{face}}_{p},\qquad x^{\mathrm{face}}_{p}<x^{\mathrm{cell}}_{p}<x^{\mathrm{face}}_{p+1},\qquad A_f=1
+Δx_c=x^{\mathrm{face}}_{c+1}-x^{\mathrm{face}}_{c},\qquad x^{\mathrm{face}}_{c}<x^{\mathrm{cell}}_{c}<x^{\mathrm{face}}_{c+1},\qquad A_f=1
 $$
 
 hold for every applicable index. After construction there is no public operation that changes a coordinate, volume or area. The move-constructor defect in [Section 2.9](#29-copy-and-move-states) can nevertheless leave the destination's area sequence empty, which is why the post-move invariants must be considered separately.
@@ -216,7 +220,7 @@ hold for every applicable index. After construction there is no public operation
 
 ### 2.3.1 Uniform construction
 
-For a uniform request $(x_0,x_1,N)$, the map is
+For a uniform request $(x_0,x_1,N_c)$, the map is
 
 $$
 x^{\mathrm{face}}_{f}=
@@ -224,40 +228,40 @@ x^{\mathrm{face}}_{f}=
 x_0, & f=0,\\
 \operatorname{fl}_{64}\!\left(
   \operatorname{ld}(x_0)
-  + \operatorname{ld}(L)\,\frac{\operatorname{ld}(f)}{\operatorname{ld}(N)}
-\right), & 1\le f<N,\\
-x_1, & f=N,
+  + \operatorname{ld}(L)\,\frac{\operatorname{ld}(f)}{\operatorname{ld}(N_c)}
+\right), & 1\le f<N_c,\\
+x_1, & f=N_c,
 \end{cases}
 $$
 
-where $\operatorname{ld}(\cdot)$ promotes a value to `long double`, the intermediate expression is evaluated in that type, and $\operatorname{fl}_{64}(\cdot)$ rounds the result to `double`. The end faces are assigned directly from the domain, so they are exact. The interior faces are not accumulated from cell widths; each is evaluated from the start, the extent and its index. The requested nominal width is $L/N$, but a represented cell has width
+where $\operatorname{ld}(\cdot)$ promotes a value to `long double`, the intermediate expression is evaluated in that type, and $\operatorname{fl}_{64}(\cdot)$ rounds the result to `double`. The end faces are assigned directly from the domain, so they are exact. The interior faces are not accumulated from cell widths; each is evaluated from the start, the extent and its index. The requested nominal width is $L/N_c$, but a represented cell has width
 
 $$
-Δx_p=x^{\mathrm{face}}_{p+1}-x^{\mathrm{face}}_{p},
+Δx_c=x^{\mathrm{face}}_{c+1}-x^{\mathrm{face}}_{c},
 $$
 
-which can differ from $L/N$ through rounding and through the separate endpoint anchoring.
+which can differ from $L/N_c$ through rounding and through the separate endpoint anchoring.
 
 The construction is a partial map defined only where the count checks and geometry invariants of [Section 2.4](#24-geometry-invariants-in-source-order) hold. It fails without producing a mesh if a count is invalid or if the represented faces cannot enclose valid centres.
 
 ### 2.3.2 Graded construction
 
-For a grading pattern $g$, $N$ and constructor argument $r$, the map is
+For a grading pattern $g$, $N_c$ and constructor argument $r$, the map is
 
 $$
-(\Omega,N,g,r)\longmapsto
-\operatorname{Make\_Faces}(\Omega,N,g,r)
+(\Omega,N_c,g,r)\longmapsto
+\operatorname{Make\_Faces}(\Omega,N_c,g,r)
 \longmapsto
-(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}),
+(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c}),
 $$
 
 followed by the same geometry construction as the uniform path. [Grading1D.md](Grading1D.md) gives the complete exponent, weight and coordinate maps. The important interface fact is that `FvMesh1D` passes the argument named `grading_ratio` directly as $r$; it does not convert $R$ to $r$.
 
-The header describes `grading_ratio` as the “Ratio between end-cell and start-cell widths,” but the implementation does not convert $R$. To request $R$, a caller computes $r$ as in [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) and supplies it to the mesh constructor. Supplying $R$ directly would make the generated width ratio $R^S$ in exact arithmetic, with $S$ determined by the pattern and $N$.
+The header describes `grading_ratio` as the “Ratio between end-cell and start-cell widths,” but the implementation does not convert $R$. To request $R$, a caller computes $r$ as in [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) and supplies it to the mesh constructor. Supplying $R$ directly would make the generated width ratio $R^S$ in exact arithmetic, with $S$ determined by the pattern and $N_c$.
 
 ### 2.3.3 Uniform example
 
-For $\Omega=[0,10]$ and $N=4$, both construction paths produce the same representable subdivision when the graded pattern has no contrast:
+For $\Omega=[0,10]$ and $N_c=4$, both construction paths produce the same representable subdivision when the graded pattern has no contrast:
 
 ```
 Face 0: 0.0
@@ -278,13 +282,13 @@ The constructor path checks these conditions before a mesh state can be observed
 
 | ID | Condition | Mathematical content | Failure consequence |
 |---|---|---|---|
-| **V1** | `n_cells >= 1` | $N\ge 1$ | no control volume |
-| **V2** | `n_cells < faces.max_size()` | $N+1$ faces fit the vector size domain | requested $N_f$ cannot be represented by the container |
-| **V3** | at least two faces are supplied to geometry construction | $N+1\ge 2$ | no cell can be formed |
-| **V4** | both bounding face coordinates are finite | $x^{\mathrm{face}}_{p},x^{\mathrm{face}}_{p+1}\in\mathbb{R}$ | a non-finite location cannot bound a cell |
-| **V5** | width is finite and strictly positive | $0<Δx_p<\infty$ | a collapsed or reversed cell, or an unrepresentable difference |
-| **V6** | midpoint is finite and strictly between its faces | $x^{\mathrm{face}}_{p}<x^{\mathrm{cell}}_{p}<x^{\mathrm{face}}_{p+1}$ and $x^{\mathrm{cell}}_{p}\in\mathbb{R}$ | no representable interior centre |
-| **V7** | centres are strictly increasing | $x^{\mathrm{cell}}_{p-1}<x^{\mathrm{cell}}_{p}$ | cell ordering is not represented |
+| **V1** | `n_cells >= 1` | $N_c\ge 1$ | no control volume |
+| **V2** | `n_cells < faces.max_size()` | $N_c+1$ faces fit the vector size domain | requested $N_f$ cannot be represented by the container |
+| **V3** | at least two faces are supplied to geometry construction | $N_c+1\ge 2$ | no cell can be formed |
+| **V4** | both bounding face coordinates are finite | $x^{\mathrm{face}}_{c},x^{\mathrm{face}}_{c+1}\in\mathbb{R}$ | a non-finite location cannot bound a cell |
+| **V5** | width is finite and strictly positive | $0<Δx_c<\infty$ | a collapsed or reversed cell, or an unrepresentable difference |
+| **V6** | midpoint is finite and strictly between its faces | $x^{\mathrm{face}}_{c}<x^{\mathrm{cell}}_{c}<x^{\mathrm{face}}_{c+1}$ and $x^{\mathrm{cell}}_{c}\in\mathbb{R}$ | no representable interior centre |
+| **V7** | centres are strictly increasing | $x^{\mathrm{cell}}_{c-1}<x^{\mathrm{cell}}_{c}$ for $c>0$ | cell ordering is not represented |
 
 V1 and V2 are checked in the uniform face generator. The graded path performs its own upstream checks before returning faces; see [Grading1D.md](Grading1D.md), V8–V17. V3–V7 are repeated in the shared geometry builder and therefore also validate faces arriving from grading.
 
@@ -297,29 +301,25 @@ No tolerance is used in any condition. Widening the inequalities would change wh
 The owner map is defined for every face index:
 
 $$
-\operatorname{owner}(f)=
+O(f)=
 \begin{cases}
 0, & f=0,\\
-f-1, & 1\le f\le N.
+f-1, & 1\le f\le N_c.
 \end{cases}
 $$
 
-Thus the start boundary is owned by cell zero, internal face $f$ is owned by cell $f-1$, and the end boundary is owned by cell $N-1$.
+Thus the start boundary is owned by cell zero, internal face $f$ is owned by cell $f-1$, and the end boundary is owned by cell $N_c-1$.
 
-The neighbour map is partial on the face set:
-
-$$
-\operatorname{neighbour}(f)=
-\begin{cases}
-\text{none}, & f\in\{0,N\},\\
-f, & 1\le f<N.
-\end{cases}
-$$
-
-The cell-face map is
+The neighbour map is defined only on internal faces:
 
 $$
-\operatorname{faces}(p)=\{p,p+1\},\qquad p=0,\dots,N-1.
+N(f)=f,\qquad 1\le f<N_c.
+$$
+
+Neither boundary has a neighbour; the implementation returns `std::nullopt` there. The cell-face incidence set is
+
+$$
+\mathcal F(c)=\{c,c+1\},\qquad c=0,\dots,N_c-1.
 $$
 
 These maps encode the incidence diagram
@@ -339,11 +339,11 @@ For valid indices, the indexed queries return
 $$
 \operatorname{Face\_Coord}(f)=x^{\mathrm{face}}_{f},
 \qquad
-\operatorname{Cell\_Center\_Coord}(p)=x^{\mathrm{cell}}_{p},
+\operatorname{Cell\_Center\_Coord}(c)=x^{\mathrm{cell}}_{c},
 $$
 
 $$
-\operatorname{Cell\_Volume}(p)=Δx_p,
+\operatorname{Cell\_Volume}(c)=Δx_c,
 \qquad
 \operatorname{Face\_Area}(f)=A_f.
 $$
@@ -351,20 +351,20 @@ $$
 The span views return the stored sequences in order:
 
 $$
-(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}),\qquad(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N-1}),\qquad(Δx_0,\dots,Δx_{N-1}).
+(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c}),\qquad(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N_c-1}),\qquad(Δx_0,\dots,Δx_{N_c-1}).
 $$
 
 They do not copy the arrays. Indexed access and span access are different contracts: the indexed queries are bounds-checked, while a span's `operator[]` is not. The C++ standard span interface has no `.at()` member, so code using a span must check `size()` before unchecked indexing when the index is not known to be valid.
 
 ## 2.7 Distances
 
-For cell $p$ and one of its bounding faces $f\in\{p,p+1\}$, the cell-face distance is
+For cell $c$ and one of its bounding faces $f\in\{c,c+1\}$, the cell-face distance is
 
 $$
-D(p,f)=
+D(c,f)=
 \begin{cases}
-x^{\mathrm{cell}}_{p}-x^{\mathrm{face}}_{p}, & f=p,\\
-x^{\mathrm{face}}_{p+1}-x^{\mathrm{cell}}_{p}, & f=p+1.
+x^{\mathrm{cell}}_{c}-x^{\mathrm{face}}_{c}, & f=c,\\
+x^{\mathrm{face}}_{c+1}-x^{\mathrm{cell}}_{c}, & f=c+1.
 \end{cases}
 $$
 
@@ -373,7 +373,7 @@ Both quantities are positive for a valid cell. The implementation validates inci
 The owner-face distance is defined for every valid face:
 
 $$
-D_{\mathrm{OF}}(f)=D(\operatorname{owner}(f),f).
+D_{\mathrm{OF}}(f)=D(O(f),f).
 $$
 
 For the two boundary faces and the internal faces, respectively, this gives:
@@ -382,15 +382,15 @@ $$
 D_{\mathrm{OF}}(f)=
 \begin{cases}
 x^{\mathrm{cell}}_{0}-x^{\mathrm{face}}_{0}, & f=0, \\
-x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}, & 1\le f<N, \\
-x^{\mathrm{face}}_{N}-x^{\mathrm{cell}}_{N-1}, & f=N.
+x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}, & 1\le f<N_c, \\
+x^{\mathrm{face}}_{N_c}-x^{\mathrm{cell}}_{N_c-1}, & f=N_c.
 \end{cases}
 $$
 
 The neighbour-face distance is defined only for an internal face:
 
 $$
-D_{\mathrm{NF}}(f)=D(f,f)=x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f},\qquad 1\le f<N.
+D_{\mathrm{NF}}(f)=D(N(f),f)=x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f},\qquad 1\le f<N_c.
 $$
 
 In exact arithmetic, the total owner-neighbour distance is
@@ -398,14 +398,14 @@ In exact arithmetic, the total owner-neighbour distance is
 $$
 d_{\mathrm{ON}}(f)=D_{\mathrm{OF}}(f)+D_{\mathrm{NF}}(f)
 =x^{\mathrm{face}}_{f}-x^{\mathrm{cell}}_{f-1}+x^{\mathrm{cell}}_{f}-x^{\mathrm{face}}_{f}=x^{\mathrm{cell}}_{f}-x^{\mathrm{cell}}_{f-1},
-\qquad 1\le f<N.
+\qquad 1\le f<N_c.
 $$
 
 In exact arithmetic this is the distance between the two adjacent cell centres, independent of the face position. The implementation subtracts each centre from the face and adds the results in `double`; rounding can make that result differ from a direct centre-to-centre subtraction. The previous revision described the two represented results as equal without this qualification. A boundary face has no neighbour and is outside the domain of $D_{\mathrm{NF}}$ and $d_{\mathrm{ON}}$.
 
 ## 2.8 Unit direction and signed surface vectors
 
-For an internal face $1\le f<N$, define
+For an internal face $1\le f<N_c$, define
 
 $$
 \Delta x_f=x^{\mathrm{cell}}_{f}-x^{\mathrm{cell}}_{f-1}.
@@ -425,12 +425,12 @@ $$
 S_f=
 \begin{cases}
 -A_0, & f=0,\\
-+A_f, & 1\le f<N,\\
-+A_N, & f=N.
++A_f, & 1\le f<N_c,\\
++A_{N_c}, & f=N_c.
 \end{cases}
 $$
 
-The face-0 normal points outward in the $-x$ direction; the face-$N$ normal points outward in the $+x$ direction; an internal normal points from owner to neighbour (see [Section 1.3](#13-numbering-ownership-and-neighbour-relationships)). With unit area, these values are $-1$, $+1$ and $+1$, respectively.
+The face-0 normal points outward in the $-x$ direction; the face-$N_c$ normal points outward in the $+x$ direction; an internal normal points from owner to neighbour (see [Section 1.3](#13-numbering-ownership-and-neighbour-relationships)). With unit area, these values are $-1$, $+1$ and $+1$, respectively.
 
 The two perspective helpers are
 
@@ -462,7 +462,7 @@ Move construction is intended to transfer the three primary sequences: faces, ce
 Therefore the moved-from mesh has
 
 $$
-N=0,\qquad N_f=0,
+N_c=0,\qquad N_f=0,
 $$
 
 and extent queries fail because the face sequence is empty. The moved-to mesh still has the expected nonzero counts and working coordinate queries, but a valid area index passes its explicit count check and then fails in the area vector's bounds check. This is an implementation defect, not a consequence of the mathematical mesh definition.
@@ -471,7 +471,7 @@ The moved-from state is not wholly empty in the physical sense of storage: it re
 
 ## 2.10 Detail printing
 
-Detail printing emits the start and end coordinates, counts, and a table containing each cell's face $p$ coordinate, centre, face $p+1$ coordinate and volume. It does not change the mesh. Coordinates and centres are formatted in fixed notation with six digits after the decimal point; volumes are formatted in scientific notation with six digits after the decimal point. Stream formatting flags and precision are restored after the table on normal completion. If stream output throws, restoration is not guaranteed. The previous revision stated restoration without that qualification. The mesh rejects printing when its face sequence is empty, which identifies the ordinary moved-from state.
+Detail printing emits the start and end coordinates, counts, and a table containing each cell's face $c$ coordinate, centre, face $c+1$ coordinate and volume. It does not change the mesh. Coordinates and centres are formatted in fixed notation with six digits after the decimal point; volumes are formatted in scientific notation with six digits after the decimal point. Stream formatting flags and precision are restored after the table on normal completion. If stream output throws, restoration is not guaranteed. The previous revision stated restoration without that qualification. The mesh rejects printing when its face sequence is empty, which identifies the ordinary moved-from state.
 
 ---
 
@@ -491,41 +491,41 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 
 | C++ element | Physics ([Section 1](#1-physics-control-volumes-and-faces-on-a-one-dimensional-region)) | Mathematics ([Section 2](#2-mathematics-faces-cells-topology-and-signed-geometry)) | Implementation role |
 |---|---|---|---|
-| `face_coords_` | face locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N})$ ([Section 2.1](#21-symbols-and-the-valid-mesh)–2.2) | authoritative coordinate sequence |
-| `cell_center_coords_` | cell storage locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | validated midpoint sequence |
-| `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(Δx_0,\dots,Δx_{N-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
+| `face_coords_` | face locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c})$ ([Section 2.1](#21-symbols-and-the-valid-mesh)–2.2) | authoritative coordinate sequence |
+| `cell_center_coords_` | cell storage locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N_c-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | validated midpoint sequence |
+| `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(Δx_0,\dots,Δx_{N_c-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
 | `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_N)=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
 | `FvMesh1D(domain, n_cells)` | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | uniform face map followed by V1–V7 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates faces to `make_uniform_faces()`, then builds geometry |
 | `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, grading_ratio)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces_With_Local_Ratio()` and passes `grading_ratio` unchanged as $r$ |
 | copy constructor | independent mesh value ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | componentwise copy of all four sequences ([Section 2.9](#29-copy-and-move-states)) | defaulted |
 | move constructor | transfer of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | intended transfer, with the documented missing-area defect ([Section 2.9](#29-copy-and-move-states)) | custom `noexcept`; swaps three vectors only |
 | copy and move assignment | forbidden rebinding of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | state cannot be replaced after binding ([Section 2.9](#29-copy-and-move-states)) | deleted |
-| `N_Cells()` | number of control volumes ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N$ from centre count ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
-| `N_Faces()` | number of bounding faces ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N+1$ from $N_f$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
+| `N_Cells()` | number of control volumes ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N_c$ from centre count ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
+| `N_Faces()` | number of bounding faces ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N_f=N_c+1$ after ordinary construction ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
 | `Start_Coord()` | start of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{0}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked front of face sequence |
-| `End_Coord()` | end of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{N}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked back of face sequence |
-| `Length()` | represented extent ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{N}-x^{\mathrm{face}}_{0}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | difference of the two extent queries |
+| `End_Coord()` | end of the meshed region ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{N_c}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | checked back of face sequence |
+| `Length()` | represented extent ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | $x^{\mathrm{face}}_{N_c}-x^{\mathrm{face}}_{0}$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | difference of the two extent queries |
 | `Owner(f)` | owner cell of every face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | owner map ([Section 2.5](#25-face-to-cell-topology)) | checked inline index map |
 | `Neighbour(f)` | cell across an internal face ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | partial neighbour map ([Section 2.5](#25-face-to-cell-topology)) | checked inline map returning `std::optional` |
 | `e_ON(f)` | internal owner-to-neighbour direction ([Section 1.4](#14-orientation-and-flux-conservation)) | $\Delta x_f/\lvert\Delta x_f\rvert=1$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | checked coordinate-derived unit component |
-| `Face_Coords()` | face-location access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
-| `Cell_Center_Coords()` | centre access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
-| `Cell_Volumes()` | volume access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(Δx_0,\dots,Δx_{N-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Face_Coords()` | face-location access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Cell_Center_Coords()` | centre access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N_c-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
+| `Cell_Volumes()` | volume access ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | sequence $(Δx_0,\dots,Δx_{N_c-1})$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | non-owning `std::span` view |
 | `Face_Area(f)` | flux cross-section ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $A_f$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked face-index query into the area vector |
 | `Face_Coord(f)` | one face location ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $x^{\mathrm{face}}_{f}$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Center_Coord(p)` | one cell centre ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $x^{\mathrm{cell}}_{p}$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $Δx_p$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
-| `Cell_Faces(p)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{p,p+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
-| `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(p,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects the difference for face $p$ or $p+1$ |
+| `Cell_Center_Coord(p)` | one cell centre ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $x^{\mathrm{cell}}_{c}$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Volume(p)` | one cell volume ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $Δx_c$ ([Section 2.6](#26-indexed-geometry-and-non-owning-views)) | checked indexed access |
+| `Cell_Faces(p)` | the two bounding faces ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships)) | $\{c,c+1\}$ ([Section 2.5](#25-face-to-cell-topology)) | checked incidence query |
+| `Cell_Face_Distance(p,f)` | centre-to-bounding-face distance ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $D(c,f)$ ([Section 2.7](#27-distances)) | checks incidence, then selects the difference for face $c$ or $c+1$ |
 | `Distance_Owner_face(f)` | owner-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}(f)$ ([Section 2.7](#27-distances)) | delegates to incidence query for `Owner(f)` |
 | `Distance_Neighbour_face(f)` | neighbour-centre-to-face distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{NF}}(f)$ ([Section 2.7](#27-distances)) | internal-face check, then incidence query |
 | `d_ON(f)` | owner-to-neighbour centre distance ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ ([Section 2.7](#27-distances)) | sum of the two centre-face distances |
 | `Sf(f)` | signed directed face area ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | boundary signs and checked internal orientation |
 | `Sf_Owner(f)` | surface vector from owner side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{owner}}$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | delegates to `Sf(f)` |
 | `Sf_Neighbour(f)` | surface vector from neighbour side ([Section 1.4](#14-orientation-and-flux-conservation)) | $S_f^{\mathrm{neighbour}}=-S_f$ ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)) | negates `Sf(f)` |
-| `Print_Details(output)` | readable geometry inspection ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | table of $x^{\mathrm{face}}_{p},x^{\mathrm{cell}}_{p},x^{\mathrm{face}}_{p+1},Δx_p$ ([Section 2.10](#210-detail-printing)) | checked, format-preserving output |
+| `Print_Details(output)` | readable geometry inspection ([Section 1.7](#17-physical-operations-exposed-by-the-mesh)) | table of $x^{\mathrm{face}}_{c},x^{\mathrm{cell}}_{c},x^{\mathrm{face}}_{c+1},Δx_c$ ([Section 2.10](#210-detail-printing)) | checked, format-preserving output |
 | `make_uniform_faces` (internal) | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)) | face map and V1–V2 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper |
-| `build_cell_geometry` (internal) | cells, centres, volumes and areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | V3–V7 and construction of $(x^{\mathrm{cell}}_{p},Δx_p,A_f)$ ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper shared by both constructors |
+| `build_cell_geometry` (internal) | cells, centres, volumes and areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | V3–V7 and construction of $(x^{\mathrm{cell}}_{c},Δx_c,A_f)$ ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)) | anonymous-namespace helper shared by both constructors |
 
 ## 3.3 Private state and invariants
 
@@ -645,7 +645,7 @@ FvMesh1D::FvMesh1D(
 
 This creates a documented mismatch with the header parameter comment, which calls it the ratio between end-cell and start-cell widths. The implementation contract is authoritative: callers must pass $r$, or compute it from their intended $R$ first. The mismatch is also recorded in [Section 3.14](Grading1D.md#314-relationships-to-other-components).
 
-The grading function checks $N$, vector size limit, factor, pattern and representability of the generated faces. Its exact checks and messages are documented in [Grading1D.md](Grading1D.md). The mesh constructor then applies V3–V7 again while constructing cell geometry.
+The grading function checks $N_c$, vector size limit, factor, pattern and representability of the generated faces. Its exact checks and messages are documented in [Grading1D.md](Grading1D.md). The mesh constructor then applies V3–V7 again while constructing cell geometry.
 
 ## 3.6 Shared geometry construction and validation
 
@@ -711,7 +711,7 @@ The helper is shared so the two constructors cannot produce different centre and
 | midpoint is non-finite or not strictly interior | V6 | `std::invalid_argument`: `FvMesh1D: cell has no distinct representable interior center.` |
 | current centre is not greater than the previous one | V7 | `std::invalid_argument`: `FvMesh1D: cell centers must be strictly increasing.` |
 
-The width check orders `cell_width <= 0.0` before `!std::isfinite(cell_width)`; either a collapsed/reversed interval or an overflowed finite difference reaches the same exception. The centre uses `std::midpoint()`, implementing the midpoint map in [Section 2.1](#21-symbols-and-the-valid-mesh) without directly averaging the coordinates of faces $p$ and $p+1$, which can overflow for large same-sign coordinates.
+The width check orders `cell_width <= 0.0` before `!std::isfinite(cell_width)`; either a collapsed/reversed interval or an overflowed finite difference reaches the same exception. The centre uses `std::midpoint()`, implementing the midpoint map in [Section 2.1](#21-symbols-and-the-valid-mesh) without directly averaging the coordinates of faces $c$ and $c+1$, which can overflow for large same-sign coordinates.
 
 `face_areas.resize(n_faces, 1.0)` initializes every newly appended area to one, implementing $A_f=1$ in [Section 2.1](#21-symbols-and-the-valid-mesh). The helper writes each centre and volume only after all checks for that cell pass. If a later cell fails, the temporary output vectors may already contain earlier values, but they belong to a constructor whose object never completes and are not observable as a valid mesh.
 
@@ -731,7 +731,7 @@ The helper has no public declaration. Its anonymous-namespace placement keeps bo
 }
 ```
 
-These inline queries implement $N$ and $N+1$ in [Section 2.2](#22-stored-state-and-derived-quantities) by reporting the stored sizes. They are `noexcept` because `std::vector::size()` cannot throw. On an ordinary moved-from mesh they both return zero; on the current moved-to mesh they return the transferred counts while `face_areas_` remains empty ([Section 2.9](#29-copy-and-move-states)).
+These inline queries report $N_c$ and $N_f$ as the stored sizes in [Section 2.2](#22-stored-state-and-derived-quantities). They are `noexcept` because `std::vector::size()` cannot throw. On an ordinary moved-from mesh they both return zero; on the current moved-to mesh they return the transferred counts while `face_areas_` remains empty ([Section 2.9](#29-copy-and-move-states)).
 
 The extent queries are
 
@@ -758,7 +758,7 @@ double FvMesh1D::Length() const
 }
 ```
 
-`Start_Coord()` and `End_Coord()` return $x^{\mathrm{face}}_{0}$ and $x^{\mathrm{face}}_{N}$ when a face sequence exists. An empty face sequence throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. `Length()` calls both endpoints, so it inherits the same rejection and otherwise returns the represented length $x^{\mathrm{face}}_{N}-x^{\mathrm{face}}_{0}$ of [Section 2.2](#22-stored-state-and-derived-quantities). It does not cache or return a requested length.
+`Start_Coord()` and `End_Coord()` return $x^{\mathrm{face}}_{0}$ and $x^{\mathrm{face}}_{N_c}$ when a face sequence exists. An empty face sequence throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. `Length()` calls both endpoints, so it inherits the same rejection and otherwise returns the represented length $x^{\mathrm{face}}_{N_c}-x^{\mathrm{face}}_{0}$ of [Section 2.2](#22-stored-state-and-derived-quantities). It does not cache or return a requested length.
 
 ## 3.8 Owner and neighbour topology
 
@@ -789,9 +789,9 @@ double FvMesh1D::Length() const
 }
 ```
 
-These inline functions implement the maps of [Section 2.5](#25-face-to-cell-topology). Both first compare the face index with `N_Faces()`, so an index outside $0,\dots,N$ throws `std::out_of_range` with `"Invalid face index"`.
+These inline functions implement the maps of [Section 2.5](#25-face-to-cell-topology). Both first compare the face index with `N_Faces()`, so an index outside $0,\dots,N_c$ throws `std::out_of_range` with `"Invalid face index"` on an ordinary mesh.
 
-`Owner(f)` always returns a cell for a valid face. At face zero it returns cell zero; otherwise it returns $f-1$, including at the end boundary $f=N$. `Neighbour(f)` returns `std::nullopt` at faces zero and $N$, and cell $f$ at every internal face. The optional result makes the absent neighbour an explicit state rather than a sentinel cell index.
+`Owner(f)` always returns a cell for a valid face. At face zero it returns cell zero; otherwise it returns $f-1$, including at the end boundary $f=N_c$. `Neighbour(f)` returns `std::nullopt` at faces zero and $N_c$, and cell $f$ at every internal face. The optional result makes the absent neighbour an explicit state rather than a sentinel cell index.
 
 On an ordinary moved-from mesh, `N_Faces()` is zero, so every face index is rejected by the explicit bounds check. On the moved-to mesh, the face sequence is intact and these topology queries operate normally.
 
@@ -856,7 +856,7 @@ double FvMesh1D::Face_Area(FaceId f) const
 }
 ```
 
-The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge N+1$ in an ordinary mesh. It then uses the checked vector access for the valid index. This two-step check has an observable consequence for the current move defect: a moved-to mesh has $N+1$ faces but an empty area vector, so a face index smaller than `N_Faces()` passes the explicit check and then throws from `face_areas_.at(f)` ([Section 2.9](#29-copy-and-move-states)). A moved-from mesh has zero faces, so even index zero fails the explicit check.
+The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge N_c+1$ in an ordinary mesh. It then uses the checked vector access for the valid index. This two-step check has an observable consequence for the current move defect: a moved-to mesh has $N_c+1$ faces but an empty area vector, so a face index smaller than `N_Faces()` passes the explicit check and then throws from `face_areas_.at(f)` ([Section 2.9](#29-copy-and-move-states)). A moved-from mesh has zero faces, so even index zero fails the explicit check.
 
 ## 3.10 Cell-face incidence and distances
 
@@ -880,9 +880,9 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
 }
 ```
 
-`Cell_Faces()` implements $\{p,p+1\}$ from [Section 2.5](#25-face-to-cell-topology). An invalid cell throws `std::out_of_range` with `"FvMesh1D: cell index out of range."`. The returned array is ordered by increasing face index and coordinate.
+`Cell_Faces()` implements $\{c,c+1\}$ from [Section 2.5](#25-face-to-cell-topology). An invalid cell throws `std::out_of_range` with `"FvMesh1D: cell index out of range."`. The returned array is ordered by increasing face index and coordinate.
 
-`Cell_Face_Distance()` first obtains the bounding pair and rejects a face that is not incident to the cell with `std::out_of_range` and `"FvMesh1D: face is not incident to cell."`. This check also rejects an invalid face for a valid cell. For face $p$ it returns $x^{\mathrm{cell}}_{p}-x^{\mathrm{face}}_{p}$; for face $p+1$ it returns $x^{\mathrm{face}}_{p+1}-x^{\mathrm{cell}}_{p}$, implementing the two cases of $D(p,f)$ in [Section 2.7](#27-distances).
+`Cell_Face_Distance()` first obtains the bounding pair and rejects a face that is not incident to the cell with `std::out_of_range` and `"FvMesh1D: face is not incident to cell."`. This check also rejects an invalid face for a valid cell. For face $c$ it returns $x^{\mathrm{cell}}_{c}-x^{\mathrm{face}}_{c}$; for face $c+1$ it returns $x^{\mathrm{face}}_{c+1}-x^{\mathrm{cell}}_{c}$, implementing the two cases of $D(c,f)$ in [Section 2.7](#27-distances).
 
 The owner and neighbour distances are
 
@@ -908,7 +908,7 @@ The owner and neighbour distances are
 
 `Distance_Owner_face()` implements $D_{\mathrm{OF}}$ for every valid face by asking the owner cell for its incident-face distance. `Owner()` supplies the invalid-face diagnostic if needed. Boundaries are included because every boundary face has an owner.
 
-`Distance_Neighbour_face()` implements $D_{\mathrm{NF}}$ only on $1\le f<N$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour()`, which is known to hold a cell because the face is internal.
+`Distance_Neighbour_face()` implements $D_{\mathrm{NF}}$ only on $1\le f<N_c$. The explicit condition rejects both boundaries and out-of-range faces with `std::out_of_range` and `"FvMesh1D: face is not internal."`. It then dereferences the optional returned by `Neighbour()`, which is known to hold a cell because the face is internal.
 
 `d_ON()` implements the sum $D_{\mathrm{OF}}+D_{\mathrm{NF}}$ from [Section 2.7](#27-distances). Its internal-face restriction comes from `Distance_Neighbour_face()`, so a boundary call throws that function's diagnostic rather than adding an independent check.
 
@@ -950,7 +950,7 @@ The header declaration and definition are
 }
 ```
 
-The first branch defines the domain of $e_{\mathrm{ON}}$ as internal faces $1\le f<N$. A boundary or out-of-range index throws `std::out_of_range` with `"FvMesh1D::e_ON: face is not internal."`.
+The first branch defines the domain of $e_{\mathrm{ON}}$ as internal faces $1\le f<N_c$. A boundary or out-of-range index throws `std::out_of_range` with `"FvMesh1D::e_ON: face is not internal."`.
 
 For an internal face the code reads the two adjacent centre coordinates, computes $\Delta x_f$, and rejects $\Delta x_f\le 0$ with `std::logic_error` and the exact message
 
@@ -989,13 +989,9 @@ The implementation is
     //   - Internal faces: unit_normal = +1.0 (x_neighbour > x_owner)
     //   - Sf = normal × face_area
     //
-    // In unstructured meshes (2D/3D):
-    //   - Boundary faces: normal computed from face geometry, pointing outward
-    //   - Internal faces: normal points owner → neighbour
-    //   - Sf becomes the full surface vector (n̂ × area)
-    //
-    // This method handles both internal and boundary faces, computing Sf
-    // from mesh coordinates to ensure consistency and extensibility.
+    // For internal faces the coordinate difference checks the ordering;
+    // the positive sign is then selected directly, not by normalisation.
+    // In more dimensions the centre displacement need not be a face normal.
     // ========================================================================
 
     // Boundary face: start (f == 0)
@@ -1061,11 +1057,11 @@ The branches implement the piecewise map of [Section 2.8](#28-unit-direction-and
 | Index | Branch | Result |
 |---|---|---|
 | $f=0$ | start boundary | $-A_0$ |
-| $1\le f<N$ | internal | $+A_f$, after checking $\Delta x_f>0$ |
-| $f=N$ | end boundary | $+A_N$ |
-| $f>N$ | out-of-range branch | `std::out_of_range` with `FvMesh1D::Sf: face index out of range` |
+| $1\le f<N_c$ | internal | $+A_f$, after checking $\Delta x_f>0$ |
+| $f=N_c$ | end boundary | $+A_{N_c}$ |
+| $f>N_c$ | out-of-range branch | `std::out_of_range` with `FvMesh1D::Sf: face index out of range` |
 
-The implementation accepts both boundaries. This differs from several header comments that call `Sf()` an internal-face query and say boundaries throw. The code in `fv_mesh1d.cpp` is authoritative: face zero returns the outward negative area, face $N$ returns the outward positive area, and only indices greater than $N$ are rejected by `Sf()` itself. Face zero calls `Face_Area(0)` before any range branch; face $N$ calls `Face_Area(N)` after checking that the index is not greater than $N$.
+The implementation accepts both boundaries. Earlier header comments called `Sf()` an internal-face query and said boundaries throw; those comments have been corrected. Face zero returns the outward negative area, face $N_c$ returns the outward positive area, and only indices greater than $N_c$ are rejected by `Sf()` itself. Face zero calls `Face_Area(0)` before any range branch; the end face calls `Face_Area(f)` after checking that the index is not greater than $N_c$.
 
 On an internal face, the ordering check throws `std::logic_error` with
 
@@ -1103,7 +1099,7 @@ $$
 S_f^{\mathrm{owner}}=S_f, \qquad S_f^{\mathrm{neighbour}}=-S_f.
 $$
 
-Neither helper contains a separate internal-face check. Consequently both accept boundaries through `Sf()`, contrary to their header comments describing internal use and boundary rejection. At an internal face, their values are opposite; at either boundary, the neighbour helper returns the negation of the outward boundary vector even though the face has no neighbour.
+Neither helper contains a separate internal-face check. Consequently both accept boundaries through `Sf()`. At an internal face, their values are opposite; at either boundary, the neighbour helper returns the negation of the outward boundary vector even though the face has no neighbour.
 
 ## 3.13 Copy and move construction
 
@@ -1252,7 +1248,7 @@ reached.
 | Decision | Alternative not taken | Why (see also) |
 |---|---|---|
 | Store faces, centres, volumes and areas | Recompute all derived geometry from face coordinates on every query | Construction performs the representability checks once and indexed queries return stored values. The four arrays must remain mutually consistent ([Section 2.2](#22-stored-state-and-derived-quantities), [Section 2.4](#24-geometry-invariants-in-source-order)). |
-| Use face indices to define topology | Store an explicit owner-neighbour table or a cell-to-face container | In one dimension, face `f` has owner `f - 1` and internal neighbour `f`, while faces `0` and `N` are boundaries. The arrays already encode this order ([Section 2.5](#25-face-to-cell-topology)). |
+| Use face indices to define topology | Store an explicit owner-neighbour table or a cell-to-face container | In this one-dimensional mesh, internal face $f$ has owner $f-1$ and neighbour $f$, while faces $0$ and $N_c$ are boundaries. The arrays already encode this order ([Section 2.5](#25-face-to-cell-topology)). |
 | Make the lower-indexed adjacent cell the owner | Choose ownership independently of index order | A single index convention fixes both topology and orientation. For an internal face, the owner is cell $f-1$ and the neighbour is cell $f$ ([Section 1.3](#13-numbering-ownership-and-neighbour-relationships), [Section 2.5](#25-face-to-cell-topology)). |
 | Validate orientation from cell-centre coordinates | Hard-code `e_ON` and `Sf` without checking order | The code checks that the neighbour centre coordinate is strictly greater than the owner centre coordinate before deriving the unit direction. This preserves the owner-to-neighbour contract and exposes inconsistent geometry ([Section 2.8](#28-unit-direction-and-signed-surface-vectors)). |
 | Check strict face and centre ordering without a tolerance | Accept small negative widths or coincident centres | A tolerance changes which face sequences form a valid mesh. Positive width and distinct interior centres are the stated invariants V1–V7 ([Section 2.4](#24-geometry-invariants-in-source-order)). |
@@ -1276,7 +1272,7 @@ The construction chain is:
    grading functions.
 3. [Grading1D.md](Grading1D.md) converts a requested
    width contrast $R$ to $r$ when that conversion is
-   needed, then generates the ordered face sequence $x^{\mathrm{face}}_{0},\ldots,x^{\mathrm{face}}_{N}$.
+   needed, then generates the ordered face sequence $x^{\mathrm{face}}_{0},\ldots,x^{\mathrm{face}}_{N_c}$.
 4. `FvMesh1D` accepts the domain and either calls its uniform face helper or
    passes the graded inputs to `grading::Make_Faces_With_Local_Ratio()`. It then derives cell
    centres, cell volumes, face areas, topology, distances and signed face
@@ -1584,7 +1580,7 @@ I/O, etc.) and still build a valid mesh.
 ```
 
 That statement is **superseded**. The current public constructors accept a
-domain and either a uniform $N$ or grading inputs. Neither accepts a
+domain and either a uniform $N_c$ or grading inputs. Neither accepts a
 caller-supplied face vector. `grading::Make_Faces_With_Local_Ratio()` can be called directly to
 obtain a face vector, but `FvMesh1D` does not expose a constructor that
 consumes one.

@@ -207,13 +207,9 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
     //   - Internal faces: unit_normal = +1.0 (x_neighbour > x_owner)
     //   - Sf = normal × face_area
     //
-    // In unstructured meshes (2D/3D):
-    //   - Boundary faces: normal computed from face geometry, pointing outward
-    //   - Internal faces: normal points owner → neighbour
-    //   - Sf becomes the full surface vector (n̂ × area)
-    //
-    // This method handles both internal and boundary faces, computing Sf
-    // from mesh coordinates to ensure consistency and extensibility.
+    // For internal faces the coordinate difference checks the ordering;
+    // the positive sign is then selected directly, not by normalisation.
+    // In more dimensions the centre displacement need not be a face normal.
     // ========================================================================
 
     // Boundary face: start (f == 0)

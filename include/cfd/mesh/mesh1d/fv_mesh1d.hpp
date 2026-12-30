@@ -124,8 +124,8 @@ public:
     ///   e_ON = (r_neighbour - r_owner) / |r_neighbour - r_owner|
     ///   becomes a unit direction vector computed from cell center coordinates.
     ///
-    /// This method computes e_ON from coordinates rather than hardcoding,
-    /// ensuring consistency with Sf and enabling extensibility.
+    /// This method computes e_ON from coordinates. In more dimensions a
+    /// centre-to-centre direction is not generally a geometric face normal.
     ///
     /// Throws std::out_of_range for boundary or invalid faces.
     [[nodiscard]] double e_ON(FaceId f) const
@@ -179,7 +179,7 @@ public:
     }
 
     // --- Indexed geometry queries ---
-    // f: face index; p: cell index.
+    // f: face index; legacy public parameter p: cell index c.
     /// \brief Returns the cross-sectional area of face f.
     /// \param f Face index identifier.
     /// \return Cross-sectional area (1.0 for a unit cross-section).
@@ -223,24 +223,16 @@ public:
     /// Throws std::out_of_range for boundary or invalid faces.
     [[nodiscard]] double d_ON(FaceId f) const;
 
-    /// \brief Returns the surface vector component for internal face f.
+    /// \brief Returns the directed face-area component for face f.
     ///
-    /// The surface vector Sf represents the directed area of a face:
-    ///   Sf = unit_normal × face_area
-    ///
-    /// where unit_normal points from owner cell to neighbour cell.
-    /// In 1D Cartesian, unit_normal = +1.0 and face_area = 1.0, so Sf = +1.0.
-    ///
-    /// This method computes Sf from cell center coordinates, enabling
-    /// generalization to unstructured meshes (2D/3D) where the normal is a
-    /// vector. The underlying logic remains identical: Sf = direction × area.
-    ///
-    /// Verification: ensures x_neighbour > x_owner to confirm proper mesh
-    /// ordering and that the normal direction is well-defined.
+    /// Internally the orientation points from owner to neighbour. At either
+    /// boundary it points outward. The unit normal and area have distinct
+    /// meanings even though the area is one in this mesh.
+    /// Internal centre ordering is checked before selecting the positive sign.
     ///
     /// \param f Face index identifier.
-    /// \return Surface vector component (1.0 for unit cross-section in 1D).
-    /// \throws std::out_of_range If f is a boundary face or invalid.
+    /// \return -1 at the start boundary, +1 elsewhere on a valid mesh.
+    /// \throws std::out_of_range If f is invalid.
     /// \throws std::logic_error If mesh ordering is invalid (x_neighbour <= x_owner).
     [[nodiscard]] double Sf(FaceId f) const;
 
@@ -250,11 +242,11 @@ public:
     /// This returns the surface vector with the sign convention appropriate
     /// for the owner cell: flux leaving the owner through face f is positive.
     ///
-    /// In 1D: Sf_Owner(f) = +1.0 (always positive for internal faces).
+    /// In 1D this equals -1 at the start boundary and +1 at other faces.
     ///
     /// \param f Face index identifier.
-    /// \return Surface vector component for owner (+1.0 in 1D).
-    /// \throws std::out_of_range If f is a boundary face or invalid.
+    /// \return Outward directed face area for the owner.
+    /// \throws std::out_of_range If f is invalid.
     /// \throws std::logic_error If mesh ordering is invalid.
     [[nodiscard]] double Sf_Owner(FaceId f) const;
 
@@ -266,11 +258,12 @@ public:
     ///
     /// In 1D: Sf_Neighbour(f) = -1.0 (always negative for internal faces).
     ///
-    /// Conservation is automatic: flux_out_owner = -flux_in_neighbour.
+    /// A shared oriented flux has opposite contributions to the two cells.
+    /// At a boundary this returns -Sf(f), but no neighbour exists there.
     ///
     /// \param f Face index identifier.
     /// \return Surface vector component for neighbour (-1.0 in 1D).
-    /// \throws std::out_of_range If f is a boundary face or invalid.
+    /// \throws std::out_of_range If f is invalid.
     /// \throws std::logic_error If mesh ordering is invalid.
     [[nodiscard]] double Sf_Neighbour(FaceId f) const;
 

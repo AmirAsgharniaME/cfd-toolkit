@@ -10,20 +10,20 @@ namespace cfd::fvm
 
 /// \brief Assemble a uniform volumetric source term.
 ///
-/// The integrated source over control volume P is
+/// The integrated source over cell region Omega_c is
 ///
-///     integral over V_P of S dV
+///     integral over Omega_c of S dV
 ///
 /// which, for a constant source density S that does not depend on the
 /// unknown, reduces to
 ///
-///     S * V_P
+///     S * V_c
 ///
 /// and is added to the right-hand side as
 ///
-///     b_P += S * V_P
+///     b_c += S * V_c
 ///
-/// for every cell P. The source is purely explicit: diagonal and
+/// for every cell c, whose volume is V_c. The source is purely explicit: diagonal and
 /// off-diagonal coefficients are left unchanged.
 class Source1D
 {
@@ -35,7 +35,7 @@ public:
     /// \brief Returns the stored volumetric source density.
     [[nodiscard]] double Value() const noexcept;
 
-    /// \brief Accumulates S * V_P into the source vector of every cell.
+    /// \brief Accumulates S * V_c into the source vector of every cell.
     ///
     /// The mesh is taken from the matrix, matching the diffusion operator.
     /// All cell volumes and contributions are validated before the matrix is

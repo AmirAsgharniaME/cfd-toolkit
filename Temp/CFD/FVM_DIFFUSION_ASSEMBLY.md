@@ -35,36 +35,36 @@ If there is no source, set $S=0$; do not silently assume this for the general de
 
 ## 2. Integrate over one control volume
 
-For a cell $P$ with control volume $V_P$ and outward unit normal $\mathbf{n}_{P,\mathrm{out}}$, integrate and apply the divergence theorem:
+For a cell $c$ with region $\Omega_c$ and outward unit normal $\mathbf{n}_{c,\mathrm{out}}$, integrate and apply the divergence theorem. The [registry](../../Documents/CFD_Symbol_Registry.md#conservation) defines the shared notation:
 
 $$
-\int_{V_P}\nabla\cdot\mathbf{J}_d\,dV
-=\oint_{\partial V_P}\mathbf{J}_d\cdot\mathbf{n}_{P,\mathrm{out}}\,dA
-=\int_{V_P}S\,dV.
+\int_{\Omega_c}\nabla\cdot\mathbf{J}_d\,dV
+=\oint_{\partial\Omega_c}\mathbf{J}_d\cdot\mathbf{n}_{c,\mathrm{out}}\,dA
+=\int_{\Omega_c}S\,dV.
 $$
 
 With the outward area vector
 
 $$
-\mathbf{S}_{P,f} = \mathbf{n}_{P,f,\mathrm{out}} A_f,
+\mathbf{S}_{c,f} = \mathbf{n}_{c,f,\mathrm{out}} A_f,
 $$
 
 the finite-volume balance becomes
 
 
 $$
-\sum_{f\in\partial P}F_{P,f}=b_P,
-\qquad F_{P,f}\approx\mathbf{J}_{d,f}\cdot\mathbf{S}_{P,f},
-\qquad b_P=\int_{V_P}S\,dV.
+\sum_{f\in\mathcal F(c)}F_{c,f}=b_c,
+\qquad F_{c,f}\approx\mathbf{J}_{d,f}\cdot\mathbf{S}_{c,f},
+\qquad b_c=\int_{\Omega_c}S\,dV.
 $$
 
-**Interpretation:** each $F_{P,f}$ is a *signed outward* flux. Positive means leaving $P$; negative means entering $P$. The sum is **net** outward flux, not a sum of positive magnitudes. An inward flux already carries its minus sign through the dot product. With a positive source, net outward flux equals production.
+**Interpretation:** each $F_{c,f}$ is a *signed outward* flux. Positive means leaving $c$; negative means entering $c$. The sum is **net** outward flux, not a sum of positive magnitudes. An inward flux already carries its minus sign through the dot product. With a positive source, net outward flux equals production.
 
 Strictly, divergence is *net outward flux per unit volume* in the infinitesimal limit. The finite-volume balance above instead integrates that divergence over an actual finite cell; there is no need to take a pointwise limit when assembling its equation.
 
 ## 3. One internal face, one physical flux, two cell perspectives
 
-Consider an internal face $f$ shared by owner $O$ and neighbour $N$. Define the **stored** face area vector once:
+Consider an internal face $f$ shared by owner $O(f)$ and neighbour $N(f)$. For this fixed face only, write $O=O(f)$ and $N=N(f)$. Define the reference face area vector once:
 
 $$
 \mathbf{S}_f=A_f\mathbf{n}_f,\qquad\mathbf{n}_f:\ O\longrightarrow N.
@@ -159,30 +159,30 @@ This reduces to $\Gamma A_f/d_{ON}$ for uniform $\Gamma$. On non-orthogonal or h
 
 ## 5. Cell-based assembly: reason from one cell row
 
-Take a cell $P$. For each internal face touching it, let $Q$ be the cell across that face. Because we always want $P$'s outward flux, the two-point contribution is
+Take a cell $c$. For each internal face touching it, let $Q(f)$ be the cell across that face. Because we always want $c$'s outward flux, the two-point contribution is
 
 $$
-F_{P,f}=D_f(\phi_P-\phi_Q).
+F_{c,f}=D_f(\phi_c-\phi_{Q(f)}).
 $$
 
-This is true whether $P$ is the stored owner or the stored neighbour: when $P=N$, it follows from $-F_f=D_f(\phi_N-\phi_O)$. Summing the internal-face contributions gives
+This is true whether $c$ is the owner or the neighbour: when $c=N(f)$, it follows from $-F_f=D_f(\phi_N-\phi_O)$ using the fixed-face shorthand. Summing the internal-face contributions gives
 
 $$
-\sum_{f\in\partial P\,\mathrm{internal}}D_f(\phi_P-\phi_{Q(f)})
-+\sum_{f\in\partial P\,\mathrm{boundary}}F_{P,f}^{\mathrm{boundary}}=b_P.
+\sum_{\substack{f\in\mathcal F(c)\\f\ \mathrm{internal}}}D_f(\phi_c-\phi_{Q(f)})
++\sum_{\substack{f\in\mathcal F(c)\\f\ \mathrm{boundary}}}F_{c,f}^{\mathrm{boundary}}=b_c.
 $$
 
-For a cell with **only internal faces** and prescribed source $b_P$, its matrix row is
+For a cell with **only internal faces** and prescribed source $b_c$, its matrix row is
 
 $$
-\left(\sum_fD_f\right)\phi_P
-+\sum_f(-D_f)\phi_{Q(f)}=b_P.
+\left(\sum_{f\in\mathcal F(c)}D_f\right)\phi_c
++\sum_{f\in\mathcal F(c)}(-D_f)\phi_{Q(f)}=b_c.
 $$
 
 For a 1D interior cell with west/east neighbours $W,E$, this is
 
 $$
-(D_w+D_e)\phi_P-D_w\phi_W-D_e\phi_E=b_P.
+(D_w+D_e)\phi_c-D_w\phi_W-D_e\phi_E=b_c.
 $$
 
 A literal cell-based implementation loops over every cell, then over its faces, and updates **that cell's row**. At an internal face it will encounter the face once from $O$ and again from $N$; both rows are necessary. If an implementation loops only over interior cells and skips the first/last cell, those boundary-cell rows miss their *internal-face* contributions. Boundary conditions cannot reconstruct that missing interior coupling.
@@ -251,17 +251,17 @@ Notice that **both boundary cells already have an internal-face diagonal and off
 
 ## 7. Boundary fluxes: add to the existing owner row
 
-Boundary faces have an outward area vector defined relative to their **only** adjacent cell $P$. Apply the boundary condition using that cell's outward-flux convention. With a prescribed value $\phi_b$ at a boundary face a distance $d_{Pb}$ from the cell center, the simple orthogonal approximation gives
+Boundary faces have an outward area vector defined relative to their **only** adjacent cell $c$. Apply the boundary condition using that cell's outward-flux convention. With a prescribed value $\phi_b$ at a boundary face a distance $d_{cb}$ from the cell center, the simple orthogonal approximation gives
 
 $$
-F_{P,b}=D_b(\phi_P-\phi_b),\qquad
-D_b=\frac{\Gamma_b A_b}{d_{Pb}}.
+F_{c,b}=D_b(\phi_c-\phi_b),\qquad
+D_b=\frac{\Gamma_b A_b}{d_{cb}}.
 $$
 
-Since $F_{P,b}$ belongs on the **left-hand side** of $\sum F=b_P$, its contribution is
+Since $F_{c,b}$ belongs on the **left-hand side** of $\sum F=b_c$, its contribution is
 
 $$
-A_{PP}\mathrel{+}=D_b,\qquad b_P\mathrel{+}=D_b\phi_b.
+A_{cc}\mathrel{+}=D_b,\qquad b_c\mathrel{+}=D_b\phi_b.
 $$
 
 For a prescribed **outward integrated diffusive flux** defined as:
@@ -270,7 +270,7 @@ $$
 q_b = \int_{b} \mathbf{J}_d \cdot \mathbf{n}_{\mathrm{out}} \, dA
 $$
 
-write $\sum F_{\mathrm{internal}} + q_b = b_P$, giving $b_P \mathrel{+}= -q_b$. A positive outward flux therefore reduces the RHS in this convention; an insulated face has $q_b = 0$. If a boundary API instead prescribes a *flux density* or a *gradient*, convert it to the integrated outward flux first and check the sign. Source linearization and other boundary types can add further diagonal/RHS terms; they do not change the internal-face rule.
+write $\sum F_{\mathrm{internal}} + q_b = b_c$, giving $b_c \mathrel{+}= -q_b$. A positive outward flux therefore reduces the RHS in this convention; an insulated face has $q_b = 0$. If a boundary API instead prescribes a *flux density* or a *gradient*, convert it to the integrated outward flux first and check the sign. Source linearization and other boundary types can add further diagonal/RHS terms; they do not change the internal-face rule.
 
 
 A pure zero-flux/Neumann diffusion problem with no anchoring value leaves a constant nullspace: the absolute level of $\phi$ is undetermined, and the prescribed sources and boundary fluxes must satisfy global compatibility. A Dirichlet condition (or another valid reference constraint) can remove that ambiguity.

@@ -80,8 +80,10 @@ Keep it readable without the code open. One concept per subsection, numbered `1.
 
 Formalise Section 1. Consult the [registry](CFD_Symbol_Registry.md) before writing and use its approved notation, including [counts and indices](CFD_Symbol_Registry.md#mesh-counts-and-indices), [grading ratios](CFD_Symbol_Registry.md#grading-ratios), [grading indices and exponents](CFD_Symbol_Registry.md#grading-indices-and-exponents), and [face orientation](CFD_Symbol_Registry.md#face-orientation). Symbol names must match the physics section. Introduce each shared symbol with a short contextual phrase and a direct link to its registry heading before or at first use. Define genuinely local variables and assumptions in place. Register a new shared concept before using it across documents. Verify C++ mappings against source; naming prescriptions are not evidence of an existing identifier.
 
+Apply the same registry workflow to C++ comments. Separate logical coordinates, mesh indices and algebraic indices, and separate connectivity from geometry. State local ordering and dimensional assumptions. Explain the orientation of normals and directed areas and distinguish flux density from integrated signed flux; verify how each consuming operator uses them. Check source mappings and links before completion.
+
 1. **Set and definitions.** Give the object as a set with its boundary and interior, in display math:
-   `Ω = { x ∈ ℝ : x₀ ≤ x ≤ x₁ }`, `∂Ω`, `int Ω`, `|Ω|`. For a free-function module, also state the result set (e.g. the vectors of $N+1$ doubles with exact endpoints that the functions return) here, before any operation.
+   `Ω = { x ∈ ℝ : x₀ ≤ x ≤ x₁ }`, `∂Ω`, `int Ω`, `|Ω|`. For a free-function module, also state the result set (e.g. the vectors of $N_c+1$ doubles with exact endpoints that the functions return) here, before any operation.
 2. **Operations as maps, one subsection per entry point or operation group.** Construction, mutation, and each grading entry point are written as maps, e.g.
    `(x₀, L) ↦ [x₀, fl(x₀ + L)]`, `(R, g) ↦ faces`.
    Use `fl(·)` for a rounded floating-point operation. Where an operation can fail, say it is a **partial map**, defined only where the result satisfies its invariants, and that failure leaves the state unchanged (strong exception guarantee) or returns nothing.

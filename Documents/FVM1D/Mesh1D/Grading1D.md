@@ -48,7 +48,7 @@ Two physical operations are involved:
 | Both ends | at both boundaries | two opposite walls |
 | Center | in the interior | shear layer, mixing layer, flame front |
 
-"Start" and "end" identify the boundaries at faces 0 and $N$; flow may run in either sense.
+"Start" and "end" identify the boundaries at faces 0 and $N_c$; flow may run in either sense.
 
 An index-range anchor identifies where the finest cells lie, independently of the coordinate lengths. Depending on the anchor, one cell or two adjacent cells share the minimum width; selecting that placement remains separate from the geometric extent ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)).
 
@@ -70,7 +70,7 @@ A single cell spans the entire domain regardless of grading pattern: without mul
 
 ## 1.5 What grading does not describe
 
-Grading has no boundary conditions, discretisation, material data, time or units. It does not choose the pattern, $N$ or the ratio from the physics; those are the caller's decisions. It does not estimate solution error. The construction is coordinate-agnostic: the same rule applies along `x`, `r` or `θ`, and choosing the axis is the caller's job. It is one-dimensional; it does not compose multi-dimensional meshes.
+Grading has no boundary conditions, discretisation, material data, time or units. It does not choose the pattern, $N_c$ or the ratio from the physics; those are the caller's decisions. It does not estimate solution error. The construction is coordinate-agnostic: the same rule applies along `x`, `r` or `θ`, and choosing the axis is the caller's job. It is one-dimensional; it does not compose multi-dimensional meshes.
 
 ---
 
@@ -78,19 +78,19 @@ Grading has no boundary conditions, discretisation, material data, time or units
 
 ## 2.1 Symbols and the result set
 
-Let $N$ be the number of cells; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [domain notation](../../CFD_Symbol_Registry.md#domain-and-boundary). The domain, its length and the cell indices are:
+Let $N_c$ be the number of cells; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [domain notation](../../CFD_Symbol_Registry.md#domain-and-boundary). The domain, its length and the cell indices are:
 
 $$
-\Omega = [x_0, x_1], \qquad L = x_1 - x_0 > 0, \qquad p = 0,\dots,N-1.
+\Omega = [x_0, x_1], \qquad L = x_1 - x_0 > 0, \qquad c = 0,\dots,N_c-1.
 $$
 
 The result is a face sequence:
 
 $$
-x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N} = x_1, \qquad Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .
+x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N_c} = x_1, \qquad Δx_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_{c} > 0 .
 $$
 
-The face count is $N_f=N+1$ in this 1D subdivision. The [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) are $r$ per exponent step and $R$ for the largest-to-smallest width contrast; $g$ selects the pattern. Here $e_p$ is the exponent of cell $p$, $S = \max_p e_p$ is the exponent span, $p_0$ is the anchor index, $Δx_p$ is a cell width, and $L$ is the domain length; see [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents). For symmetric or anchored patterns, $r$ applies to an exponent step; adjacent widths can be equal or change direction.
+The face count is $N_f=N_c+1$ in this 1D subdivision. The [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) are $r$ per exponent step and $R$ for the largest-to-smallest width contrast; $g$ selects the pattern. Here $e_c$ is the exponent of cell $c$, $S = \max_c e_c$ is the exponent span, $c_0$ is the anchor position in the index range, $Δx_c$ is a cell width, and $L$ is the domain length; see [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents). The anchor position may lie between two integer cell indices. For symmetric or anchored patterns, $r$ applies to an exponent step; adjacent widths can be equal or change direction.
 
 ## 2.2 Geometric progression
 
@@ -116,7 +116,7 @@ r = R^(1 / max_exponent)
 Here `max_exponent` is $S$:
 
 $$
-Δx_p = Δx_{\min}\, r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^{S}, \qquad r = R^{1/S} \quad (S > 0).
+Δx_c = Δx_{\min}\, r^{e_c}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^{S}, \qquad r = R^{1/S} \quad (S > 0).
 $$
 
 The widths sum to $L$. For the monotone patterns:
@@ -124,8 +124,8 @@ The widths sum to $L$. For the monotone patterns:
 $$
 L =
 \begin{cases}
-Δx_{\min}(r^N - 1)/(r - 1), & r > 1, \\
-N Δx_{\min}, & r = 1.
+Δx_{\min}(r^{N_c} - 1)/(r - 1), & r > 1, \\
+N_c Δx_{\min}, & r = 1.
 \end{cases}
 $$
 
@@ -133,29 +133,29 @@ All equalities between widths and ratios hold in exact arithmetic; represented w
 
 ## 2.3 Exponent patterns and spans
 
-| Pattern | $e_p$ | $S$ | Reasoning |
+| Pattern | $e_c$ | $S$ | Reasoning |
 |---|---|---|---|
 | Uniform | $0$ | $0$ | no progression; all cells identical |
-| Forward | $p$ | $N-1$ | exponents $0, 1, 2, \dots, N-1$ |
-| Backward | $N-1-p$ | $N-1$ | exponents $N-1, N-2, \dots, 1, 0$ (reversed) |
-| BothEnds | $\min(p,\ N-1-p)$ | $\lfloor (N-1)/2 \rfloor$ | exponents peak at the centre; symmetric |
-| Center | distance to the central cells (below) | $\lfloor (N-1)/2 \rfloor$ | central zeros; exponents rise away from the centre |
+| Forward | $c$ | $N_c-1$ | exponents $0, 1, 2, \dots, N_c-1$ |
+| Backward | $N_c-1-c$ | $N_c-1$ | exponents $N_c-1, N_c-2, \dots, 1, 0$ (reversed) |
+| BothEnds | $\min(c,\ N_c-1-c)$ | $\lfloor (N_c-1)/2 \rfloor$ | exponents peak at the centre; symmetric |
+| Center | distance to the central cells (below) | $\lfloor (N_c-1)/2 \rfloor$ | central zeros; exponents rise away from the centre |
 
 For Center, define the central indices and exponents as:
 
 $$
-c_l = \lfloor (N-1)/2 \rfloor, \qquad c_u = \lfloor N/2 \rfloor,
+c_l = \lfloor (N_c-1)/2 \rfloor, \qquad c_u = \lfloor N_c/2 \rfloor,
 $$
 
 $$
-e_p = \begin{cases}
-c_l - p, & p < c_l, \\
-p - c_u, & p > c_u, \\
+e_c = \begin{cases}
+c_l - c, & c < c_l, \\
+c - c_u, & c > c_u, \\
 0, & \text{otherwise}.
 \end{cases}
 $$
 
-There are two central zeros when $N$ is even and one when $N$ is odd. For BothEnds the peak is one cell when $N$ is odd and two cells when $N$ is even.
+There are two central zeros when $N_c$ is even and one when $N_c$ is odd. For BothEnds the peak is one cell when $N_c$ is odd and two cells when $N_c$ is even. In Forward grading, the source's `exponents[p] = p` maps to $e_c=c$, giving $0$ at $c=0$ and $N_c-1$ at $c=N_c-1$.
 
 ```
 Uniform:
@@ -185,7 +185,7 @@ Center:
 The total-ratio entry point internally realises
 
 $$
-(N, g, R) \longmapsto
+(N_c, g, R) \longmapsto
 \begin{cases}
 1 & g = \text{Uniform and } R = 1, \text{ or } S = 0 \text{ and } R = 1 \\
 \operatorname{fl}\big(\exp(\ln R / S)\big) & g \ne \text{Uniform},\ S > 0
@@ -196,12 +196,12 @@ where $g$ is the pattern and $\operatorname{fl}(\cdot)$ is rounding to `double`;
 
 | Small case | Exponents | $S$ | Consequence |
 |---|---|---|---|
-| $N = 1$, Forward or Backward | $[0]$ | $0$ | requires $R = 1$ |
-| $N = 1$, BothEnds or Center | $[0]$ | $0$ | requires $R = 1$ |
-| $N = 1$, Uniform | $[0]$ | $0$ | uses $r = 1$ internally (for $R = 1$) |
-| $N = 2$, Forward | $[0, 1]$ | $1$ | $r = R$; widths $w_0$ and $w_0 R$ |
-| $N = 2$, Backward | $[1, 0]$ | $1$ | $r = R$; widths $w_0 R$ and $w_0$ |
-| $N = 2$, BothEnds or Center | $[0, 0]$ | $0$ | requires $R = 1$; uniform mesh |
+| $N_c = 1$, Forward or Backward | $[0]$ | $0$ | requires $R = 1$ |
+| $N_c = 1$, BothEnds or Center | $[0]$ | $0$ | requires $R = 1$ |
+| $N_c = 1$, Uniform | $[0]$ | $0$ | uses $r = 1$ internally (for $R = 1$) |
+| $N_c = 2$, Forward | $[0, 1]$ | $1$ | $r = R$; widths $w_0$ and $w_0 R$ |
+| $N_c = 2$, Backward | $[1, 0]$ | $1$ | $r = R$; widths $w_0 R$ and $w_0$ |
+| $N_c = 2$, BothEnds or Center | $[0, 0]$ | $0$ | requires $R = 1$; uniform mesh |
 
 The previous revision of this document summarised the two-cell monotone case as follows (Backward uses the reversed order):
 
@@ -222,14 +222,14 @@ Requires R = 1.0, produces uniform mesh ✓
 
 ## 2.5 Face generation as a partial map
 
-`Make_Faces_With_Local_Ratio` realises $(\Omega, N, g, r) \longmapsto (x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N})$. With $M = \max_p (e_p \ln r)$:
+`Make_Faces_With_Local_Ratio` realises $(\Omega, N_c, g, r) \longmapsto (x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N_c})$. With $M = \max_c (e_c \ln r)$:
 
 $$
-w_p = \exp(e_p \ln r - M), \qquad W = \sum_{p=0}^{N-1} w_p, \qquad
-x^{\mathrm{face}}_{f} = \operatorname{fl}\!\Big(x_0 + L\, \frac{\sum_{p<f} w_p}{W}\Big), \quad 0<f<N,
+w_c = \exp(e_c \ln r - M), \qquad W = \sum_{c=0}^{N_c-1} w_c, \qquad
+x^{\mathrm{face}}_{f} = \operatorname{fl}\!\Big(x_0 + L\, \frac{\sum_{c<f} w_c}{W}\Big), \quad 0<f<N_c,
 $$
 
-with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N} = x_1$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_p / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_p = 0$, so $r$ has no effect.
+with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N_c} = x_1$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_c / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_c = 0$, so $r$ has no effect.
 
 ```
 cumulative_weight[0] = 0
@@ -245,7 +245,7 @@ The map is partial: it is defined only where the invariants of [Section 2.6](#26
 A prescribed minimum width fixes the resolution of the refined cell or cells identified by the zero exponents in [Section 2.3](#23-exponent-patterns-and-spans). Define:
 
 $$
-c=Δx_{\min}, \qquad s=\log r, \qquad \sum_q \exp(e_q s)=L/c.
+w_{\min}=Δx_{\min}, \qquad s=\log r, \qquad \sum_q \exp(e_q s)=L/w_{\min}.
 $$
 
 If at least one exponent is positive, the derivative is positive:
@@ -268,16 +268,16 @@ For positive $S$ this sum strictly decreases with $s$, so the admissible root is
 For the anchored entry point, define:
 
 $$
-p_0=a(N-1), \quad a\in[0,1], \quad d_p=|p-p_0|, \quad e'_p=d_p-\min_q d_q.
+c_0=a(N_c-1), \quad a\in[0,1], \quad d_c=|c-c_0|, \quad e'_c=d_c-\min_q d_q.
 $$
 
-At least one cell has $e'_p=0$, and its actual width $c$ satisfies:
+At least one cell has $e'_c=0$, and its actual width $w_{\min}$ satisfies:
 
 $$
-L/c=\sum_q r^{e'_q}.
+L/w_{\min}=\sum_q r^{e'_q}.
 $$
 
-When some $e'_p>0$ this sum strictly increases with $\log r$; for zero span it is constant and only uniform widths are possible ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)).
+When some $e'_c>0$ this sum strictly increases with $\log r$; for zero span it is constant and only uniform widths are possible ([Section 3.8](#38-make_faces_with_min_width_at-declaration-and-contract)).
 
 ## 2.6 Invariants
 
@@ -285,7 +285,7 @@ When some $e'_p>0$ this sum strictly increases with $\log r$; for zero span it i
 
 | ID | Condition | Meaning of failure |
 |---|---|---|
-| **V1** | $N \ge 1$ | no control volume |
+| **V1** | $N_c \ge 1$ | no control volume |
 | **V2** | $R$ finite and $R \ge 1$ | not a largest-to-smallest ratio |
 | **V3** | $g$ is a supported pattern | no exponent rule |
 | **V4** | Uniform $\Rightarrow R = 1$ | equal cells cannot have contrast |
@@ -297,16 +297,16 @@ When some $e'_p>0$ this sum strictly increases with $\log r$; for zero span it i
 
 | ID | Condition | Meaning of failure |
 |---|---|---|
-| **V8** | $N \ge 1$ | no control volume |
-| **V9** | $N$ within the vector size limits | $N+1$ faces or $N$ weights cannot be stored |
+| **V8** | $N_c \ge 1$ | no control volume |
+| **V9** | $N_c$ within the vector size limits | $N_c+1$ faces or $N_c$ weights cannot be stored |
 | **V10** | $r$ finite and $r > 0$ | not a growth factor |
 | **V11** | $g \ne$ Uniform $\Rightarrow r \ge 1$ | the pattern would be inverted |
 | **V12** | $g$ is a supported pattern | no exponent rule |
 | **V13** | $x_0, x_1, L$ finite and $L > 0$ | no region |
-| **V14** | every $e_p \ln r$ finite | weights undefined (finite precision) |
+| **V14** | every $e_c \ln r$ finite | weights undefined (finite precision) |
 | **V15** | $W$ finite and $W > 0$ | widths cannot be normalised (finite precision) |
 | **V16** | every $x^{\mathrm{face}}_{f}$, $f \ge 1$, finite and $> x^{\mathrm{face}}_{f-1}$ | collapsed cell (finite precision) |
-| **V17** | $x^{\mathrm{face}}_{p} < \operatorname{midpoint}(x^{\mathrm{face}}_{p}, x^{\mathrm{face}}_{p+1}) < x^{\mathrm{face}}_{p+1}$, finite | no representable interior centre (finite precision) |
+| **V17** | $x^{\mathrm{face}}_{c} < \operatorname{midpoint}(x^{\mathrm{face}}_{c}, x^{\mathrm{face}}_{c+1}) < x^{\mathrm{face}}_{c+1}$, finite | no representable interior centre (finite precision) |
 
 The width entry points also validate in a specific order before generating faces:
 
@@ -319,10 +319,10 @@ The width entry points also validate in a specific order before generating faces
 ## 2.7 Floating-point facts
 
 - **Spacing.** For a normal double $x$, $\operatorname{gap}(x) = 2^{\lfloor \log_2 |x| \rfloor - 52}$. It grows with $|x|$, so the smallest resolvable cell depends on where the cell sits, not only on $L$.
-- **Two-ULP domain.** On $[1,\ 1 + 2^{-51}]$ with $N = 2$ the faces $1$, $1 + 2^{-52}$, $1 + 2^{-51}$ increase (V16 holds), but the first midpoint is a tie that rounds to $1$, so V17 fails.
-- **Logarithmic form.** $r = \exp(\ln R / S)$ keeps the computation in `long double`; $S$ is an integer and is converted exactly for any practical $N$. Computing $R^{1/S}$ directly through a power function can amplify rounding errors, especially for small exponent spans, according to the previous revision; the code does not compare the two forms. A rounded result is still not exact: in general $\operatorname{fl}(r)^S \ne R$.
+- **Two-ULP domain.** On $[1,\ 1 + 2^{-51}]$ with $N_c = 2$ the faces $1$, $1 + 2^{-52}$, $1 + 2^{-51}$ increase (V16 holds), but the first midpoint is a tie that rounds to $1$, so V17 fails.
+- **Logarithmic form.** $r = \exp(\ln R / S)$ keeps the computation in `long double`; $S$ is an integer for the typed profiles and is converted exactly for any practical $N_c$. Computing $R^{1/S}$ directly through a power function can amplify rounding errors, especially for small exponent spans, according to the previous revision; the code does not compare the two forms. A rounded result is still not exact: in general $\operatorname{fl}(r)^S \ne R$.
 - **`long double`.** It is typically 80-bit or 128-bit, against 64 bits for `double`. The format is platform-dependent, and on some platforms it equals `double`.
-- **Normalisation.** Without subtracting $M$, $\exp(e_p \ln r)$ overflows once the argument exceeds about $709.8$ in `double` (a larger limit applies to wider formats). With it, very small weights can underflow or be lost in the sum, which V16 detects.
+- **Normalisation.** Without subtracting $M$, $\exp(e_c \ln r)$ overflows once the argument exceeds about $709.8$ in `double` (a larger limit applies to wider formats). With it, very small weights can underflow or be lost in the sum, which V16 detects.
 
 ## 2.8 Membership, equality, coordinates
 
@@ -351,11 +351,11 @@ The header declares five public functions and their contracts: two accept ratios
 | `Make_Faces_With_Min_Width` | prescribed fine-cell resolution ([Section 1.2](#12-the-five-placements-of-fine-cells)) | positive minimum width, normalised sum and unique root ([Section 2.5](#25-face-generation-as-a-partial-map)) | solve internally for `r`, then generate faces ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)) |
 | `Make_Faces_With_Total_Ratio` | stating the contrast ([Section 1.1](#11-what-grading-is)) | $r = R^{1/S}$, V1–V7 ([Section 2.4](#24-ratio-conversion-as-a-partial-map)) | internal conversion of `R` to `r` and face generation |
 | `Make_Faces_With_Local_Ratio` | placing the faces ([Section 1.1](#11-what-grading-is)) | weights and faces, V8–V12 ([Section 2.5](#25-face-generation-as-a-partial-map)) | public generator; builds `exponents` and `log_r` |
-| `make_exponents` (internal) | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_p$ ([Section 2.3](#23-exponent-patterns-and-spans)) | shared exponent sequence for generation and root finding |
+| `make_exponents` (internal) | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_c$ ([Section 2.3](#23-exponent-patterns-and-spans)) | shared exponent sequence for generation and root finding |
 | `make_faces` (internal) | face constraints ([Section 1.3](#13-why-the-faces-are-constrained)) | V13–V17 ([Section 2.5](#25-face-generation-as-a-partial-map)–2.6) | normalise, accumulate, validate |
-| `exponents` | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_p$ ([Section 2.3](#23-exponent-patterns-and-spans)) | `std::vector<long double>` |
+| `exponents` | pattern ([Section 1.2](#12-the-five-placements-of-fine-cells)) | $e_c$ ([Section 2.3](#23-exponent-patterns-and-spans)) | `std::vector<long double>` |
 | `max_exponent` | contrast ([Section 1.1](#11-what-grading-is)) | $S$ ([Section 2.3](#23-exponent-patterns-and-spans)) | exponent span |
-| `weights`, `weight_sum` | relative widths ([Section 1.1](#11-what-grading-is)) | $w_p$, $W$ ([Section 2.5](#25-face-generation-as-a-partial-map)) | temporary storage |
+| `weights`, `weight_sum` | relative widths ([Section 1.1](#11-what-grading-is)) | $w_c$, $W$ ([Section 2.5](#25-face-generation-as-a-partial-map)) | temporary storage |
 
 The entry points distinguish $R$, $r$, minimum and maximum cell widths, and an indexed anchor fraction for a minimum width. The $R$ and width entry points derive $r$ internally.
 
@@ -376,7 +376,7 @@ The header declaration additionally carries `[[nodiscard]]`.
 | Parameter | Meaning |
 |---|---|
 | `domain` | `Domain1D` specifying [start, end] with finite positive length |
-| `n_cells` | $N$ to create |
+| `n_cells` | $N_c$ to create |
 | `grading_type` | grading strategy $g$ (determines the exponent pattern) |
 | `local_ratio` | $r$ supplied directly by the caller; positive and finite, and $\ge 1$ for graded types |
 
@@ -503,7 +503,7 @@ Uniform passes V11 with any positive finite `r`. V9 compares against `max_size()
 
 ## 3.5 `Make_Faces_With_Total_Ratio`: declaration and contract
 
-This entry point takes the largest cell width divided by the smallest as `total_ratio`, denoted $R$. For exact widths, $R = r^S$, where $S$ is the largest exponent: zero for Uniform, $N-1$ for Forward and Backward, and $\lfloor(N-1)/2\rfloor$ for BothEnds and Center ([Section 2.3](#23-exponent-patterns-and-spans)). The factor $r$ denotes one exponent-step growth, so it differs from the total contrast $R$.
+This entry point takes the largest cell width divided by the smallest as `total_ratio`, denoted $R$. For exact widths, $R = r^S$, where $S$ is the largest exponent: zero for Uniform, $N_c-1$ for Forward and Backward, and $\lfloor(N_c-1)/2\rfloor$ for BothEnds and Center ([Section 2.3](#23-exponent-patterns-and-spans)). The factor $r$ denotes one exponent-step growth, so it differs from the total contrast $R$.
 
 For $S > 0$, the closed form is:
 
@@ -513,7 +513,7 @@ $$
 
 The code evaluates `log1p(static_cast<long double>(R) - 1.0L)` in `long double` to preserve significant digits near one. It rejects a non-finite or unrepresentable factor and a factor that rounds to exactly `1.0` when $R > 1$, using the existing growth-factor diagnostic. It does not clamp or silently generate a uniform mesh.
 
-Uniform and every zero-span case, including one cell and BothEnds or Center with fewer than three cells, require exactly $R = 1.0$; no tolerance is applied. The domain, $N$, ratio and pattern are validated before delegation. Conversion is internal; no separate conversion step is needed. The returned faces and geometric validation follow the local-ratio entry point ([Section 3.3](#33-make_faces_with_local_ratio-declaration-and-contract)).
+Uniform and every zero-span case, including one cell and BothEnds or Center with fewer than three cells, require exactly $R = 1.0$; no tolerance is applied. The domain, $N_c$, ratio and pattern are validated before delegation. Conversion is internal; no separate conversion step is needed. The returned faces and geometric validation follow the local-ratio entry point ([Section 3.3](#33-make_faces_with_local_ratio-declaration-and-contract)).
 
 ```cpp
 [[nodiscard]] std::vector<double> Make_Faces_With_Total_Ratio(
@@ -686,13 +686,13 @@ Verification:
 
 ## 3.6 `Make_Faces_With_Min_Width`: declaration and contract
 
-The input `min_width` is the requested narrowest cell width $c=Δx_{\min}$. The exponent-zero cells are cell 0 for Forward, cell $N-1$ for Backward, both end cells for BothEnds, the central cell for Center with odd $N$, and the two central cells for Center with even $N$ ([Section 2.3](#23-exponent-patterns-and-spans)). Uniform has every cell at the same width. The admissible input is finite and satisfies $0 < c \le L/N$, with $L$ evaluated in `long double` from the exact stored endpoints.
+The input `min_width` is the requested narrowest cell width $w_{\min}=Δx_{\min}$. The exponent-zero cells are cell 0 for Forward, cell $N_c-1$ for Backward, both end cells for BothEnds, the central cell for Center with odd $N_c$, and the two central cells for Center with even $N_c$ ([Section 2.3](#23-exponent-patterns-and-spans)). Uniform has every cell at the same width. The admissible input is finite and satisfies $0 < w_{\min} \le L/N_c$, with $L$ evaluated in `long double` from the exact stored endpoints.
 
 For $r=\exp(s)$, the length constraint gives
 
 $
-c = \frac{L}{\sum_q r^{e_q}}, \qquad
-\sum_q r^{e_q} = \frac{L}{c}, \qquad
+w_{\min} = \frac{L}{\sum_q r^{e_q}}, \qquad
+\sum_q r^{e_q} = \frac{L}{w_{\min}}, \qquad
 \log r = s.
 $
 
@@ -701,7 +701,7 @@ When some exponent is positive, the sum is strictly increasing in $s \ge 0$, so 
 To avoid overflow, each trial computes the left-hand expression and compares it with the right-hand expression:
 
 $$
-\log\sum_q \exp((e_q-e_{\max})s)+e_{\max}s, \qquad \log L-\log c.
+\log\sum_q \exp((e_q-e_{\max})s)+e_{\max}s, \qquad \log L-\log w_{\min}.
 $$
 
 Starting at $s=0$, the solver doubles an upper bound until the residual changes sign or reaches the largest logarithm of a finite `double` growth factor. Bisection has a 256-iteration bound and stops when the bracket can no longer be refined or both endpoints round to the same `double` ratio.
@@ -709,14 +709,14 @@ Starting at $s=0$, the solver doubles an upper bound until the residual changes 
 The function delegates with $r=1$ and returns a uniform mesh within this band:
 
 $$
-0\le \frac{L/N-c}{L/N}\le 10^{-12}.
+0\le \frac{L/N_c-w_{\min}}{L/N_c}\le 10^{-12}.
 $$
 
-The upper limit $c\le L/N$ is checked first, even inside this band. Uniform and all zero-span patterns can only use this band; other requested widths are rejected. Values outside the band are never clamped or silently replaced by uniform widths.
+The upper limit $w_{\min}\le L/N_c$ is checked first, even inside this band. Uniform and all zero-span patterns can only use this band; other requested widths are rejected. Values outside the band are never clamped or silently replaced by uniform widths.
 
-Invalid domains, zero cells, non-finite or non-positive widths, widths above $L/N$, unsupported patterns, and non-uniform requests for zero-span patterns are rejected with `std::invalid_argument`. The same exception is raised if a sign change cannot be reached before the finite `double` limit, or if the derived factor is non-finite, outside the finite `double` range, or rounds to 1 for a non-uniform request. Those factor failures use `computed 1D cell-width growth factor is not representable as a finite double`. Oversized vectors produce `std::length_error`. The delegated local-ratio generator retains its checks and diagnostics for unrepresentable faces and cell centres ([Section 3.9](#39-make_faces-weights-coordinates-validation)).
+Invalid domains, zero cells, non-finite or non-positive widths, widths above $L/N_c$, unsupported patterns, and non-uniform requests for zero-span patterns are rejected with `std::invalid_argument`. The same exception is raised if a sign change cannot be reached before the finite `double` limit, or if the derived factor is non-finite, outside the finite `double` range, or rounds to 1 for a non-uniform request. Those factor failures use `computed 1D cell-width growth factor is not representable as a finite double`. Oversized vectors produce `std::length_error`. The delegated local-ratio generator retains its checks and diagnostics for unrepresentable faces and cell centres ([Section 3.9](#39-make_faces-weights-coordinates-validation)).
 
-For example, with $L=1$, $N=4$ and Forward grading, $r=2$ yields widths $1/15$, $2/15$, $4/15$ and $8/15$; requesting `min_width = 1.0 / 15.0` solves for that progression, subject to floating-point rounding.
+For example, with $L=1$, $N_c=4$ and Forward grading, $r=2$ yields widths $1/15$, $2/15$, $4/15$ and $8/15$; requesting `min_width = 1.0 / 15.0` solves for that progression, subject to floating-point rounding.
 
 ```cpp
 [[nodiscard]] std::vector<double> Make_Faces_With_Min_Width(
@@ -791,20 +791,20 @@ std::vector<double> Make_Faces_With_Min_Width(const geometry::Domain1D& domain,
 
 ## 3.7 `Make_Faces_With_Max_Width`: declaration and contract
 
-The input `max_width` is the requested widest cell width $C=Δx_{\max}$. The exponent-$S$ cell is $N-1$ for Forward and 0 for Backward. In BothEnds it is the central cell for odd $N$ and the two central cells for even $N$; in Center it is both end cells when the span is positive ([Section 2.3](#23-exponent-patterns-and-spans)). Uniform and zero-span patterns have equal widths throughout.
+The input `max_width` is the requested widest cell width $C=Δx_{\max}$. The exponent-$S$ cell is $N_c-1$ for Forward and 0 for Backward. In BothEnds it is the central cell for odd $N_c$ and the two central cells for even $N_c$; in Center it is both end cells when the span is positive ([Section 2.3](#23-exponent-patterns-and-spans)). Uniform and zero-span patterns have equal widths throughout.
 
 For a positive exponent span the accepted ranges are:
 
 $$
 \begin{aligned}
-L/N &\le C<L &&\text{for Forward and Backward}, \\
-L/N &\le C<L/2 &&\text{for BothEnds and Center}.
+L/N_c &\le C<L &&\text{for Forward and Backward}, \\
+L/N_c &\le C<L/2 &&\text{for BothEnds and Center}.
 \end{aligned}
 $$
 
 $L$ is calculated in `long double` from the exact stored endpoints. The upper bound is exclusive: the function never accepts a request equal to that bound.
 
-The mathematical limiting width is determined by the number of cells with the largest exponent, not by the domain alone. Forward and Backward approach $L$, Center approaches $L/2$, and BothEnds approaches $L/2$ for even $N$ but $L$ for odd $N$. In odd-cell BothEnds, the specified $L/2$ is therefore a conservative API cap, not an unattainable asymptote: for $N=5$ and $r=1+\sqrt{3}$ the central width is $L/2$, but the function rejects that value.
+The mathematical limiting width is determined by the number of cells with the largest exponent, not by the domain alone. Forward and Backward approach $L$, Center approaches $L/2$, and BothEnds approaches $L/2$ for even $N_c$ but $L$ for odd $N_c$. In odd-cell BothEnds, the specified $L/2$ is therefore a conservative API cap, not an unattainable asymptote: for $N_c=5$ and $r=1+\sqrt{3}$ the central width is $L/2$, but the function rejects that value.
 
 The maximum-width equation and its transformation are
 
@@ -819,12 +819,12 @@ The reversed differences $S-e_q$ are non-negative with minimum zero and maximum 
 The function delegates with $r=1$ and returns the uniform mesh within this band:
 
 $$
-0\le\frac{C-L/N}{L/N}\le10^{-12}.
+0\le\frac{C-L/N_c}{L/N_c}\le10^{-12}.
 $$
 
-The lower bound $C\ge L/N$ is checked first. Uniform and every zero-span pattern accept only this band, including the one-cell and two-cell zero-span cases where the uniform width equals the usual cap; other widths are rejected.
+The lower bound $C\ge L/N_c$ is checked first. Uniform and every zero-span pattern accept only this band, including the one-cell and two-cell zero-span cases where the uniform width equals the usual cap; other widths are rejected.
 
-Invalid domains, zero cells, unsupported patterns, non-finite widths, widths below $L/N$, and positive-span widths at or above the configured cap produce `std::invalid_argument`. A non-uniform width for a zero-span pattern is also rejected. The shared solver reports a missing bracket, a non-finite or non-representable ratio, or a ratio that rounds to 1 outside the uniform band using `computed 1D cell-width growth factor is not representable as a finite double`. Oversized vector requests produce `std::length_error`. Face and cell-centre representability failures come from the local-ratio generator ([Section 3.9](#39-make_faces-weights-coordinates-validation)).
+Invalid domains, zero cells, unsupported patterns, non-finite widths, widths below $L/N_c$, and positive-span widths at or above the configured cap produce `std::invalid_argument`. A non-uniform width for a zero-span pattern is also rejected. The shared solver reports a missing bracket, a non-finite or non-representable ratio, or a ratio that rounds to 1 outside the uniform band using `computed 1D cell-width growth factor is not representable as a finite double`. Oversized vector requests produce `std::length_error`. Face and cell-centre representability failures come from the local-ratio generator ([Section 3.9](#39-make_faces-weights-coordinates-validation)).
 
 ```cpp
 [[nodiscard]] std::vector<double> Make_Faces_With_Max_Width(
@@ -926,25 +926,25 @@ std::vector<double> Make_Faces_With_Max_Width(const geometry::Domain1D& domain,
 The anchor is the index-range fraction $a=\texttt{anchor_fraction}$, finite and in $[0,1]$. Its index, distances and normalised exponents are:
 
 $$
-p_0=a(N-1), \qquad d_p=|p-p_0|, \qquad
-d_{\min}=\min_q d_q, \qquad e'_p=d_p-d_{\min}.
+c_0=a(N_c-1), \qquad d_c=|c-c_0|, \qquad
+d_{\min}=\min_q d_q, \qquad e'_c=d_c-d_{\min}.
 $$
 
 This makes at least one exponent exactly zero, so the following scale is the actual minimum cell width supplied as `min_width`:
 
 $$
-c'=L/\sum_q r^{e'_q}.
+w'_{\min}=L/\sum_q r^{e'_q}.
 $$
 
-For example, with four cells and $a=0.5$, the raw exponents are $\{1.5,0.5,0.5,1.5\}$. None is zero: with an unnormalised scale $c$, the smallest width is $c\,r^{0.5}$, not $c$. Subtracting $0.5$ gives $\{1,0,0,1\}$, so the scale equals both central widths.
+For example, with four cells and $a=0.5$, the raw exponents are $\{1.5,0.5,0.5,1.5\}$. None is zero: with an unnormalised scale $w_*$, the smallest width is $w_*\,r^{0.5}$. Subtracting $0.5$ gives $\{1,0,0,1\}$, so the scale equals both central widths.
 
-At $a=0$ the normalised sequence is Forward; at $a=1$ it is Backward; at $a=0.5$ it is Center for odd and even cell counts. The same normalised exponents are used for solving and face generation, and these cases reproduce the corresponding typed minimum-width calls exactly. Between those fractions, the fixed cell or pair of cells nearest $p_0$ is refined, and the normalized exponent span $S'=\max_p e'_p$ can be fractional. The span is not necessarily an integer; a width ratio $R=r^{S'}$ remains mathematically defined, but this entry point does not expose a total-ratio form.
+At $a=0$ the normalised sequence is Forward; at $a=1$ it is Backward; at $a=0.5$ it is Center for odd and even cell counts. The same normalised exponents are used for solving and face generation, and these cases reproduce the corresponding typed minimum-width calls exactly. Between those fractions, the fixed cell or pair of cells nearest $c_0$ is refined, and the normalized exponent span $S'=\max_c e'_c$ can be fractional. The span is not necessarily an integer; a width ratio $R=r^{S'}$ remains mathematically defined, but this entry point does not expose a total-ratio form.
 
 Using an index fraction keeps the selected cell indices fixed as $r$ changes. For positive span, the sum $\sum_q r^{e'_q}$ strictly increases and the selected minimum width strictly decreases, giving one root. A fraction of the physical length can instead fall in different cells as the ratio changes; the containing cell's width need not vary monotonically, so uniqueness cannot be assumed. At fractions 0 and 1 the definitions identify the respective end cells; at 0.5 they identify the same central location for patterns symmetric about the centre.
 
-The function validates the domain, $N$, anchor and type before the minimum width. The anchor must be finite and in $[0,1]$. `BothEnds` is rejected for this single-anchor form; the separate minimum- and maximum-width entry points still support `BothEnds`. Other supported types are accepted; the anchor determines the exponent pattern. `min_width` must be finite, positive and at most $L/N$, where $L$ is the `long double` difference of the exact stored endpoints. If $(L/N-\texttt{min_width})/(L/N)\le10^{-12}$, the result is uniform. A zero-span pattern, including a single cell or two cells with $a=0.5$, rejects non-uniform widths.
+The function validates the domain, $N_c$, anchor and type before the minimum width. The anchor must be finite and in $[0,1]$. `BothEnds` is rejected for this single-anchor form; the separate minimum- and maximum-width entry points still support `BothEnds`. Other supported types are accepted; the anchor determines the exponent pattern. `min_width` must be finite, positive and at most $L/N_c$, where $L$ is the `long double` difference of the exact stored endpoints. If $(L/N_c-\texttt{min_width})/(L/N_c)\le10^{-12}$, the result is uniform. A zero-span pattern, including a single cell or two cells with $a=0.5$, rejects non-uniform widths.
 
-The shared internal root-finder receives $e'_p$ and the target $L/\texttt{min_width}$ ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)). A non-finite or non-representable derived factor, a missing bracket, or a factor rounding to 1 outside the uniform band raises `std::invalid_argument` with `computed 1D cell-width growth factor is not representable as a finite double`. The function passes the same normalised sequence and $\log r$ directly to the internal `make_faces` generator, which preserves endpoint pinning and checks for representable faces and cell centres ([Section 3.9](#39-make_faces-weights-coordinates-validation)). Vector size violations raise `std::length_error`.
+The shared internal root-finder receives $e'_c$ and the target $L/\texttt{min_width}$ ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)). A non-finite or non-representable derived factor, a missing bracket, or a factor rounding to 1 outside the uniform band raises `std::invalid_argument` with `computed 1D cell-width growth factor is not representable as a finite double`. The function passes the same normalised sequence and $\log r$ directly to the internal `make_faces` generator, which preserves endpoint pinning and checks for representable faces and cell centres ([Section 3.9](#39-make_faces-weights-coordinates-validation)). Vector size violations raise `std::length_error`.
 
 ```cpp
 [[nodiscard]] std::vector<double> Make_Faces_With_Min_Width_At(
@@ -1288,7 +1288,7 @@ The previous revision states that these guarantees are essential because `FvMesh
 | Largest-weight normalisation | raw powers | no overflow ([Section 2.7](#27-floating-point-facts)) |
 | Exact endpoint assignment | accumulate to the end | error is bounded to interior faces and predictable ([Section 1.3](#13-why-the-faces-are-constrained)) |
 | Logarithmic conversion | direct power | numerical stability ([Section 2.7](#27-floating-point-facts)) |
-| Exhaustive validation | trust the progression | geometric progressions can yield non-finite or collapsed values for unlucky $R$, $N$, $r$; early detection prevents cascading errors in cell geometry ([Section 2.6](#26-invariants)) |
+| Exhaustive validation | trust the progression | geometric progressions can yield non-finite or collapsed values for unlucky $R$, $N_c$, $r$; early detection prevents cascading errors in cell geometry ([Section 2.6](#26-invariants)) |
 
 ## 3.14 Relationships to other components
 
@@ -1301,7 +1301,7 @@ The complete handoff is therefore:
 
 1. [Domain1D.md](../Domain1D/Domain1D.md) supplies $[x_0,x_1]$ and $L$.
 2. [Grading_Type.md](Grading_Type.md) selects the pattern $g$.
-3. `Make_Faces_With_Total_Ratio()` turns $(\Omega,N,g,R)$ into $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$ using internal conversion; `Make_Faces_With_Local_Ratio()` accepts $r$ directly, `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and an index anchor.
+3. `Make_Faces_With_Total_Ratio()` turns $(\Omega,N_c,g,R)$ into $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c}$ using internal conversion; `Make_Faces_With_Local_Ratio()` accepts $r$ directly, `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and an index anchor.
 4. [Mesh1D.md](Mesh1D.md) turns that face sequence into cells, centres, volumes, areas, orientation and topology.
 
 A caller can generate faces directly from $R$:
@@ -1356,7 +1356,7 @@ The fine cells of `a` lie near `0`, where doubles are dense; those of `b` lie ne
 
 The previous revision describes this regime as follows: for very large `R` (e.g. `R > 10⁶`) with many cells, $r$ becomes close to 1 (`r ≈ 1 + ε`), rounding errors accumulate, and the code detects non-finite or non-increasing faces and throws. Its recommendation is to avoid `R > 1000` or use fewer cells, and for extreme refinement to decompose the domain into sub-domains with moderate ratios. Two qualifications apply: $r = R^{1/S}$ is close to 1 only when $S$ is large compared with $\ln R$, and the code imposes no `R > 1000` limit; acceptance depends on the represented faces (V16, V17).
 
-*Best practice:* check the pattern, $N$, ratio and domain position together and handle the exception ([Section 2.7](#27-floating-point-facts)).
+*Best practice:* check the pattern, $N_c$, ratio and domain position together and handle the exception ([Section 2.7](#27-floating-point-facts)).
 
 ### Pitfall: expecting exact ratios or symmetry
 
@@ -1372,7 +1372,7 @@ auto faces = grading::Make_Faces_With_Local_Ratio(Domain1D(0.0, 1.0), 6, Grading
 For this example:
 
 $$
-\Omega=[0,1], \quad N=8, \quad g=\mathrm{BothEnds}, \quad R=20, \quad S=3.
+\Omega=[0,1], \quad N_c=8, \quad g=\mathrm{BothEnds}, \quad R=20, \quad S=3.
 $$
 
 `Make_Faces_With_Total_Ratio()` derives the local ratio internally:
@@ -1469,7 +1469,7 @@ The module has no higher-dimensional form; a caller applies it to one coordinate
 ## Summary
 
 - **Physics:** grading decides where a segment is resolved finely while keeping its ends and positive control volumes ([Section 1](#1-physics-the-distribution-of-resolution)).
-- **Mathematics:** widths are $Δx_{\min} r^{e_p}$, with $R = r^{S}$ and invariants V1–V17 ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)).
+- **Mathematics:** widths are $Δx_{\min} r^{e_c}$, with $R = r^{S}$ and invariants V1–V17 ([Section 2](#2-mathematics-geometric-progressions-on-an-interval)).
 - **C++:** `Make_Faces_With_Total_Ratio` internally converts `R` to `r`; `Make_Faces_With_Min_Width`, `Make_Faces_With_Max_Width` and `Make_Faces_With_Min_Width_At` solve for `r`; `Make_Faces_With_Local_Ratio` uses shared exponents and delegates weights, faces and validation to `make_faces` ([Section 3](#3-c-implementation-physics-and-mathematics-in-code)).
 
 **Key takeaways:**

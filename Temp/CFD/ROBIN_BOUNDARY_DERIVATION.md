@@ -108,10 +108,10 @@ $$
 -\nabla \cdot (\Gamma \nabla \phi) = S
 $$
 
-Integrating over control volume $V_P$ and applying the Divergence Theorem:
+Integrating over cell region $\Omega_c$ and applying the Divergence Theorem (see the [registry](../../Documents/CFD_Symbol_Registry.md#conservation)):
 
 $$
-\sum_f \int_{A_f} \left(-\Gamma \nabla\phi \cdot \mathbf{n}_{\mathrm{out}}\right) dA = \int_{V_P} S \, dV
+\sum_{f\in\mathcal F(c)} \int_{A_f} \left(-\Gamma \nabla\phi \cdot \mathbf{n}_{\mathrm{out}}\right) dA = \int_{\Omega_c} S \, dV
 $$
 
 Let $f = b$ be an exterior boundary face with area $A_b$. The outward integrated diffusive flux leaving face $b$ is:
@@ -126,35 +126,35 @@ $$
 Q_{\mathrm{diff,out}} = Q_{\mathrm{conv,out}} = h A_b (\phi_b - \phi_\infty)
 $$
 
-### First-Order Closure ( $\phi_b \approx \phi_P$ )
+### First-Order Closure ( $\phi_b \approx \phi_c$ )
 
 Approximating the boundary face scalar with the cell-center scalar:
 
 $$
-Q_{\mathrm{out}, b} \approx h A_b \phi_P - h A_b \phi_\infty
+Q_{\mathrm{out}, b} \approx h A_b \phi_c - h A_b \phi_\infty
 $$
 
 Substituting into the algebraic equation:
 
 $$
-a_P \phi_P - \sum_N a_N \phi_N = b_P
+a_c \phi_c - \sum_{q\in\mathcal N(c)} a_{cq} \phi_q = b_c
 $$
 
-The implicit term containing unknown $\phi_P$ stays on the LHS:
+The implicit term containing unknown $\phi_c$ stays on the LHS:
 
 $$
-a_P \mathrel{+}= h A_b
+a_c \mathrel{+}= h A_b
 $$
 
 The known ambient term moves to the RHS source vector:
 
 $$
-b_P \mathrel{+}= h A_b \phi_\infty
+b_c \mathrel{+}= h A_b \phi_\infty
 $$
 
 ### Conclusion
 
-- $a_P$ **contribution:** Strictly $+h A_b$ for both `Start` and `End`.
-- $b_P$ **contribution:** Strictly $+h A_b \phi_\infty$ for both `Start` and `End`.
-- **Off-diagonal coefficients:** Completely untouched ($a_N$ unaffected).
+- $a_c$ **contribution:** Strictly $+h A_b$ for both `Start` and `End`.
+- $b_c$ **contribution:** Strictly $+h A_b \phi_\infty$ for both `Start` and `End`.
+- **Off-diagonal coefficients:** Completely untouched ($a_{cq}$ unaffected).
 `

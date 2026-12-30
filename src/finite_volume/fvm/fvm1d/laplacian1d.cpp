@@ -30,9 +30,9 @@ void validate_inputs(const field::VolScalarField1D& gamma,
             "Laplacian field and matrix sizes must match the mesh");
     }
 
-    for (std::size_t p = 0; p < gamma.size(); ++p) 
+    for (std::size_t cell = 0; cell < gamma.size(); ++cell)
     {
-        const double value = gamma[p];
+        const double value = gamma[cell];
 
         if (!std::isfinite(value) || value < 0.0) {
             throw std::invalid_argument(
@@ -53,8 +53,7 @@ void Laplacian(const field::VolScalarField1D& gamma,
 
     // Assemble internal faces only. Boundary-condition APIs add applicable
     // diagonal and source contributions to the boundary cell row separately.
-// Only internal cells are iterated. Their faces are all internal.
-// Loop only over internal faces: from face 1 to n_face - 1
+// Each internal face is visited once, excluding both boundary faces.
 for (mesh::FaceId f = 1; f < n_face - 1; ++f)
 {
     const mesh::CellId owner     = mesh.Owner(f);
@@ -72,7 +71,8 @@ for (mesh::FaceId f = 1; f < n_face - 1; ++f)
             : schemes::interpolation::harmonic_mean(
                   gamma[owner], gamma[neighbour], d_owner, d_neighbour);
 
-    // The owner-side orientation factor is +1 for an internal 1D face.
+    // Sf_Owner contains area; with the current unit area this product is +1.
+    // The expression below also multiplies by face_area, so it relies on unit area.
     const double geom_factor = mesh.Sf_Owner(f) * mesh.e_ON(f);
 
     // Face conductance: D_f = (Gamma_f * A_f) / d_ON

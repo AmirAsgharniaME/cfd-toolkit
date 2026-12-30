@@ -120,11 +120,11 @@ $$
 \operatorname{int}\Omega=(x_0,x_1),\quad L=x_1-x_0.
 $$
 
-Let $M$ identify the mesh, $N$ and $N_f$ count its cells and faces, $\ell$ and $T$ select the sample location and representation, and $n$, $u$, and $m$ denote the field name, samples, and current storage length. The sample index is $i$, $v$ is an initial or fill value, $a$ is a uniform factor, and $w$ is the right operand's sequence. See [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [field storage](../../CFD_Symbol_Registry.md#field-storage).
+Let $M$ identify the mesh, $N_c$ and $N_f$ count its cells and faces, $\ell$ and $T$ select the sample location and representation, and $n$, $u$, and $m$ denote the field name, samples, and current storage length. The sample index is $\alpha$, $v$ is an initial or fill value, $a$ is a uniform factor, and $w$ is the right operand's sequence. See [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [field storage](../../CFD_Symbol_Registry.md#field-storage).
 
 $$
-I_{\mathrm{cell}}=\{0,\ldots,N-1\},\qquad I_{\mathrm{face}}=\{0,\ldots,N_f-1\},
-\qquad N_f=N+1.
+I_{\mathrm{cell}}=\{0,\ldots,N_c-1\},\qquad I_{\mathrm{face}}=\{0,\ldots,N_f-1\},
+\qquad N_f=N_c+1.
 $$
 
 Face indices $0$ and $N_f-1$ denote the two boundary faces; the remaining face indices denote the interior faces. Let $\mathcal V_T$ be the representable samples for $T$: the set of `double` values, including nonfinite values, or those values wrapped as a one-component vector. With storage matching the mesh, the field state belongs to
@@ -141,7 +141,7 @@ Only the name, mesh binding, and sample sequence are stored. The sequence gives 
 Uniform construction, copying, and moving all retain the mesh identity.
 
 $$
-(n,M,v)\mapsto(n,M,(v)_{i\in I_\ell}),\qquad
+(n,M,v)\mapsto(n,M,(v)_{\alpha\in I_\ell}),\qquad
 \operatorname{copy}(n,M,u)\mapsto(n,M,u).
 $$
 
@@ -160,35 +160,35 @@ The equal-count relation is a postcondition of ordinary construction, not an inv
 
 ## 2.3. Observation and fill
 
-The name, mesh, and count project parts of the state; the face count also returns $m$ when the location is face. Indexing reads or replaces $u_i$. A span views the current sequence without owning it. Fill keeps the name, mesh, and length.
+The name, mesh, and count project parts of the state; the face count also returns $m$ when the location is face. Indexing reads or replaces $u_\alpha$. A span views the current sequence without owning it. Fill keeps the name, mesh, and length.
 
 $$
 (n,M,u)\mapsto n,\quad(n,M,u)\mapsto M,\quad(n,M,u)\mapsto m,\quad
-(u,i)\mapsto u_i,\quad(u,v)\mapsto(v)_{0\le i<m}.
+(u,\alpha)\mapsto u_\alpha,\quad(u,v)\mapsto(v)_{0\le\alpha<m}.
 $$
 
-The index membership indicator is $\mathbf 1_{[0,m)}(i)$ on the nonnegative integers. The exact storage bound gives the valid indices with no tolerance. Checked access is a partial map that throws before accessing storage on failure. There is no public coordinate membership predicate or equality operation; object identity for mesh compatibility is not field equality.
+The index membership indicator is $\mathbf 1_{[0,m)}(\alpha)$ on the nonnegative integers. The exact storage bound gives the valid indices with no tolerance. Checked access is a partial map that throws before accessing storage on failure. There is no public coordinate membership predicate or equality operation; object identity for mesh compatibility is not field equality.
 
 | ID | Condition | Meaning of failure |
 |---|---|---|
 | V7 | Face count requires $\ell=\mathrm{face}$. | A cell field has no face count member available. |
-| V8 | Unchecked access requires $0\le i<m$. | Violating the caller precondition causes undefined behaviour. |
-| V9 | Checked access requires $0\le i<m$. | An absent sample is rejected in either checked overload. |
+| V8 | Unchecked access requires $0\le\alpha<m$. | Violating the caller precondition causes undefined behaviour. |
+| V9 | Checked access requires $0\le\alpha<m$. | An absent sample is rejected in either checked overload. |
 
 ## 2.4. Arithmetic and precision
 
 Let $\operatorname{fl}$ denote the floating-point result of an operation. In each map the subscripts identify corresponding samples; for vectors the map operates on the single component. A product or quotient of two fields is defined only for scalar samples.
 
 $$
-u_i\mapsto\operatorname{fl}(u_i+w_i),\quad
-u_i\mapsto\operatorname{fl}(u_i-w_i),\quad
-u_i\mapsto\operatorname{fl}(u_iw_i),\quad
-u_i\mapsto\operatorname{fl}(u_i/w_i).
+u_\alpha\mapsto\operatorname{fl}(u_\alpha+w_\alpha),\quad
+u_\alpha\mapsto\operatorname{fl}(u_\alpha-w_\alpha),\quad
+u_\alpha\mapsto\operatorname{fl}(u_\alpha w_\alpha),\quad
+u_\alpha\mapsto\operatorname{fl}(u_\alpha/w_\alpha).
 $$
 
 $$
-u_i\mapsto\operatorname{fl}(u_i a),\qquad
-u_i\mapsto\operatorname{fl}(u_i/a).
+u_\alpha\mapsto\operatorname{fl}(u_\alpha a),\qquad
+u_\alpha\mapsto\operatorname{fl}(u_\alpha/a).
 $$
 
 Negation sets the factor to $-1$. Compound operators update $u$ and return the field. Free operators apply the map to their by-value field operand and return the result with its original name and mesh binding. Two field operands need matching $T$ and $\ell$ at compile time. The following checks, numbered continuously from [Section 2.3](#23-observation-and-fill), define the runtime domain of the operations. Compound operators perform the checks before modifying samples; a free operator returns no result on failure, but a caller's explicitly moved argument may already be moved from.
@@ -205,7 +205,7 @@ Negation sets the factor to $-1$. Compound operators update $u$ and return the f
 | V17 | Field quotient: $T$ is `double`. | A quotient of vector fields is unavailable. |
 | V18 | Field quotient: identical $M$. | Sites belong to different mesh objects. |
 | V19 | Field quotient: equal $m$. | Sequences cannot be paired by index. |
-| V20 | Field quotient: every $w_i$ compares unequal to zero. | A sample has a zero denominator. |
+| V20 | Field quotient: every $w_\alpha$ compares unequal to zero. | A sample has a zero denominator. |
 | V21 | Uniform division: $a$ compares unequal to zero. | The common denominator is zero. |
 
 The arithmetic adds no wider intermediate or finite-result check. Under IEEE 754 comparisons, both signed zeros compare equal to zero; NaN and either infinity pass the zero check. No near-zero tolerance is used. A nonzero divisor can still yield an overflowed, underflowed, or otherwise rounded result.
@@ -214,14 +214,16 @@ The exact zero comparison gives division a precise domain and avoids choosing a 
 
 ## 2.5. Conservation and discrete values
 
-For a cell $P$, let $V_P$ be its volume, $q$ a conserved quantity per unit volume, $s$ its source per unit volume, and $J$ the flux density in the positive coordinate direction. Let $S_{P,f}$ be the outward directed area of face $f$ as seen from $P$. See [conservation notation](../../CFD_Symbol_Registry.md#conservation) and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Integrating the one-dimensional balance over the cell gives
+For a cell $c$, let $\Omega_c$ be its region and $V_c$ its volume, $q$ a conserved quantity per unit volume, $s$ its source per unit volume, and $J$ the flux density in the positive coordinate direction. Let $S_{c,f}$ be the outward directed area of incident face $f$. See [conservation notation](../../CFD_Symbol_Registry.md#conservation) and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Integrating the one-dimensional balance over the cell gives
 
 $$
-\frac{d}{dt}\int_{V_P} q\,dV + \sum_{f\in\partial P} J_f S_{P,f}
-= \int_{V_P} s\,dV.
+\frac{d}{dt}\int_{\Omega_c} q\,dV + \sum_{f\in\mathcal F(c)} J_f S_{c,f}
+= \int_{\Omega_c} s\,dV.
 $$
 
-For the unit cross-section used by this mesh, $V_P$ is the cell width, and the outward directed areas at its left and right faces are $-1$ and $+1$. The exact cell average is $\bar q_P=V_P^{-1}\int_{V_P}q\,dV$; a cell field stores a number that an application may use to approximate $\bar q_P$ or a centre value. The field itself makes neither approximation. A face field can store $J_f$, but does not multiply it by $S_{P,f}$. For an interior face shared by owner $O$ and neighbour $N$ (a cell label here, not the cell count), $S_{O,f}=-S_{N,f}$, so using a common $J_f$ gives equal and opposite contributions. Conservation depends on the assembly using that common flux consistently, not on the field container alone.
+For the unit cross-section used by this mesh, $V_c$ is the cell width, and the outward directed areas at its left and right faces are $-1$ and $+1$. The exact cell average is $\bar q_c=V_c^{-1}\int_{\Omega_c}q\,dV$; a cell field stores a number that an application may use to approximate $\bar q_c$ or a centre value. The field itself makes neither approximation. A face field can store $J_f$, but does not multiply it by $S_{c,f}$. For an internal face, $S_{O(f),f}=-S_{N(f),f}$, so a common $J_f$ gives equal and opposite contributions. Conservation depends on the assembly using that common flux consistently, not on the field container alone.
+
+A normal flux density already includes the normal direction; multiply it by area once. An oriented integrated flux $F_f$ already includes both direction and area: in an outward-positive residual it contributes $+F_f$ to $O(f)$ and $-F_f$ to $N(f)$.
 
 For a steady diffusion example, take $J=-\gamma\,d\phi/dx$, with scalar property $\gamma$ and unknown $\phi$. A discretisation approximates the face gradient from neighbouring cell values and mesh distances, then adds the face contribution to both rows. The implemented Laplacian consumes a cell-centred scalar diffusivity field; it performs its own face calculation and matrix assembly rather than automatically creating a face field. Boundary conditions add the missing end-face contributions separately. These equations explain the roles of the two storage locations without implying that field arithmetic computes derivatives or fluxes.
 
@@ -1396,7 +1398,7 @@ Field division validates all divisors before modifying any sample. For example, 
 | Component | Relationship and source limitation |
 |---|---|
 | [Domain1D](../Domain1D/Domain1D.md) | Supplies the interval from which the mesh is built; the field does not retain the domain. |
-| [Mesh1D](../Mesh1D/Mesh1D.md) | Supplies the borrowed mesh identity and initial site counts. Its current move constructor omits face-area storage, and its surface-vector header comments say boundary faces throw even though the implementation handles them. A mesh used by a field must remain stationary. |
+| [Mesh1D](../Mesh1D/Mesh1D.md) | Supplies the borrowed mesh identity and initial site counts. Its current move constructor omits face-area storage. A mesh used by a field must remain stationary. |
 | `Vector1D` | Supplies the one-component vector representation and its componentwise arithmetic. |
 | `Laplacian` | Consumes a cell scalar diffusivity field and performs its own geometric and numerical checks. |
 

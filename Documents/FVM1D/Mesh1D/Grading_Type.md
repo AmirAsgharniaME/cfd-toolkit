@@ -33,7 +33,7 @@ The physical fields of a CFD problem — velocity, pressure, temperature, specie
 2. **Inlets and outlets.** Gradients grow or are imposed at a boundary — a developing boundary layer downstream of an inlet, a prescribed profile at an inlet plane, a recirculation zone at an outlet.
 3. **Interior layers.** A free shear layer, a mixing layer, a jet or a flame front stands in the interior of the domain, with nearly uniform flow on both sides.
 
-Because $N$ required by a uniform mesh to resolve the thinnest of these scales grows as the domain-to-layer thickness ratio, the cost of a uniform mesh is set by the smallest scale anywhere in the domain. A graded mesh spends cells where the field varies and coarsens where it does not; for a boundary-layer problem the saving in $N$ is typically one to two orders of magnitude at comparable accuracy.
+Because $N_c$ required by a uniform mesh to resolve the thinnest of these scales grows as the domain-to-layer thickness ratio, the cost of a uniform mesh is set by the smallest scale anywhere in the domain. A graded mesh spends cells where the field varies and coarsens where it does not; for a boundary-layer problem the saving in $N_c$ is typically one to two orders of magnitude at comparable accuracy.
 
 ## 1.3 The five physical situations
 
@@ -55,8 +55,8 @@ The two symmetric patterns (`BothEnds`, `Center`) are required by geometry, not 
 
 - **The grading ratio.** How much wider the coarsest cell is than the finest is a numerical parameter, chosen per problem; the enum does not carry it ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 - **The coordinate transformation.** Which function of the logical index produces the face coordinates — a geometric progression in width, a stretched-coordinate map, a hyperbolic tangent — is an implementation choice of the mesh generator.
-- **$N$.** The number of cells is independent of the pattern; the same pattern can be applied with ten or ten thousand cells.
-- **The index order.** `Forward` means widths are non-decreasing as the cell index increases. The flow may enter at either boundary: a channel with its inlet at face $N$ and refinement at that inlet is a `Backward` case.
+- **$N_c$.** The number of cells is independent of the pattern; the same pattern can be applied with ten or ten thousand cells.
+- **The index order.** `Forward` means widths are non-decreasing as the cell index increases. The flow may enter at either boundary: a channel with its inlet at face $N_c$ and refinement at that inlet is a `Backward` case.
 - **The boundaries themselves.** The endpoints of the domain are not named, stored or checked here; the domain type owns them ([Section 3.8](#38-design-decisions)).
 - **The mesh.** No object is created, no array is allocated, no face coordinate exists at this stage.
 
@@ -81,38 +81,38 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 
 ## 2.2 Formalisation of a cell-width distribution
 
-Let the domain be partitioned by faces, with $N$ cells indexed from the start boundary to the end boundary; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
+Let the domain be partitioned by faces, with $N_c$ cells indexed from the start boundary to the end boundary; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
 
 $$
-\Omega = [x_0, x_1], \qquad x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}, \qquad
-x^{\mathrm{face}}_{0} = x_0, \quad x^{\mathrm{face}}_{N} = x_1, \quad p = 0, \dots, N-1.
+\Omega = [x_0, x_1], \qquad x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N_c}, \qquad
+x^{\mathrm{face}}_{0} = x_0, \quad x^{\mathrm{face}}_{N_c} = x_1, \quad c = 0, \dots, N_c-1.
 $$
 
 The cell widths are
 
-$$Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .$$
+$$Δx_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_{c} > 0 .$$
 
-The same symbols are used in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $S = \max_p e_p$ is the exponent span. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) and [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents).
+The same symbols are used in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_c$ is the exponent of cell $c$, and $S = \max_c e_c$ is the exponent span. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) and [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents).
 
-A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence). Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class ([Section 2.6](#26-the-elements-are-names-not-numbers)).
+A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N_c-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence). Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 
 ## 2.3 The elements as properties of the width sequence
 
-| Element | Property of $(Δx_0, \dots, Δx_{N-1})$ | Formal statement |
+| Element | Property of $(Δx_0, \dots, Δx_{N_c-1})$ | Formal statement |
 |---|---|---|
-| `Uniform` | all widths equal | $Δx_p = Δx$ for all $p$; $Δx_p / Δx_q = 1$ |
-| `Forward` | non-decreasing, and not constant | $Δx_0 \le Δx_1 \le \dots \le Δx_{N-1}$, with $Δx_0 < Δx_{N-1}$ |
-| `Backward` | non-increasing, and not constant | $Δx_0 \ge Δx_1 \ge \dots \ge Δx_{N-1}$, with $Δx_0 > Δx_{N-1}$ |
-| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $Δx_p = Δx_{N-1-p}$ for all $p$, with $Δx_p$ non-decreasing for $p < N/2$ and non-increasing for $p \ge N/2$ |
-| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $Δx_p = Δx_{N-1-p}$ for all $p$, with $Δx_p$ non-increasing for $p < N/2$ and non-decreasing for $p \ge N/2$ |
+| `Uniform` | all widths equal | $Δx_c = Δx$ for all $c$; $Δx_c / Δx_q = 1$ |
+| `Forward` | non-decreasing, and not constant | $Δx_0 \le Δx_1 \le \dots \le Δx_{N_c-1}$, with $Δx_0 < Δx_{N_c-1}$ |
+| `Backward` | non-increasing, and not constant | $Δx_0 \ge Δx_1 \ge \dots \ge Δx_{N_c-1}$, with $Δx_0 > Δx_{N_c-1}$ |
+| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $Δx_c = Δx_{N_c-1-c}$ for all $c$, with $Δx_c$ non-decreasing for $c < N_c/2$ and non-increasing for $c \ge N_c/2$ |
+| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $Δx_c = Δx_{N_c-1-c}$ for all $c$, with $Δx_c$ non-increasing for $c < N_c/2$ and non-decreasing for $c \ge N_c/2$ |
 
-`Forward` and `Backward` are the two orderings of one monotone class: reversing the index, $Δx_p \mapsto Δx_{N-1-p}$, interchanges them. `BothEnds` and `Center` are the two orderings of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
+`Forward` and `Backward` are the two orderings of one monotone class: reversing the index, $Δx_c \mapsto Δx_{N_c-1-c}$, interchanges them. `BothEnds` and `Center` are the two orderings of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
 
-For a growth factor $r>1$, these properties describe the generated widths. The implementation also accepts $r=1$ for every graded pattern; then all widths are equal even though the selected enumerator names a graded class. The enum therefore names the intended spatial class, while the ratio decides whether a non-uniform member of that class is present.
+For a growth factor $r>1$ and a nonzero exponent span, these properties describe the generated widths. The implementation also accepts $r=1$ for every graded pattern; then all widths are equal even though the selected enumerator names a graded class. A one-cell mesh has zero exponent span and equal minimum and maximum width for any accepted local ratio. The enum therefore names the intended spatial class, while the ratio and span decide whether a non-uniform member of that class is present.
 
 The symmetry in the last two rows is an involution on the index set,
 
-$$\sigma(p) = N - 1 - p, \qquad \sigma \circ \sigma = \mathrm{id},$$
+$$\sigma(c) = N_c - 1 - c, \qquad \sigma \circ \sigma = \mathrm{id},$$
 
 and the condition is the invariance of $Δx$ under it:
 
@@ -120,7 +120,7 @@ $$
 Δx \circ \sigma = Δx.
 $$
 
-For $N$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
+For $N_c$ odd the central cell is fixed by $\sigma$ and no pair condition applies to it.
 
 ## 2.4 Invariants
 
@@ -130,7 +130,7 @@ The type has one invariant, in the sense of [Section 2.2](../../CFD_Documentatio
 |---|---|---|---|
 | V1 | the stored value is one of the five enumerators | $g \in \mathcal{G}$ | a pattern that no consumer can interpret; the value is representable in the underlying type but is not an element of $\mathcal{G}$ ([Section 3.7](#37-relationships-to-other-components)) |
 | V2 | the pattern is interpreted for one direction at a time | the pattern applies to a single index sequence per application | — the type holds no direction and no per-direction state |
-| V3 | the pattern does not imply a ratio | $r$ is not a function of $g$ | $g$ alone never determines the widths; $N$ and $r$ must be supplied by the consumer ([Section 2.6](#26-the-elements-are-names-not-numbers)) |
+| V3 | the pattern does not imply a ratio | $r$ is not a function of $g$ | $g$ alone never determines the widths; $N_c$ and $r$ must be supplied by the consumer ([Section 2.6](#26-the-elements-are-names-not-numbers)) |
 
 V1 is the only invariant the language helps to enforce, and only partly: `enum class` prevents implicit conversion from integers, not explicit `static_cast` ([Section 3.7](#37-relationships-to-other-components)).
 
@@ -139,25 +139,25 @@ V1 is the only invariant the language helps to enforce, and only partly: `enum c
 An element $g \in \mathcal{G}$ determines the *order* of the widths but not their *values*. The degrees of freedom left open are:
 
 1. **The ratio.** For a geometric width progression,
-   $$Δx_p = Δx_{\min} r^{e_p}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^S,$$
+   $$Δx_c = Δx_{\min} r^{e_c}, \qquad R = \frac{Δx_{\max}}{Δx_{\min}} = r^S,$$
    where $r=1$ produces equal widths and $S$ is the largest exponent in the selected pattern:
 
    $$
    S = \begin{cases}
-   N-1, & \text{Forward and Backward}, \\
-   \lfloor (N-1)/2\rfloor, & \text{BothEnds and Center}.
+   N_c-1, & \text{Forward and Backward}, \\
+   \lfloor (N_c-1)/2\rfloor, & \text{BothEnds and Center}.
    \end{cases}
    $$
 
    The type does not choose either $R$ or $r$. The grading interface accepts either ratio directly; see [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) for the exponent and conversion rules. Choosing the contrast is a separate decision made by the consumer, from the physics of the layer to be resolved ([Section 1.3](#13-the-five-physical-situations)).
-2. **The transformation family.** Whether $Δx_p$ is geometric or follows a stretched coordinate is not fixed. An example of the latter is:
+2. **The transformation family.** Whether $Δx_c$ is geometric or follows a stretched coordinate is not fixed. An example of the latter is:
 
    $$
    x = L\,\tanh(\eta)/\tanh(1).
    $$
 
    The classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
-3. **The $N$.** Unconstrained by the pattern.
+3. **The $N_c$.** Unconstrained by the pattern.
 4. **The ratio convention for the symmetric classes.** For `BothEnds` and `Center` the progression is mirrored, so the ratio applies from the boundary to the centre; how that is expressed in terms of a single parameter is the consumer's convention.
 
 This is not an omission: it is the reason the type can be shared by every grading algorithm in the codebase while each algorithm keeps its own parameterisation.
@@ -259,7 +259,7 @@ The comments are the normative description of each element: for `Forward` and `B
 | `namespace cfd::mesh` | — | — | mesh-layer scope; the type belongs with the mesh, not with the domain |
 | `enum class GradingType` | [Section 1.1](#11-the-object-named-by-this-file), [Section 1.5](#15-a-strategy-name-not-a-mesh) | [Section 2.1](#21-the-set), [Section 2.6](#26-the-elements-are-names-not-numbers) | declares the finite set $\mathcal{G}$ |
 | `: std::uint8_t` | — | [Section 2.7](#27-representation-count) | fixes the representation at one byte |
-| `Uniform` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx_p = Δx$ |
+| `Uniform` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx_c = Δx$ |
 | `Forward` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx$ non-decreasing |
 | `Backward` | [Section 1.3](#13-the-five-physical-situations) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) | $Δx$ non-increasing |
 | `BothEnds` | [Section 1.3](#13-the-five-physical-situations), [Section 1.4](#14-what-this-file-does-not-describe) | [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence), [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) | mirror-symmetric, minimum at $\partial\Omega$ |
@@ -275,7 +275,7 @@ The comments are the normative description of each element: for `Forward` and `B
 | standard | `std::uint8_t` exists only where an 8-bit unsigned type exists, and is then exactly 8 bits with no padding bits |
 | platform independence | the object size and representation are the same on every platform that has the type ([Section 2.7](#27-representation-count)) |
 | serialisation | a `GradingType` has a stable byte representation, so it can be written to and read from a binary buffer without conversion |
-| no accident of interpretation | the stored scalar cannot be mistaken for a ratio or $N$, since the type system distinguishes it from `double` and `int` |
+| no accident of interpretation | the stored scalar cannot be mistaken for a ratio or $N_c$, since the type system distinguishes it from `double` and `int` |
 | enumerator values | declaration order gives `Uniform` = 0 … `Center` = 4, all within 0–255 |
 
 The alternative, a `double` or an `int` carrying the same five choices, would allow arithmetic on the pattern and would accept every value of a much larger range; the narrow unsigned type makes the intent explicit and bounds the valid states.
@@ -311,7 +311,7 @@ This file defines a name that other components consume, and depends on none. Wha
 | Component | Relationship | Note |
 |---|---|---|
 | `Grading1D` | consumes a `GradingType`; `Make_Faces_With_Total_Ratio()` accepts $R$ and converts it internally; `Make_Faces_With_Local_Ratio()` accepts $r$ directly; `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and index anchor; the width forms solve for $r$ internally, and all generate face coordinates | the mathematical content of [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) and [Section 2.5](#25-what-the-set-deliberately-leaves-undetermined) is realised in [Grading1D.md](Grading1D.md) |
-| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, $N$ and a parameter named `grading_ratio` | the implementation passes that value unchanged to `grading::Make_Faces_With_Local_Ratio()` as $r$; a caller who wants faces from $R$ can use `Make_Faces_With_Total_Ratio()` directly (see [Mesh1D.md](Mesh1D.md)) |
+| `FvMesh1D` | receives the pattern as a constructor parameter together with the domain, $N_c$ and a parameter named `grading_ratio` | the implementation passes that value unchanged to `grading::Make_Faces_With_Local_Ratio()` as $r$; a caller who wants faces from $R$ can use `Make_Faces_With_Total_Ratio()` directly (see [Mesh1D.md](Mesh1D.md)) |
 | `Domain1D` | supplies the endpoints; the mesh constructor takes a snapshot of them | the domain does not pass through this type ([Section 1.4](#14-what-this-file-does-not-describe)) |
 
 Two statements recorded in the project notes belong to the consumers, not to this file, and are repeated here only to prevent misreading:
@@ -415,7 +415,7 @@ std::string name(cfd::mesh::GradingType g)
 }
 ```
 
-The type is used together with a domain, $N$ and a ratio in mesh construction; the pattern is one argument of that call:
+The type is used together with a domain, $N_c$ and a ratio in mesh construction; the pattern is one argument of that call:
 
 ```cpp
 #include "cfd/geometry/domain/domain1d.hpp"
@@ -457,9 +457,9 @@ $R=3.0$ can use `Make_Faces_With_Total_Ratio()` as in the current example above.
 ## Summary
 
 - **Physics:** the type names where in a flow domain resolution must be concentrated — at one boundary, at both, in the interior, or nowhere in particular — because gradients are not uniformly distributed.
-- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(Δx_p)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and $N$ open.
+- **Mathematics:** a five-element set of monotonicity and symmetry classes of the width sequence $(Δx_c)$; it fixes the order and the mirror symmetry of the widths and leaves the ratio, the transformation family and $N_c$ open.
 - **C++:** `enum class GradingType : std::uint8_t` in `cfd::mesh`, header-only, no functions and no state; the underlying type makes it one byte and the scoped form makes it a distinct type with no implicit arithmetic.
 
 Key points: the pattern is a name, not a number (V1, [Section 2.4](#24-invariants)); the ratio $r$ is a separate parameter ([Section 2.5](#25-what-the-set-deliberately-leaves-undetermined)); a value obtained by `static_cast` may be unnamed ([Section 3.6](#36-values-representation-and-unnamed-states)); "Forward" and "Backward" describe width order by cell index, independently of the flow direction ([Section 1.4](#14-what-this-file-does-not-describe)).
 
-The next stage, [Grading1D.md](Grading1D.md), turns the selected pattern and $r$ into the face coordinates $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N}$. The final stage, [Mesh1D.md](Mesh1D.md), uses those coordinates to build the finite-volume mesh.
+The next stage, [Grading1D.md](Grading1D.md), turns the selected pattern and $r$ into the face coordinates $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c}$. The final stage, [Mesh1D.md](Mesh1D.md), uses those coordinates to build the finite-volume mesh.

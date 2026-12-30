@@ -25,19 +25,21 @@ Search by concept, exact LaTeX or literal C++ identifier. Entries describe the d
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $N$ | `N` | Approved cell count, including the general count convention. | Input `n_cells`; constructed mesh query `mesh.N_Cells()` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
-| $N_f$ | `N_f` | Geometric face count; for an ordinary 1D subdivision only, $N_f=N+1$. | `mesh.N_Faces()`; `n_faces` is a local geometry-construction variable, not a public accessor. | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
-| $p$, $f$ | `p`, `f` | Cell and face indices: $0\le p<N$, $0\le f<N_f$; internal faces are $1,\ldots,N-1$. | `cfd::mesh::CellId`, `cfd::mesh::FaceId`; mesh query parameters `p`, `f` | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $N_c$ | `N_c` | Cell count. | Input `n_cells`; `mesh.N_Cells()` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $N_f$ | `N_f` | Face count; $N_f=N_c+1$ for the ordinary nonperiodic 1D subdivision. | `mesh.N_Faces()`; local `n_faces` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
+| $c$, $f$ | `c`, `f` | Zero-based cell and face indices: $0\le c<N_c$, $0\le f<N_f$. | `cfd::mesh::CellId`, `cfd::mesh::FaceId`; legacy public cell parameter `p`, face parameter `f` | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $i,j,k$ | `i,j,k` | Logical structured directions; no structured addressing is required for general connectivity. | — | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh) |
+| $\mathcal F(c)$, $\mathcal N(c)$ | `\mathcal F(c)`, `\mathcal N(c)` | Incident faces and adjacent cells; mathematical sets, not stored containers. | `mesh.Cell_Faces(p)` supplies the 1D incident pair; no neighbour-set accessor. | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $I_{\mathrm{cell}}$, $I_{\mathrm{face}}$ | `I_{\mathrm{cell}}`, `I_{\mathrm{face}}` | Cell and face index sets, respectively. | Derived from `mesh.N_Cells()`, `mesh.N_Faces()` | [Field §2.1](FVM1D/Field1D/Field1D.md#21-domain-and-state-set), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 
-The earlier draft proposed $N_c$ (`N_c`) for the cell count to resolve the collision with neighbour $N$. This is a proposal, not an approved replacement; the current rule retains $N$ for cell count. Interpret each use in its local scope.
+For zero-based contiguous structured numbering with the first direction fastest, examples are $c=i$, $c=i+N_xj$, and $c=i+N_x(j+N_yk)$. These are conditional mappings. A mesh index need not be a persistent or global ID, degree of freedom, or matrix row.
 
 ## Mesh geometry
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $x^{\mathrm{face}}_f$, $x^{\mathrm{cell}}_p$ | `x^{\mathrm{face}}_f`, `x^{\mathrm{cell}}_p` | Face coordinate and represented cell centre. | `mesh.Face_Coord(f)`, `mesh.Cell_Center_Coord(p)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
-| $\Delta x_p$, $V_P$ | `\Delta x_p` (also `Δx_p`), `V_P` | Cell width and cell volume; equal for unit cross-section. | `mesh.Cell_Volume(p)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $\mathbf x_f$, $\mathbf x_c$ | `\mathbf x_f`, `\mathbf x_c` | Face and cell centres; scalar 1D components may be written $x^{\mathrm{face}}_f$, $x^{\mathrm{cell}}_c$. | `mesh.Face_Coord(f)`, `mesh.Cell_Center_Coord(p)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $\Omega_c$, $V_c$, $\Delta x_c$ | `\Omega_c`, `V_c`, `\Delta x_c` | Cell region, measure $V_c=\int_{\Omega_c}dV$, and width; volume equals width for unit cross-section. | Region —; `mesh.Cell_Volume(p)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 | $A_f$ | `A_f` | Undirected face area, one in this mesh. | `mesh.Face_Area(f)` | [Mesh §2.1](FVM1D/Mesh1D/Mesh1D.md#21-symbols-and-the-valid-mesh), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
 
 ## Grading ratios
@@ -54,20 +56,19 @@ Naming policy for grading: public ratio parameters use `local_ratio` and `total_
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $e_p$ | `e_p` | Exponent assigned to cell $p$. | Local vector `exponents` | [Grading §2.3](FVM1D/Mesh1D/Grading1D.md#23-exponent-patterns-and-spans), [implementation](../src/mesh/mesh1d/grading1d.cpp) |
-| $S$ | `S` | Exponent span, $\max_p e_p$ for the normalized profiles; distinct from directed area $S_f$. | Local `max_exponent` where computed | [Grading §2.3](FVM1D/Mesh1D/Grading1D.md#23-exponent-patterns-and-spans), [implementation](../src/mesh/mesh1d/grading1d.cpp) |
-| $a$, $p_0$ | `a`, `p_0` | Anchor fraction of the index range and its corresponding anchor index, in anchored grading. | Parameter `anchor_fraction`, local `anchor` | [Grading §3.8](FVM1D/Mesh1D/Grading1D.md#38-make_faces_with_min_width_at-declaration-and-contract), [implementation](../src/mesh/mesh1d/grading1d.cpp) |
-
-The approved grading notation retains $p$, $e_p$, $p_0$, $S$, $\Delta x_p$, and $L$ for cell index, exponent, anchor index, exponent span, width and length, respectively.
+| $e_c$ | `e_c` | Exponent assigned to cell $c$. | Local vector `exponents` | [Grading §2.3](FVM1D/Mesh1D/Grading1D.md#23-exponent-patterns-and-spans), [implementation](../src/mesh/mesh1d/grading1d.cpp) |
+| $S$ | `S` | Exponent span, $\max_c e_c$ for normalized profiles; distinct from directed area. | Local `max_exponent` where computed | [Grading §2.3](FVM1D/Mesh1D/Grading1D.md#23-exponent-patterns-and-spans), [implementation](../src/mesh/mesh1d/grading1d.cpp) |
+| $a$, $c_0$ | `a`, `c_0` | Anchor fraction and position in the cell-index range; the position need not be an integer cell index. | Parameter `anchor_fraction`, local `anchor` | [Grading §3.8](FVM1D/Mesh1D/Grading1D.md#38-make_faces_with_min_width_at-declaration-and-contract), [implementation](../src/mesh/mesh1d/grading1d.cpp) |
 
 ## Face orientation
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $O$, $N$ | `O`, `N` | Owner and neighbour cells at an internal face; this $N$ is a label. | `mesh.Owner(f)`, `mesh.Neighbour(f)` | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $O(f)$, $N(f)$ | `O(f)`, `N(f)` | Owner and neighbour cell indices. Neighbour exists only on an internal face. | `mesh.Owner(f)`, `mesh.Neighbour(f)` (`std::nullopt` on boundaries) | [Mesh §2.5](FVM1D/Mesh1D/Mesh1D.md#25-face-to-cell-topology), [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) |
+| $\mathbf n_f$, $\mathbf S_f$ | `\mathbf n_f`, `\mathbf S_f` | Geometric unit normal and directed area, $\mathbf S_f=A_f\mathbf n_f$. Internally the normal is oriented outward from the owner; on a boundary it points outward. | Normal —; scalar 1D area component `mesh.Sf(f)` | [Mesh §2.8](FVM1D/Mesh1D/Mesh1D.md#28-unit-direction-and-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 | $S_f$ | `S_f` | Directed face area: owner to neighbour internally, outward at boundaries. | `mesh.Sf(f)` | [Mesh §2.8](FVM1D/Mesh1D/Mesh1D.md#28-unit-direction-and-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 | $S_f^{\mathrm{owner}}$, $S_f^{\mathrm{neighbour}}$ | `S_f^{\mathrm{owner}}`, `S_f^{\mathrm{neighbour}}` | Owner and neighbour perspectives; opposite internally. The neighbour helper also negates the boundary value although there is no boundary neighbour. | `mesh.Sf_Owner(f)`, `mesh.Sf_Neighbour(f)` | [Mesh §3.12](FVM1D/Mesh1D/Mesh1D.md#312-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
-| $S_{P,f}$ | `S_{P,f}` | Face area directed outward from cell $P$; $S_{O,f}=-S_{N,f}$ at an internal face. | Owner/neighbour perspective via `mesh.Sf_Owner(f)`, `mesh.Sf_Neighbour(f)` | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
+| $\mathbf S_{c,f}$ | `\mathbf S_{c,f}` | Cell-outward directed area; $\mathbf S_{O(f),f}=\mathbf S_f$ and $\mathbf S_{N(f),f}=-\mathbf S_f$ internally. | 1D components via `mesh.Sf_Owner(f)`, `mesh.Sf_Neighbour(f)` | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 
 ## Field storage
 
@@ -78,7 +79,7 @@ The approved grading notation retains $p$, $e_p$, $p_0$, $S$, $\Delta x_p$, and 
 | $I_\ell$ | `I_\ell` | Site index set selected by location. | Selected by `StorageTag` | [Field §2.1](FVM1D/Field1D/Field1D.md#21-domain-and-state-set), [implementation](../src/field/field1d/field1d.cpp) |
 | $n$, $u$ | `n`, `u` | Field name and stored sample sequence. | Members `Field1D::name_`, `Field1D::values_` | [Field §2.1](FVM1D/Field1D/Field1D.md#21-domain-and-state-set), [header](../include/cfd/field/field1d/field1d.hpp) |
 | $m$ | `m` | Current storage length; may differ from mesh count after a move or assignment. | `field.size()`; `field.N_Faces()` for face storage returns the same vector size, unlike `mesh.N_Faces()`. | [Field §2.2](FVM1D/Field1D/Field1D.md#22-construction-and-assignment), [implementation](../src/field/field1d/field1d.cpp) |
-| $i$, $u_i$ | `i`, `u_i` | Sample index and sample, with $0\le i<m$. | Parameter `index`, `values_[index]`; checked access `field.at(index)` | [Field §2.3](FVM1D/Field1D/Field1D.md#23-observation-and-fill), [implementation](../src/field/field1d/field1d.cpp) |
+| $\alpha$, $u_\alpha$ | `\alpha`, `u_\alpha` | Location-independent sample index and value, with $0\le\alpha<m$. | Parameter `index`, `values_[index]`; checked access `field.at(index)` | [Field §2.3](FVM1D/Field1D/Field1D.md#23-observation-and-fill), [implementation](../src/field/field1d/field1d.cpp) |
 | $v$, $w$, $a$ | `v`, `w`, `a` | Initial or fill value, right sample sequence, uniform factor or divisor in field maps. The $a$ here is not the grading anchor fraction. | Parameters `initial_val` or `value`, `rhs.values_`, `scalar` | [Field §2.4](FVM1D/Field1D/Field1D.md#24-arithmetic-and-precision), [implementation](../src/field/field1d/field1d.cpp) |
 | $\operatorname{fl}$ | `\operatorname{fl}` | Floating-point result of an operation, not an API function. | — | [Field §2.4](FVM1D/Field1D/Field1D.md#24-arithmetic-and-precision) |
 
@@ -88,7 +89,8 @@ These are physical model quantities, not dedicated field members.
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
 |---|---|---|---|---|
-| $P$, $\partial P$ | `P`, `\partial P` | Control volume and its boundary faces. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
-| $q$, $\bar q_P$, $s$ | `q`, `\bar q_P`, `s` | Conserved density, exact cell average, and volumetric source. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
+| $\Omega_c$, $\mathcal F(c)$ | `\Omega_c`, `\mathcal F(c)` | Cell region and its incident faces. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
+| $q$, $\bar q_c$, $s$ | `q`, `\bar q_c`, `s` | Conserved density, exact cell average, and volumetric source. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
 | $J_f$ | `J_f` | Flux density along the positive coordinate direction at a face. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
 | $\gamma$, $\phi$ | `\gamma`, `\phi` | Diffusivity and unknown in the illustrative diffusion law. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
+| $p$ | `p` | Pressure when physically applicable, not a generic cell index. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |

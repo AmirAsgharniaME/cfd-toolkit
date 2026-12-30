@@ -74,7 +74,7 @@ void Source1D::Apply(fv_matrix::FvMatrix1D& matrix) const
     validate_source(value_, matrix, mesh, n_cells);
 
     // The source is independent of the unknown, so only the right-hand side
-    // changes: b_P += S * V_P.
+    // changes: b_c += S * V_c.
     for (std::size_t p = 0; p < n_cells; ++p)
     {
         matrix.Add_b(p, value_ * mesh.Cell_Volume(p));

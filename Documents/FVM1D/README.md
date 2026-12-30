@@ -19,7 +19,7 @@ This directory describes the one-dimensional finite-volume modelling path from a
 ## Current implementation notes
 
 - The graded constructor takes a local ratio, despite the end-to-start ratio description in its header comment. See [graded construction](Mesh1D/Mesh1D.md#232-graded-construction).
-- `Sf()` and its owner and neighbour helpers accept boundary faces in the implementation, although their header comments describe boundary rejection. A boundary face has no neighbour. See [signed surface vectors](Mesh1D/Mesh1D.md#312-signed-surface-vectors).
+- `Sf()` and its owner and neighbour helpers accept boundary faces. A boundary face has no neighbour, even though the neighbour helper returns the negated area there. See [signed surface vectors](Mesh1D/Mesh1D.md#312-signed-surface-vectors).
 - The current move constructor does not transfer face areas, so area and surface-vector queries on a moved-to mesh fail. Keep meshes stationary while fields or matrices reference them. See [copy and move states](Mesh1D/Mesh1D.md#29-copy-and-move-states).
 
 Together, these documents move from the region being modelled to the placement of resolution and then to the geometric and topological data of the mesh. Their Physics, Mathematics and C++ implementation layers connect each stage's purpose and constraints to its implementation.

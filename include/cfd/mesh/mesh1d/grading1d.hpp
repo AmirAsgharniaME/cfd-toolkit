@@ -19,12 +19,12 @@ namespace cfd::mesh::grading
 /// finite.
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells, N; must be at least one. A single cell spans
+/// @param n_cells Number of cells, N_c; must be at least one. A single cell spans
 ///                the whole domain for every grading type.
 /// @param grading_type Cell-width distribution to generate, denoted g.
 /// @param local_ratio Per-step width-growth factor r; positive and finite;
 ///                    graded modes require a value greater than or equal to 1.0.
-/// @return N_f = N + 1 strictly increasing face coordinates, where N_f is the
+/// @return N_f = N_c + 1 strictly increasing face coordinates, where N_f is the
 ///         face count (`n_faces`), including the exact domain endpoints. A
 ///         successful return also guarantees that every cell center is
 ///         representable strictly inside its faces using the arithmetic used by
@@ -44,12 +44,12 @@ namespace cfd::mesh::grading
 /// The internal per-step factor is derived from the pattern's exponent span.
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells, N; must be at least one. A single cell spans
+/// @param n_cells Number of cells, N_c; must be at least one. A single cell spans
 ///                the whole domain for every grading type.
 /// @param grading_type Cell-width distribution to generate, denoted g.
 /// @param total_ratio Largest-to-smallest cell-width ratio R; finite and at
 ///                    least 1; zero-span patterns require 1.
-/// @return N_f = N + 1 strictly increasing face coordinates, where N_f is the
+/// @return N_f = N_c + 1 strictly increasing face coordinates, where N_f is the
 ///         face count (`n_faces`), including the exact domain endpoints. A
 ///         successful return also guarantees that every cell center is
 ///         representable strictly inside its faces using the arithmetic used by
@@ -68,11 +68,11 @@ namespace cfd::mesh::grading
 /// Generate faces from the requested width of the smallest cell or cells.
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells, N; must be at least one. A single cell spans
+/// @param n_cells Number of cells, N_c; must be at least one. A single cell spans
 ///                the whole domain for every grading type.
 /// @param grading_type Cell-width distribution to generate, denoted g.
 /// @param min_width Positive finite width at most the uniform cell width.
-/// @return N_f = N + 1 strictly increasing face coordinates, where N_f is the
+/// @return N_f = N_c + 1 strictly increasing face coordinates, where N_f is the
 ///         face count (`n_faces`), including the exact domain endpoints. A
 ///         successful return also guarantees that every cell center is
 ///         representable strictly inside its faces using the arithmetic used by
@@ -91,13 +91,13 @@ namespace cfd::mesh::grading
 /// Generate faces from the requested width of the largest cell or cells.
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells, N; must be at least one. A single cell spans
+/// @param n_cells Number of cells, N_c; must be at least one. A single cell spans
 ///                the whole domain for every grading type.
 /// @param grading_type Cell-width distribution to generate, denoted g.
 /// @param max_width Finite width at least the uniform cell width; for a
 ///                  positive-span pattern, strictly below the domain length
 ///                  for Forward/Backward, or half the length for BothEnds/Center.
-/// @return N_f = N + 1 strictly increasing face coordinates, where N_f is the
+/// @return N_f = N_c + 1 strictly increasing face coordinates, where N_f is the
 ///         face count (`n_faces`), including the exact domain endpoints. A
 ///         successful return also guarantees that every cell center is
 ///         representable strictly inside its faces using the arithmetic used by
@@ -116,13 +116,13 @@ namespace cfd::mesh::grading
 /// Generate faces with a prescribed minimum width at an index-range anchor.
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
-/// @param n_cells Number of cells, N; must be at least one. A single cell spans
+/// @param n_cells Number of cells, N_c; must be at least one. A single cell spans
 ///                the whole domain for every grading type.
 /// @param grading_type Cell-width distribution g; BothEnds is not supported
 ///                     by this form.
 /// @param min_width Positive finite width at most the uniform cell width.
 /// @param anchor_fraction Finite fraction of the cell-index range in [0, 1].
-/// @return N_f = N + 1 strictly increasing face coordinates, where N_f is the
+/// @return N_f = N_c + 1 strictly increasing face coordinates, where N_f is the
 ///         face count (`n_faces`), including the exact domain endpoints. A
 ///         successful return also guarantees that every cell center is
 ///         representable strictly inside its faces using the arithmetic used by

@@ -316,10 +316,10 @@ The differential form of the scalar transport equation, Eq. (16), is local: it d
 
 ## 5.1 Integration over a fixed control volume
 
-Consider a fixed, non-moving control volume $V_P$ with closed boundary $\partial V_P$ and outward unit normal $\mathbf{n}$. Integrating the differential scalar transport equation, Eq. (16), over this volume:
+Consider a fixed, non-moving cell region $\Omega_c$, with measure $V_c$, closed boundary $\partial\Omega_c$ and outward unit normal $\mathbf{n}$. The [registry](Documents/CFD_Symbol_Registry.md#mesh-geometry) defines the cell notation. Integrating the differential scalar transport equation, Eq. (16), over this region:
 
 $$
-\int_{V_P}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V + \int_{V_P}\nabla\cdot(\rho\phi\mathbf{u})\,\mathrm{d}V + \int_{V_P}\nabla\cdot\mathbf{j}_\phi\,\mathrm{d}V = \int_{V_P}S_\phi\,\mathrm{d}V  \qquad (17)
+\int_{\Omega_c}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V + \int_{\Omega_c}\nabla\cdot(\rho\phi\mathbf{u})\,\mathrm{d}V + \int_{\Omega_c}\nabla\cdot\mathbf{j}_\phi\,\mathrm{d}V = \int_{\Omega_c}S_\phi\,\mathrm{d}V  \qquad (17)
 $$
 
 Notice: we have deliberately kept $\mathbf{j}_\phi$ in its general form (not yet substituting the gradient-diffusion model). This will be important when we discretize later.
@@ -329,25 +329,25 @@ Notice: we have deliberately kept $\mathbf{j}_\phi$ in its general form (not yet
 The divergence theorem (Section 2) allows us to convert volume integrals of divergences into surface integrals of fluxes. For the first divergence term (accumulation):
 
 $$
-\int_{V_P}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V = \frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V  \qquad \text{(assuming smooth fields)}
+\int_{\Omega_c}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V = \frac{\mathrm{d}}{\mathrm{d}t}\int_{\Omega_c}\rho\phi\,\mathrm{d}V  \qquad \text{(assuming smooth fields)}
 $$
 
 For the second term (advective flux):
 
 $$
-\int_{V_P}\nabla\cdot(\rho\phi\mathbf{u})\,\mathrm{d}V = \oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A
+\int_{\Omega_c}\nabla\cdot(\rho\phi\mathbf{u})\,\mathrm{d}V = \oint_{\partial\Omega_c}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A
 $$
 
 For the third term (non-advective or diffusive flux):
 
 $$
-\int_{V_P}\nabla\cdot\mathbf{j}_\phi\,\mathrm{d}V = \oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A
+\int_{\Omega_c}\nabla\cdot\mathbf{j}_\phi\,\mathrm{d}V = \oint_{\partial\Omega_c}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A
 $$
 
 Substituting these into Eq. (17) gives the **integral (global) form** of the scalar transport equation:
 
 $$
-\boxed{\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V + \oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A + \oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A = \int_{V_P}S_\phi\,\mathrm{d}V}  \qquad (18)
+\boxed{\frac{\mathrm{d}}{\mathrm{d}t}\int_{\Omega_c}\rho\phi\,\mathrm{d}V + \oint_{\partial\Omega_c}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A + \oint_{\partial\Omega_c}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A = \int_{\Omega_c}S_\phi\,\mathrm{d}V}  \qquad (18)
 $$
 
 This equation is the **foundation of the finite-volume method**.
@@ -360,13 +360,13 @@ $$
 \text{Rate of accumulation} + \text{Advective outflow} + \text{Diffusive outflow} = \text{Source}
 $$
 
-- $\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V$: **Accumulation**—how fast the total amount of $\phi$ (weighted by density) inside the volume is changing.
+- $\frac{\mathrm{d}}{\mathrm{d}t}\int_{\Omega_c}\rho\phi\,\mathrm{d}V$: **Accumulation**—how fast the total amount of $\phi$ (weighted by density) inside the volume is changing.
 
-- $\oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$: **Advective (convective) outflow**—how much $\phi$ is carried out by the flowing fluid. When this is positive, more $\phi$ leaves than enters; when negative, more enters than leaves.
+- $\oint_{\partial\Omega_c}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$: **Advective (convective) outflow**—how much $\phi$ is carried out by the flowing fluid. When this is positive, more $\phi$ leaves than enters; when negative, more enters than leaves.
 
-- $\oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A$: **Non-advective (diffusive) outflow**—how much $\phi$ diffuses or conducts through the boundary. This is a flux independent of fluid motion.
+- $\oint_{\partial\Omega_c}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A$: **Non-advective (diffusive) outflow**—how much $\phi$ diffuses or conducts through the boundary. This is a flux independent of fluid motion.
 
-- $\int_{V_P}S_\phi\,\mathrm{d}V$: **Integrated source**—the total amount of $\phi$ created or destroyed inside the volume per unit time (by reaction, heat generation, etc.).
+- $\int_{\Omega_c}S_\phi\,\mathrm{d}V$: **Integrated source**—the total amount of $\phi$ created or destroyed inside the volume per unit time (by reaction, heat generation, etc.).
 
 ## 5.4 Role of the general flux $\mathbf{j}_\phi$
 
@@ -403,42 +403,42 @@ The **finite-volume method** (FVM) takes a different approach: it integrates the
 
 ## 6.2 Mesh partitioning and cell-centered storage
 
-To apply FVM, we partition the domain into $N_{\text{cell}}$ non-overlapping control volumes (cells). We store the value of $\phi$ at the center of each cell. This is called a **colocated grid** or **cell-centered arrangement**. 
+To apply FVM, we partition the domain into $N_c$ non-overlapping control volumes (cells). We store the value of $\phi$ at the center of each cell. This is called a **colocated grid** or **cell-centered arrangement**.
 
-For a one-dimensional mesh, imagine dividing a line segment into $N$ cells. For a three-dimensional mesh, we partition the volume into hexahedra (or tetrahedra, prisms, pyramids, etc.). Each cell $P$ has:
+For a one-dimensional mesh, imagine dividing a line segment into $N_c$ cells. For a three-dimensional mesh, we partition the volume into hexahedra (or tetrahedra, prisms, pyramids, etc.). Each cell $c$ has:
 
-- A cell center (the location where $\phi_P$ is stored)
+- A cell center (the location where $\phi_c$ is stored)
 - A set of **faces**: the geometric boundaries it shares with neighboring cells
-- Cell neighbors $N$: cells that share a face with cell $P$
+- Cell neighbors $\mathcal N(c)$: cells that share a face with cell $c$
 
-For each face shared between cells $P$ and $N$:
-- An outward normal from $P$'s perspective (pointing toward $N$)
+For each face $f$ shared between owner $O(f)$ and neighbour $N(f)$:
+- An outward normal from the owner's perspective
 - A face area $A_f$
-- An outward normal from $N$'s perspective (pointing toward $P$)
+- The opposite outward normal from the neighbour's perspective
 
 This connectivity information—which cells neighbor which, and the geometry of shared faces—is essential to FVM and is managed by the mesh data structure.
 
 ## 6.3 Discretizing Eq. (18): the basic idea (without details)
 
-Equation (18) holds for any volume $V_P$. When we apply it to a single mesh cell, we obtain a balance equation for that cell. The key steps (which we will develop in detail in later sections) are:
+Equation (18) holds for any cell region $\Omega_c$. Applying it to a mesh cell gives its balance equation. The key steps (which we will develop in detail in later sections) are:
 
-1. **Approximate the volume integral of accumulation**: Replace $\frac{\mathrm{d}}{\mathrm{d}t}\int_{V_P}\rho\phi\,\mathrm{d}V$ with an expression involving the time derivative of $\phi_P$ and cell volume.
+1. **Approximate the volume integral of accumulation**: Replace $\frac{\mathrm{d}}{\mathrm{d}t}\int_{\Omega_c}\rho\phi\,\mathrm{d}V$ with an expression involving the time derivative of $\phi_c$ and cell volume.
 
-2. **Approximate the surface integrals over cell faces**: The integral $\oint_{\partial V_P}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$ is a sum over the cell's faces. On each face, the integrand is approximated as a function of $\phi$ at that face and cell volumes on either side.
+2. **Approximate the surface integrals over cell faces**: The integral $\oint_{\partial\Omega_c}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$ is a sum over the cell's faces. On each face, the integrand is approximated as a function of $\phi$ at that face and cell volumes on either side.
 
-3. **Approximate the source integral**: Replace $\int_{V_P}S_\phi\,\mathrm{d}V$ with an approximation based on $S_\phi$ evaluated at the cell center.
+3. **Approximate the source integral**: Replace $\int_{\Omega_c}S_\phi\,\mathrm{d}V$ with an approximation based on $S_\phi$ evaluated at the cell center.
 
 Carrying out these approximations yields a system of **ordinary differential equations (ODEs)** in time:
 
 $$
-V_P \frac{\mathrm{d}}{\mathrm{d}t}(\rho\phi)_P + \sum_{\text{faces of } P} \left[\text{Advective flux} + \text{Diffusive flux}\right] = \text{Source}
+V_c \frac{\mathrm{d}}{\mathrm{d}t}(\rho\phi)_c + \sum_{f\in\mathcal F(c)} \left[\text{Advective flux} + \text{Diffusive flux}\right] = \text{Source}
 $$
 
-where the sum is over all faces bounding cell $P$. This ODE can then be integrated forward in time using standard time-stepping schemes (Euler, Runge-Kutta, implicit methods, etc.).
+where the sum is over all faces bounding cell $c$. This ODE can then be integrated forward in time using standard time-stepping schemes (Euler, Runge-Kutta, implicit methods, etc.).
 
 ## 6.4 Why we keep $\mathbf{j}_\phi$ general during discretization
 
-When we discretize the diffusive flux term $\oint_{\partial V_P}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A$, we need to evaluate $\mathbf{j}_\phi$ at the cell face. 
+When we discretize the diffusive flux term $\oint_{\partial\Omega_c}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A$, we need to evaluate $\mathbf{j}_\phi$ at the cell face.
 
 If we had already substituted the gradient-diffusion model $\mathbf{j}_\phi = -\Gamma_\phi\nabla\phi$, the discretization would become cumbersome: we would need to compute gradients at faces, requiring interpolation from cell centers. 
 
@@ -600,16 +600,16 @@ The **computational mesh** is the discrete representation of the continuous doma
 
 A finite-volume mesh achieves three essential functions:
 
-1. **Partitioning**: Divides the domain into $N$ non-overlapping cells $\Omega_p$, $p = 0, 1, \ldots, N-1$
+1. **Partitioning**: Divides the domain into $N_c$ non-overlapping cells $\Omega_c$, $c = 0, 1, \ldots, N_c-1$
 2. **Geometric storage**: Precomputes and stores cell centers, volumes, face positions, and areas
 3. **Topological connectivity**: Encodes which cells are neighbors, which faces are boundaries, and the direction conventions for flux computation
 
 ### 8.1.2 Cell-Centered Storage
 
-Field variables (temperature $T$, concentration $c$, velocity $\mathbf{u}$) are stored at **cell centers** $\mathbf{x}^c_p$, the representative point within each control volume $\Omega_p$:
+Field variables (temperature $T$, concentration $C_{\mathrm{conc}}$, velocity $\mathbf{u}$) are stored at **cell centers** $\mathbf{x}_c$, the representative point within each control volume $\Omega_c$:
 
 $$
-\phi_p \approx \frac{1}{|\Omega_p|} \int_{\Omega_p} \phi(\mathbf{x}) \, dV
+\phi_c \approx \frac{1}{V_c} \int_{\Omega_c} \phi(\mathbf{x}) \, dV
 $$
 
 This **cell-centered** approach is natural for the integral form of the transport equation, where conservation is enforced on each cell individually.
@@ -639,7 +639,7 @@ This design guarantees **conservation by construction**: flux out of one cell eq
 
 The toolkit constructs **structured meshes** in one, two, and three dimensions:
 
-- **1D**: Line segments; $N$ cells bounded by $N+1$ faces
+- **1D**: Line segments; $N_c$ cells bounded by $N_c+1$ faces
 - **2D**: Rectangles; cells arranged in a 2D grid; Cartesian tensor-product of 1D meshes
 - **3D**: Rectangular boxes; Cartesian tensor-product of three 1D meshes
 
@@ -676,56 +676,56 @@ In Section 7, we introduced the **Domain1D** object, which specifies:
 
 The domain is a continuous geometric object; it defines which points are "inside" and which are "outside," but contains no discrete information.
 
-To solve the integral transport equation numerically over this domain, we must discretize it. A **one-dimensional finite-volume mesh** partitions the domain into $N$ cells:
+To solve the integral transport equation numerically over this domain, we must discretize it. A **one-dimensional finite-volume mesh** partitions the domain into $N_c$ cells, using $x_f$ for face coordinates:
 
 $$
-[x_0, x_1] = \bigcup_{p=0}^{N-1} \Omega_p, \quad \Omega_p = [x_p, x_{p+1}]
+[x_0, x_1] = \bigcup_{c=0}^{N_c-1} \Omega_c, \quad \Omega_c = [x^{\mathrm{face}}_c, x^{\mathrm{face}}_{c+1}]
 $$
 
 where:
-- $x_p$ is the **left face** of cell $p$
-- $x_{p+1}$ is the **right face** of cell $p$
-- The face with $f=0$ sits at the lower domain bound $x_0$; the face with $f=N$ sits at the upper bound $x_1$.
+- $x^{\mathrm{face}}_c$ is the **left face coordinate** of cell $c$
+- $x^{\mathrm{face}}_{c+1}$ is its **right face coordinate**
+- The face with $f=0$ sits at the lower domain bound; the face with $f=N_c$ sits at the upper bound.
 
 #### Face and Cell Numbering
 
-Faces are indexed $f = 0, 1, 2, \ldots, N$, while cells are indexed $p = 0, 1, 2, \ldots, N-1$:
+Faces are indexed $f = 0, 1, 2, \ldots, N_c$, while cells are indexed $c = 0, 1, 2, \ldots, N_c-1$:
 
 ```
 Domain: [x₀, x₁]
 
-Faces:     f=0        f=1        f=2        f=3              f=N
+Faces:     f=0        f=1        f=2        f=3              f=N_c
            |          |          |          |                |
            x₀         x_1        x_2        x_3              x₁
            
-Cells:        [  p=0  |  p=1   |   p=2   | ··· |  p=N-1  ]
+Cells:        [  c=0  |  c=1   |   c=2   | ··· |  c=N_c-1  ]
 ```
 
 **Classification:**
-- **Boundary faces**: $f = 0$ (lower boundary) and $f = N$ (upper boundary)
-- **Internal faces**: $f = 1, 2, \ldots, N-1$ (shared by two cells)
+- **Boundary faces**: $f = 0$ (lower boundary) and $f = N_c$ (upper boundary)
+- **Internal faces**: $1 \le f < N_c$ (shared by two cells)
 
 **Key relationship:**
-- Cell $p$ is bounded by faces $f = p$ and $f = p+1$
-- Face $f \in \{1, \ldots, N-1\}$ separates cell $p = f-1$ (owner) from cell $p = f$ (neighbor)
+- Cell $c$ is bounded by faces $f = c$ and $f = c+1$
+- Each internal face has owner $O(f)=f-1$ and neighbour $N(f)=f$
 
 #### Cell Center and Volume
 
-For each cell $p$:
+For each cell $c$:
 
 **Cell center** (geometric midpoint):
 $$
-x^c_p = \frac{x_p + x_{p+1}}{2}
+x_c = \frac{x^{\mathrm{face}}_c + x^{\mathrm{face}}_{c+1}}{2}
 $$
 
 **Cell volume** (1D width):
 $$
-V_p = x_{p+1} - x_p = \Delta x_p
+V_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_c = \Delta x_c
 $$
 
 **Consistency check:**
 $$
-\sum_{p=0}^{N-1} V_p = x_1 - x_0 = L \quad \text{(total domain length)}
+\sum_{c=0}^{N_c-1} V_c = x_1 - x_0 = L \quad \text{(total domain length)}
 $$
 
 ---
@@ -739,7 +739,7 @@ A one-dimensional mesh can be constructed using two primary strategies:
 All cells have equal width:
 
 $$
-\Delta x_p = \frac{L}{N} \quad \text{for all } p
+\Delta x_c = \frac{L}{N_c} \quad \text{for all } c
 $$
 
 **Advantages:**
@@ -791,21 +791,21 @@ A **uniform mesh** is inefficient: it over-resolves the far-field while under-re
 
 **Example:** Domain $[0, 10]$ with boundary layer of thickness $\delta = 0.1$ at $x = 0$.
 
-- Uniform mesh with $N = 1000$ cells: cell width $\Delta x = 0.01$; wastes $\approx 900$ cells in the uniform region
-- Graded mesh with $N = 100$ cells: cells near $x = 0$ have $\Delta x \sim 0.001$; cells in uniform region have $\Delta x \sim 0.1$; total cost $10\times$ lower for comparable accuracy
+- Uniform mesh with $N_c = 1000$ cells: cell width $\Delta x = 0.01$; wastes $\approx 900$ cells in the uniform region
+- Graded mesh with $N_c = 100$ cells: cells near $x = 0$ have $\Delta x \sim 0.001$; cells in uniform region have $\Delta x \sim 0.1$; total cost $10\times$ lower for comparable accuracy
 
 #### Geometric Progression: Constant Ratio
 
 A **graded mesh** follows a geometric progression, where consecutive cell widths differ by a constant factor $r$:
 
 $$
-\Delta x_p = r \cdot \Delta x_{p-1} \quad \Rightarrow \quad \Delta x_p = r^p \Delta x_0
+\Delta x_c = r \cdot \Delta x_{c-1} \quad (1\le c<N_c), \qquad \Delta x_c = r^c \Delta x_0
 $$
 
 **Parameters:**
 - $\Delta x_0$: initial cell width (smallest or largest, depending on direction)
 - $r$: **per-cell growth factor** (or ratio between consecutive cells)
-- $N$: total number of cells
+- $N_c$: total number of cells
 
 **Total expansion ratio** $R$:
 
@@ -815,27 +815,27 @@ $$
 R = \frac{\Delta x_{\max}}{\Delta x_{\min}}
 $$
 
-For a simple progression (Forward), $R = r^{N-1}$, so:
+For a simple progression (Forward) with $N_c>1$, $R = r^{N_c-1}$, so:
 
 $$
-r = R^{1/(N-1)}
+r = R^{1/(N_c-1)}
 $$
 
 **Example:**
 
-Domain $[0, 1]$, $N = 5$ cells, Forward grading with $R = 10$:
+Domain $[0, 1]$, $N_c = 5$ cells, Forward grading with $R = 10$:
 
 ```
 r = 10^(1/4) ≈ 1.7783
 
-Δx₀ = (1 - r) / (1 - r^N) ≈ 0.04637
+Δx₀ = (1 - r) / (1 - r^N_c) ≈ 0.04637
 Δx₁ ≈ 0.04637 × 1.7783 ≈ 0.08247
 Δx₂ ≈ 0.08247 × 1.7783 ≈ 0.14665
 Δx₃ ≈ 0.14665 × 1.7783 ≈ 0.26078
 Δx₄ ≈ 0.26078 × 1.7783 ≈ 0.46374
 
 Check: Δx₄ / Δx₀ ≈ 0.46374 / 0.04637 ≈ 10.0 ✓
-Check: Σ Δx_p = 1.0 ✓
+Check: Σ Δx_c = 1.0 ✓
 ```
 
 #### Grading Types: Five Patterns
@@ -891,10 +891,10 @@ The toolkit provides five grading patterns, each tailored to specific physics:
 
 #### Face Coordinates: The Core Task
 
-The **central task** of mesh grading is to compute face coordinates $\{x_f\}_{f=0}^{N}$ from:
+The **central task** of mesh grading is to compute face coordinates $\{x_f\}_{f=0}^{N_c}$ from:
 
 1. Domain bounds: $x_0$, $x_1$
-2. Number of cells: $N$
+2. Number of cells: $N_c$
 3. Grading type and expansion ratio: (type, $R$)
 
 Once face coordinates are known, all other mesh properties (cell centers, volumes, areas) follow deterministically.
@@ -902,7 +902,7 @@ Once face coordinates are known, all other mesh properties (cell centers, volume
 **Computational workflow:**
 
 ```
-Input: domain [x₀, x₁], N cells, grading type, ratio R
+Input: domain [x₀, x₁], N_c cells, grading type, ratio R
   ↓
 Step 1: Convert total ratio R → per-cell growth factor r
   ↓
@@ -911,7 +911,7 @@ Step 2: Generate normalized face coordinates ξ ∈ [0, 1]
   ↓
 Step 3: Map normalized ξ_f to physical coordinates x_f = x₀ + ξ_f(x₁ - x₀)
   ↓
-Output: face coordinates [x_0, x_1, ..., x_N]
+Output: face coordinates [x_0, x_1, ..., x_N_c]
 ```
 
 This workflow is implemented in the `Grading1D` class (Section 8.1.4).
@@ -940,30 +940,30 @@ The thickness of a viscous boundary layer grows as $\delta \propto \sqrt{\nu x}$
 
 Users specify the **total ratio** $R$ (intuitive: "I want the coarsest cell 100× wider than the finest"). The toolkit converts this to per-cell ratio $r$ using:
 
-For **Forward** grading (monotonic increase from $p=0$ to $p=N-1$):
+For **Forward** grading (monotonic increase from $c=0$ to $c=N_c-1$), when $N_c>1$:
 
 $$
-r = R^{1/(N-1)}
+r = R^{1/(N_c-1)}
 $$
 
 For **BothEnds** and **Center**, the exponent span is shorter. See [Section 2.4](FVM1D/Mesh1D/Grading1D.md#24-ratio-conversion-as-a-partial-map) for details.
 
-**Key insight:** The conversion ensures that regardless of the number of cells $N$, an expansion ratio $R = 10$ produces a comparable mesh quality. This makes $R$ a **invariant specification**—independent of discretization resolution.
+**Key insight:** For a nonzero exponent span, the conversion specifies the largest-to-smallest width ratio independently of the cell count $N_c$.
 
 #### Generating Normalized Face Coordinates
 
-The mesh generation process creates **normalized** face positions $\xi_f \in [0, 1]$, where $\xi_0 = 0$ and $\xi_N = 1$.
+The mesh generation process creates **normalized** face positions $\xi_f \in [0, 1]$, where $\xi_0 = 0$ and $\xi_{N_c} = 1$.
 
 For **Forward** grading:
 
 $$
-\xi_f = \sum_{j=0}^{f-1} \frac{\Delta x_j}{L} = \sum_{j=0}^{f-1} r^j (1-r)/(1-r^N)
+\xi_f = \sum_{c=0}^{f-1} \frac{\Delta x_c}{L} = \sum_{c=0}^{f-1} r^c (1-r)/(1-r^{N_c})
 $$
 
 This is a **geometric series** with closed form:
 
 $$
-\xi_f = \frac{1 - r^f}{1 - r^N}
+\xi_f = \frac{1 - r^f}{1 - r^{N_c}} \qquad (r\ne1)
 $$
 
 **Mapping to physical coordinates:**
@@ -975,7 +975,7 @@ $$
 #### Numerical Stability Considerations
 
 Computing geometric progressions involves:
-- Powers of $r$ (can overflow for large $N$ and $r > 1$, or underflow for $r < 1$)
+- Powers of $r$ (can overflow for large $N_c$ and $r > 1$, or underflow for $r < 1$)
 - Geometric series sums (susceptible to cancellation error when $r \approx 1$)
 
 The grading functions use normalized weights and validate the resulting geometry; see [Section 3.9](FVM1D/Mesh1D/Grading1D.md#39-make_faces-weights-coordinates-validation).
@@ -1103,7 +1103,7 @@ The 3D mesh extends to rectangular boxes in $x$-$y$-$z$. Constructed as a tensor
 
 ### Key Concepts (1D)
 
-1. **Domain discretization**: Partitioning $[x_0, x_1]$ into $N$ cells bounded by $N+1$ faces
+1. **Domain discretization**: Partitioning $[x_0, x_1]$ into $N_c$ cells bounded by $N_c+1$ faces
 2. **Face-based flux computation**: One computation per face; conservation automatic
 3. **Cell-centered storage**: Field values at cell centers; integral averages represented pointwise
 4. **Geometric progression**: Smooth, monotonic cell-width variation via constant per-cell ratio $r$

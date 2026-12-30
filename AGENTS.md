@@ -24,7 +24,7 @@ Use the implemented 1D finite-volume operators to assemble steady diffusion and 
 
 - Configure from the repository root with CMake 3.20 or newer and a C++20 compiler.
 - Use a build directory outside the source tree for disposable checks.
-- Resolve the configuration and test compilation failures described under Pitfalls before running the full build.
+- Obtain the required maintainer confirmation before resolving the build configuration issue described under Pitfalls, then resolve the test compilation failures before running the full build.
 
 ```sh
 cmake -S . -B /tmp/cfd-toolkit-build
@@ -147,17 +147,17 @@ This convention is mandatory for all new C++ code. Preserve existing names and n
 - **Constructors:** Match the class name exactly, such as `FvMesh1D(...)`.
 - **Header organization:** Declare public methods and class-private members and methods in `.hpp` files. A header may have a corresponding `.cpp` implementation; header-only inline methods may be defined in the header, while non-inline public methods are declared in the header and defined in the `.cpp` file.
 - **Comments and documentation:** Preserve existing comment styles and structures. Give new public methods brief descriptive comments or `///` documentation, and comment non-obvious logic in internal helpers.
-- Ensure that each documentation file for  C++ files adheres to the rules outlined in `Documents/CFD_Documentation_Rules.md`.
+- Follow `Documents/CFD_Documentation_Rules.md` when writing C++ documentation, and consult `Documents/CFD_Symbol_Registry.md` for shared notation.
 
 # Pitfalls
 
-- Configuration fails because the library source list contains absent files; correct the source list before building.
+- Configuration fails because the library source list contains absent files: `src/mesh/mesh2d/uniform_fv_mesh2d.cpp` and `src/mesh/mesh3d/uniform_fv_mesh3d.cpp`. Obtain maintainer confirmation before correcting the build configuration.
 
 ```sh
 cmake -S . -B /tmp/cfd-toolkit-build
 ```
 
-- Two checks call domain methods that do not match the public interface; align the call sites before building those targets.
+- The domain and uniform mesh checks call `set_End_Coord` and `from_start_and_length`, but the public interface uses `Set_End_Coord` and `From_Start_And_Length`; align the call sites before building those targets.
 
 ```sh
 rg -n 'set_End_Coord|from_start_and_length|Set_End_Coord|From_Start_And_Length' tests include/cfd/geometry/domain/domain1d.hpp
@@ -167,12 +167,6 @@ rg -n 'set_End_Coord|from_start_and_length|Set_End_Coord|From_Start_And_Length' 
 
 ```sh
 rg -n -A 8 'FvMesh1D::FvMesh1D\(FvMesh1D&&' src/mesh/mesh1d/fv_mesh1d.cpp
-```
-
-- Surface-vector documentation and boundary-face behavior disagree; align the declarations and implementation before relying on the documented boundary contract.
-
-```sh
-rg -n 'Sf\(|Sf_Owner|Sf_Neighbour' include/cfd/mesh/mesh1d/fv_mesh1d.hpp src/mesh/mesh1d/fv_mesh1d.cpp
 ```
 
 - Inspect placeholder operators before relying on them; implement the required operator before using it.

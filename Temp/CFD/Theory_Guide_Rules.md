@@ -72,7 +72,7 @@ Since this framework uses fixed meshes and cell-centered fields, the guide opera
 | Lagrangian particle velocity | **v** | d**x**/dt along particle trajectory |
 | Scalar field (generic) | φ | φ(**x**, t); advected or conserved quantity |
 | Density | ρ | [kg/m³]; often subscripted for phases |
-| Pressure | P | [Pa] |
+| Pressure | p | [Pa] |
 | Stress tensor | τ (or σ) | [Pa]; viscous stress (symmetric for Newtonian fluids) |
 | Gradient operator | ∇ | del; ∇ = (∂/∂x, ∂/∂y, ∂/∂z) in 3D |
 | Divergence operator | ∇· | div; ∇·**u** = ∂u/∂x + ∂v/∂y + ∂w/∂z in 3D |
@@ -85,49 +85,11 @@ The material derivative D/Dt = ∂/∂t + **u**·∇ connects Lagrangian (partic
 - When writing momentum or energy balances, clarify whether you are using material derivative or Eulerian partial derivative
 
 ### 3.3 **Finite Volume Method (FVM) Terminology**
-When discretization is discussed, use consistent FVM language. **Critical Rule:** Use **topology-agnostic notation** that works uniformly across all mesh types. Do **NOT** use directional indexing (East, West, North, South, Top, Bottom) as this is specific to structured grids aligned with coordinate axes. Instead, use owner/neighbor (P, N) or face-generic (f) notation following modern frameworks like OpenFOAM. This ensures the reference applies to unstructured, curvilinear, and hybrid meshes.
-
-| FVM Concept | Symbol/Notation | Meaning |
-|-------------|-----------------|---------|
-| Control volume (cell) | V, Ω, or P (cell name) | Discrete region; fixed in space on static mesh |
-| Cell center | P, C, **x**_P, or **x**_c | Primary node location; where field variables are stored. |
-| Neighboring cell | N, Q, or N(P) | Adjacent cell sharing a face with P. Generic; not direction-dependent. |
-| Cell face | f, e (edge), or S | Boundary segment between two cells; indexed **generically** (not by compass direction like E-W-N-S). |
-| Owner and neighbor at face | P (owner), N (neighbor) | Two cells bounding face f. P is owner, N is neighbor; orientation set by outward normal **n**. |
-| Face normal vector | **n** | Unit outward normal at face |
-| Face area | A_f or S_f | Magnitude of face area |
-| Convective flux | F_conv, Φ_c | Mass flux through face f; ρ**u**·**n** evaluated at face; always oriented with **n**. |
-| Diffusive flux | F_diff, Φ_d | Gradient-driven flux through face f; e.g., heat flux -k∇T·**n**; depends on gradient normal to face. |
-| Total flux | F, Φ, or F_total | F_conv + F_diff; net flux through face f. |
-| Discrete sum over cell faces | ∑_f (sum over all faces of P) | Summation over all faces of control volume P; orientation-independent (each face contributes with sign determined by **n**). |
-| Interpolation/reconstruction | I(·), ⟨·⟩_f, or φ_f | Value at face f estimated from values at P and N; e.g., linear interpolation, upwind, or higher-order schemes. |
-| Discrete gradient at face | (∇φ)_f | Gradient used for diffusive flux; e.g., (∂φ/∂n)_f ≈ (φ_N - φ_P) / distance_PN. |
-
-**Notation Principle:** All cell and face labels must be **topology-agnostic**. Use P (owner) and N (neighbor) for cell identification, f for face index. This notation works uniformly across structured grids, unstructured meshes, and hybrid discretizations. Never assume a specific grid structure (axis-aligned, Cartesian, etc.); theory and algorithms must remain general.
+Use the [symbol registry](../../Documents/CFD_Symbol_Registry.md#mesh-counts-and-indices) for cell and face indices, counts and connectivity, and its [face orientation](../../Documents/CFD_Symbol_Registry.md#face-orientation) and [conservation](../../Documents/CFD_Symbol_Registry.md#conservation) sections for flux signs. Describe generic operators through incident faces and owner/neighbour relationships. State any structured-grid or orthogonality assumptions locally. A flux density requires an area factor to become an integrated flux.
 
 ### 3.3.1 **Critical Notation Distinctions: Uppercase vs. Lowercase**
 
-To avoid ambiguity and ensure consistent symbol usage, enforce the following **case-sensitive distinctions**:
-
-| Symbol | Meaning | Context | Example |
-|--------|---------|---------|----------|
-| **P** (uppercase) | Cell name; owner cell in FVM | Discretization; topology-agnostic cell identification | "Face f connects cells P and N" |
-| **p** (lowercase) | Cell index; numerical identifier | Indexing; algorithm implementation | p ∈ {1, 2, ..., n_cells}; "Loop over all cells p" |
-| **P** (uppercase) | Pressure field; thermodynamic variable | Governing equations; physical quantities | "Momentum equation: -∇**P** + ..." or "P_P" denotes pressure at cell P |
-| **F** (uppercase) | Flux; integrated transport across face | Discretization; FVM assembly | F_conv, F_diff, F_total through face f |
-| **f** (lowercase) | Face index; numerical identifier | Indexing; algorithm loop | f ∈ {1, 2, ..., n_faces}; "Summation over all faces f" |
-
-**Subscript Convention:** When a quantity (e.g., pressure, velocity) is associated with a cell or face, use the cell/face identifier in subscript:
-- Pressure at owner cell P: P_P or just P (context-dependent)
-- Pressure at neighbor cell N: P_N
-- Flux through face f: F_f or Φ_f
-- Velocity at cell P: u_P
-
-**Why This Matters:**
-- Prevents confusion between *cell name* (P, N) and *cell index* (p, q) in pseudocode or algorithm descriptions
-- Separates *pressure* (thermodynamic quantity) from *cell identifier* by context (equations use P, indices use p)
-- Ensures *flux* (physical quantity) is distinct from *face index* by case
-- Maintains clarity across 1D, 2D, and 3D dimensions where many quantities and indices are present
+Use $c$ for a cell index, $f$ for a face index, and $p$ for pressure. For example, $p_c$ and $\mathbf u_c$ are cell samples, while $F_f$ can denote an integrated oriented face flux. These mesh indices do not by themselves imply algebraic row numbers.
 
 ### 3.4 **Governing Equations (Canonical Form for CFD)**
 When presenting transport equations, use or reference these canonical forms:
