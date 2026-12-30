@@ -4,7 +4,7 @@ namespace cfd::geometry {
 
 /// Coordinate-agnostic one-dimensional domain on a finite, strictly increasing interval.
 /// Both endpoints and their represented difference must be finite.
-/// The stored endpoints are authoritative; length() returns end() - start().
+/// The stored endpoints are authoritative; Length() returns End_Coord() - Start_Coord().
 ///
 /// Finite-volume meshes constructed from this domain take an independent
 /// snapshot of its bounds. Later domain mutations neither synchronize nor
@@ -42,10 +42,10 @@ public:
     void Set_Bounds(double start_coord, double end_coord);
     void Set_Start_Coord(double start_coord);
     void Set_End_Coord(double end_coord);
-    /// Preserve the start and compute the end as start() + length.
+    /// Preserve the start and compute the end as Start_Coord() + domain_length.
     /// Endpoints remain authoritative: finite-precision rounding can make
-    /// length() differ from the request. Uses the same validation and rounding
-    /// contract as from_start_and_length(); rejected updates leave bounds unchanged.
+    /// Length() differ from the request. Uses the same validation and rounding
+    /// contract as From_Start_And_Length(); rejected updates leave bounds unchanged.
     void Set_Length(double domain_length);
 
     // Equality for tests and configuration comparisons (exact float compare).

@@ -23,11 +23,13 @@ public:
      * @param normal_gradient Prescribed scalar outward-normal derivative
      *        \f$g_n \equiv \partial\phi/\partial n_{\mathrm{out}}
      *        = \nabla\phi\cdot\mathbf{n}_{\mathrm{out}}\f$. This is a
-     *        derivative, not a flux; it contains neither diffusivity
-     *        \f$\Gamma_b\f$ nor boundary face area \f$A_b\f$. The integrated
+     *        derivative, with units of the unknown per unit length, not a flux;
+     *        it contains neither diffusivity
+     *        \f$\Gamma_b\f$ (the owner-cell value) nor boundary face area
+     *        \f$A_b\f$. The integrated
      *        outward diffusive flux is
      *        \f$Q_b=-\Gamma_b g_n A_b\f$, so its contribution to the
-     *        right-hand-side source \f$b_P\f$ is
+     *        right-hand-side source of the boundary owner is
      *        \f$+\Gamma_b g_n A_b\f$.
      * @throws std::invalid_argument if side is not Start or End.
      */

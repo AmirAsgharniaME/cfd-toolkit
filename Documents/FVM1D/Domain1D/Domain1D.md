@@ -70,9 +70,9 @@ These are two different physical objects and mixing them makes the code confusin
 |---|---|
 | The continuous region where the equations hold | A subdivision of that region into finitely many cells |
 | Answers *where* | Answers *how finely* |
-| Geometric extent: `[x₀, x₁]` | Cell count `N`, cell widths `Δx`, faces, connectivity |
+| Geometric extent: `[x₀, x₁]` | Cell count $N_c$, cell widths $Δx_c$, faces, connectivity |
 | Exists before any discretisation | Constructed from the domain |
-| Says nothing about `N` or `Δx` | Says nothing about the physical extent beyond the domain it is given |
+| Says nothing about $N_c$ or $Δx_c$ | Says nothing about the physical extent beyond the domain it is given |
 
 A single domain can be meshed many ways (uniform, graded toward a wall, graded at both ends), and the domain is unchanged by that choice. In this toolkit the mesh *copies* the domain's bounds when it is built: later mutations of the domain neither update nor invalidate an existing mesh, so a changed domain requires a new mesh.
 
@@ -149,13 +149,7 @@ $$
 
 The first two are exact copies of their inputs (subject to V1–V3). The third involves a **floating-point sum**, written `fl(a + b)`: the exact sum `a + b` rounded to the nearest representable binary64 value, ties to even. When the exact sum is representable in the format, `fl` leaves it unchanged.
 
-The rounding radius is half the distance to the next representable number:
-
-$$
-\operatorname{fl}(x_0 + L) \in \left\{ \operatorname{prev}(x_0),\ x_0,\ \operatorname{next}(x_0) \right\}
-$$
-
-for `L > 0` small compared with `x₀`; which of the three results depends on where the exact sum `x₀ + L` falls relative to the midpoint between `x₀` and `next(x₀)`. Three outcomes matter:
+For a positive increment within the gap from $x_0$ to its next representable value, the rounded result is $x_0$ or $\operatorname{next}(x_0)$ according to the midpoint and tie rule. Larger increments can cross several representable values. Three outcomes matter:
 
 1. `fl(x₀ + L) = x₀` — the increment is lost, the candidate interval collapses, V2 fails;
 2. `fl(x₀ + L) = next(x₀)` — the interval survives, but with `L_rep` equal to the local gap, larger than requested;

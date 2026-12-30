@@ -37,7 +37,7 @@ public:
     /// \param domain Spatial domain interval [x_start, x_end].
     /// \param n_cells Number of cells (control volumes).
     /// \param grading_type Expansion/contraction grading profile.
-    /// \param grading_ratio Ratio between end-cell and start-cell widths.
+    /// \param grading_ratio Growth factor per exponent step (local ratio).
     ///
     /// Face generation is delegated to `grading::Make_Faces_With_Local_Ratio`. `n_cells == 1`
     /// is accepted for every grading type and yields the same single cell as
@@ -50,8 +50,8 @@ public:
     );
 
     // Copy/move construction only: fields bind to a mesh by reference, so a
-    // constructed mesh is never reassigned. A moved-from mesh is empty and
-    // its counts are zero and its extent queries throw std::logic_error.
+    // constructed mesh is never reassigned. A moved-from mesh has zero counts
+    // and its extent queries throw; its face-area storage remains in the source.
     FvMesh1D(const FvMesh1D&) = default;
     FvMesh1D(FvMesh1D&& other) noexcept;
     FvMesh1D& operator=(const FvMesh1D&) = delete;
@@ -79,8 +79,8 @@ public:
     [[nodiscard]] double Length() const;
 
     /// Returns the owner cell for face f. The owner is defined as the
-    /// lower-indexed cell adjacent to the face. For face 0 (boundary), the
-    /// owner is cell 0. For all other faces f, the owner is cell (f-1).
+    /// lower-indexed adjacent cell on an internal face. For boundary face 0,
+    /// the sole owner is cell 0. For all other faces f, the owner is cell (f-1).
     /// Throws std::out_of_range for an invalid face.
     [[nodiscard]] CellId Owner(FaceId f) const
     {
@@ -113,7 +113,8 @@ public:
     /// Returns the coordinate component of the unit vector from owner cell
     /// to neighbour cell for internal face f.
     ///
-    /// Convention: e_ON points from owner → neighbour (gradient direction).
+    /// Convention: e_ON points from owner centre to neighbour centre; it
+    /// does not determine the direction of a gradient or physical flux.
     ///
     /// In 1D Cartesian:
     ///   e_ON = (x_neighbour - x_owner) / |x_neighbour - x_owner|
@@ -238,9 +239,8 @@ public:
 
     /// \brief Returns the surface vector from the owner cell perspective.
     ///
-    /// For flux contributions to the owner cell's FVM equation, use Sf_Owner.
-    /// This returns the surface vector with the sign convention appropriate
-    /// for the owner cell: flux leaving the owner through face f is positive.
+    /// This is the owner-outward area component. Multiplying a coordinate flux
+    /// density component by it gives the signed owner-outward transfer.
     ///
     /// In 1D this equals -1 at the start boundary and +1 at other faces.
     ///
@@ -252,9 +252,8 @@ public:
 
     /// \brief Returns the surface vector from the neighbour cell perspective.
     ///
-    /// For flux contributions to the neighbour cell's FVM equation, use Sf_Neighbour.
-    /// This returns the surface vector with the sign convention appropriate
-    /// for the neighbour cell: flux entering the neighbour from owner is negative.
+    /// This is the neighbour-outward area component on an internal face.
+    /// Do not multiply an already oriented integrated transfer by it.
     ///
     /// In 1D: Sf_Neighbour(f) = -1.0 (always negative for internal faces).
     ///
@@ -262,7 +261,8 @@ public:
     /// At a boundary this returns -Sf(f), but no neighbour exists there.
     ///
     /// \param f Face index identifier.
-    /// \return Surface vector component for neighbour (-1.0 in 1D).
+    /// \return Negated owner surface component: -1.0 on internal faces, and
+    ///         -Sf(f) on boundaries, where no neighbour exists.
     /// \throws std::out_of_range If f is invalid.
     /// \throws std::logic_error If mesh ordering is invalid.
     [[nodiscard]] double Sf_Neighbour(FaceId f) const;

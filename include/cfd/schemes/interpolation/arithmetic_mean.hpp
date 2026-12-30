@@ -9,7 +9,8 @@
  *       \frac{d_{owner}}{d_{owner} + d_{neighbour}}\phi_{neighbour}.@f]
  * Here @f$d_{owner}@f$ and @f$d_{neighbour}@f$ are the positive distances from
  * the respective centers to the face. The closer center receives the larger
- * weight, which is the linear interpolation fraction for this geometry.
+ * weight, which is the linear interpolation fraction when the face lies on
+ * the line between the centres, as in the implemented 1D mesh.
  * Field values may be any finite doubles, including negative values. The
  * implementation scales distances before forming weights and uses long-double
  * intermediates to avoid overflow in their sum and to retain precision for

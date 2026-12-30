@@ -17,9 +17,11 @@ namespace cfd::boundary
  *
  * The condition is -Gamma * grad(phi) . n_out = h * (phi_b - phi_inf),
  * where n_out is the outward unit normal. The current first-order closure
- * sets phi_b = phi_P, giving the assembled contributions
- * a_P += h * A_b and b_P += h * A_b * phi_inf.
- * A higher-order face-value closure may be added later.
+ * sets phi_b = phi_owner. The owner diagonal gains h * A_b and the
+ * owner source gains h * A_b * phi_inf. Thus h multiplies the
+ * owner-to-ambient difference directly; no additional resistance is applied.
+ * Its units are flux density per unit of the unknown. The diffusivity and
+ * owner-to-face distance are validated by Apply but do not enter this closure.
  */
 class RobinBoundary1D : public BoundaryCondition1D
 {

@@ -9,8 +9,8 @@ namespace cfd::fv_matrix {
 
 /// Couples a 1D finite-volume mesh to its cell-centered tridiagonal system.
 ///
-/// Coefficients are indexed by cell row p. The west coefficient is the lower
-/// diagonal, the central coefficient is the main diagonal, and the east
+/// Coefficients are indexed by cell row. The legacy west coefficient is the lower
+/// diagonal, the central coefficient is the main diagonal, and the legacy east
 /// coefficient is the upper diagonal. The source is the right-hand side.
 /// The mesh must outlive this object and must not be moved while this object
 /// refers to it.

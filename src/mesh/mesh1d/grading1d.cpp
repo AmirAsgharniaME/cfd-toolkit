@@ -315,8 +315,8 @@ std::vector<double> Make_Faces_With_Total_Ratio(const geometry::Domain1D& domain
         break;
     case GradingType::BothEnds:
     case GradingType::Center:
-        // Both patterns peak at floor((N - 1) / 2). For Center this differs
-        // from floor(N / 2) when N is even, as confirmed by its two central
+        // Both patterns peak at floor((N_c - 1) / 2). For Center this differs
+        // from floor(N_c / 2) when N_c is even, as confirmed by its two central
         // zero exponents.
         max_exponent = (n_cells - 1U) / 2U;
         break;

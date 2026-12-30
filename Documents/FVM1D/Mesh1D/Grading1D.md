@@ -36,7 +36,7 @@ A finite-volume mesh cuts a segment into control volumes. **Grading** is the rul
 Two physical operations are involved:
 
 - **Stating the resolution contrast.** The natural request is how many times wider the largest cell is than the smallest.
-- **Placing the faces.** A geometric progression is built from the growth between neighbouring widths, so the faces follow from that $r$.
+- **Placing the faces.** Cell weights use $r$ as the factor per exponent step; neighbouring widths may have equal exponents or lie on opposite sides of a pattern.
 
 ## 1.2 The five placements of fine cells
 
@@ -162,21 +162,21 @@ Uniform:
   exponents = [0, 0, 0, ..., 0]
 
 Forward:
-  exponents = [0, 1, 2, ..., n-1]
-  Cells grow as: width, width·r, width·r², ..., width·r^(n-1)
+  exponents = [0, 1, 2, ..., N_c-1]
+  Cells grow as: width, width·r, width·r², ..., width·r^(N_c-1)
 
 Backward:
-  exponents = [n-1, n-2, ..., 2, 1, 0]
+  exponents = [N_c-1, N_c-2, ..., 2, 1, 0]
   Refined at end; cells grow backward
 
 BothEnds:
-  exponents = [0, 1, 2, ..., k, ..., 2, 1, 0]  where k = ⌊(n-1)/2⌋
+  exponents = [0, 1, 2, ..., k, ..., 2, 1, 0]  where k = ⌊(N_c-1)/2⌋
   Symmetric: refined at both ends, coarse in middle
 
 Center:
   exponents = [..., 1, 0, 0, 1, ...]
-  Two central cells have exponent 0 (uniform reference; even N)
-  One central cell has exponent 0 when N is odd
+  Two central cells have exponent 0 when N_c is even
+  One central cell has exponent 0 when N_c is odd
   Exponents increase away from center
 ```
 
@@ -271,7 +271,7 @@ $$
 c_0=a(N_c-1), \quad a\in[0,1], \quad d_c=|c-c_0|, \quad e'_c=d_c-\min_q d_q.
 $$
 
-At least one cell has $e'_c=0$, and its actual width $w_{\min}$ satisfies:
+At least one cell has $e'_c=0$; in the exact-arithmetic model its minimum width $w_{\min}$ satisfies:
 
 $$
 L/w_{\min}=\sum_q r^{e'_q}.
@@ -672,7 +672,7 @@ if (grading_type == GradingType::Uniform && R != 1.0) {
 ### Worked example
 
 ```
-N = 20, g = Forward, R = 100.0
+N_c = 20, g = Forward, R = 100.0
 
 max_exponent = 20 - 1 = 19
 log_R = ln(100) ≈ 4.605
@@ -690,11 +690,11 @@ The input `min_width` is the requested narrowest cell width $w_{\min}=Δx_{\min}
 
 For $r=\exp(s)$, the length constraint gives
 
-$
+$$
 w_{\min} = \frac{L}{\sum_q r^{e_q}}, \qquad
 \sum_q r^{e_q} = \frac{L}{w_{\min}}, \qquad
 \log r = s.
-$
+$$
 
 When some exponent is positive, the sum is strictly increasing in $s \ge 0$, so the root is unique ([Section 2.5](#25-face-generation-as-a-partial-map)). The internal solver takes the exponent sequence and a residual, so later width-based entry points can reuse its bracketing and bisection without selecting a `GradingType` inside the solver.
 
@@ -808,11 +808,11 @@ The mathematical limiting width is determined by the number of cells with the la
 
 The maximum-width equation and its transformation are
 
-$
+$$
 C=\frac{Lr^S}{\sum_q r^{e_q}},\qquad
 \frac{L}{C}=\sum_q r^{e_q-S}
            =\sum_q r^{-(S-e_q)}.
-$
+$$
 
 The reversed differences $S-e_q$ are non-negative with minimum zero and maximum $S$. Their **negative** values form the exponent sequence passed to the same internal solver used for the minimum width. For $s=\log r$, $\sum_q\exp(-(S-e_q)s)$ strictly decreases when $S>0$, so a root is unique. The residual is negated to use the existing increasing-residual bisection. The logarithmic normalisation and finite-ratio bracketing are shared with the minimum-width path ([Section 3.6](#36-make_faces_with_min_width-declaration-and-contract)).
 
@@ -930,7 +930,7 @@ c_0=a(N_c-1), \qquad d_c=|c-c_0|, \qquad
 d_{\min}=\min_q d_q, \qquad e'_c=d_c-d_{\min}.
 $$
 
-This makes at least one exponent exactly zero, so the following scale is the actual minimum cell width supplied as `min_width`:
+This makes at least one exponent exactly zero, so the following scale is the minimum width in the exact-arithmetic model. The returned face coordinates and represented widths are rounded:
 
 $$
 w'_{\min}=L/\sum_q r^{e'_q}.
@@ -1294,7 +1294,7 @@ The previous revision states that these guarantees are essential because `FvMesh
 
 - **`GradingType`** selects the exponent rule ([Section 2.3](#23-exponent-patterns-and-spans)).
 - **`Domain1D`** supplies the endpoints and length.
-- **`FvMesh1D`** graded constructor calls `Make_Faces_With_Local_Ratio` and passes its `grading_ratio` argument **unchanged as `r`**. It does not perform total-ratio conversion. Its header comment describes the argument as the ratio between end-cell and start-cell widths, which does not match this behaviour.
+- **`FvMesh1D`** graded constructor calls `Make_Faces_With_Local_Ratio` and passes its `grading_ratio` argument **unchanged as `r`**. It does not perform total-ratio conversion. An earlier header comment described an end-to-start width ratio; the current comment identifies the local ratio.
 - A successful result is only a face vector; centres, volumes and areas are built by `FvMesh1D`.
 
 The complete handoff is therefore:

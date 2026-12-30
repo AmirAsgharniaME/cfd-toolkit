@@ -6,7 +6,8 @@
 namespace cfd::linear_algebra {
 
 // Stores an N x N tridiagonal system and its right-hand-side vector.
-// All four vectors use row indexing and have exactly size() entries.
+// The four vectors use row indexing and start with size() entries; mutable
+// vector access permits callers to change their lengths.
 class TridiagonalMatrix {
 public:
     explicit TridiagonalMatrix(std::size_t size);

@@ -73,11 +73,11 @@ The description is indexed rather than oriented: cells and faces are identified 
 
 The mesh provides face-to-cell addressing through `Owner(f)` and `Neighbour(f)`: for an internal face `f`, the owner is cell `f - 1` and the neighbour is cell `f`. Boundary faces have an owner and `Neighbour(f)` returns `std::nullopt`. The reverse relation `Cell_Faces(p)` returns `{p, p + 1}`; these indices are computed from the face and cell indices rather than stored in a connectivity table.
 
-In cell-based addressing, a loop over cells visits each internal face twice, once for each cell; independently computing the flux on each visit enters two contributions with opposite signs. In face-based addressing, a loop visits each face once. For an internal face it computes one flux and adds it to one cell balance and subtracts it from the other; a boundary face contributes to its owner according to the boundary condition. Evaluating each face once avoids disagreement between two separately computed values of the same flux. The owner and neighbour relation distinguishes the two cells in one dimension by their indices, and the same face loop structure applies to unstructured 2D and 3D meshes with dimension-independent connectivity. `FvMesh1D` provides the topology and geometry; the `Laplacian` assembly loops over internal faces using `Owner(f)` and `Neighbour(f)`, while boundary conditions are applied separately.
+In a cell loop, each internal face is encountered from both incident cells. Conservation requires the same integrated transfer to enter their outward balances with opposite signs; independently evaluating it twice does not by itself guarantee agreement. A face loop can compute the transfer once and add it to one cell balance and subtract it from the other; a boundary face contributes to its owner according to the boundary condition. The owner and neighbour relation distinguishes the two cells in this one-dimensional mesh, and the same face loop structure applies to unstructured 2D and 3D meshes with connectivity supplied by the mesh. `FvMesh1D` provides the topology and geometry; the `Laplacian` assembly loops over internal faces using `Owner(f)` and `Neighbour(f)`, while boundary conditions are applied separately.
 
 ## 1.4 Orientation and flux conservation
 
-An internal face has a directed area whose normal points from owner to neighbour. The face surface vector is the product of that unit direction and the face area. Reversing the perspective from owner to neighbour negates the surface vector.
+In this 1D mesh an internal face has a directed area whose normal points from owner to neighbour. The face surface vector is the product of that unit normal and the face area. Reversing the perspective from owner to neighbour negates the surface vector.
 
 This convention has a direct physical purpose. If the same diffusive flux is expressed once from the owner perspective and once from the neighbour perspective, the two contributions are exact negatives. What leaves one cell enters the other. The paired signs make that conservation identity explicit during matrix assembly and avoid evaluating a face flux twice with independently chosen orientations.
 
@@ -126,7 +126,7 @@ Copy and move construction preserve the mesh as a value while respecting the lif
 
 ## 2.1 Symbols and the valid mesh
 
-The approved [mesh indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) are cell $c$, face $f$, and counts $N_c$ and $N_f$. Some later material still uses the older cell-index and count notation and is pending migration. These are mesh indices, not necessarily global identifiers, degrees of freedom or matrix rows. In 1D the logical index $i$ equals $c$ under matching zero-based contiguous numbering. The [structured cell field indexing convention](../../CFD_Symbol_Registry.md#structured-cell-field-indexing) describes conditional higher-dimensional mappings. General face connectivity needs no structured coordinates.
+The approved [mesh indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) are cell $c$, face $f$, and counts $N_c$ and $N_f$. Historical quotations and literal C++ retain their original names. These are mesh indices, not necessarily global identifiers, degrees of freedom or matrix rows. In 1D the logical index $i$ equals $c$ under matching zero-based contiguous numbering. The [structured cell field indexing convention](../../CFD_Symbol_Registry.md#structured-cell-field-indexing) describes conditional higher-dimensional mappings. General face connectivity needs no structured coordinates.
 
 For this increasing-coordinate mesh, $O(f)=f-1$ and $N(f)=f$ on $1\le f<N_c$. Face $0$ belongs to cell $0$, face $N_c$ belongs to cell $N_c-1$, and neither has a neighbour. A single-cell mesh has two boundaries and no internal face. On an internal face the code checks $x_{N(f)}-x_{O(f)}>0$ and selects $+A_f$; it does not normalize that difference in `Sf()`. The boundary branches select $-A_f$ and $+A_f$. `e_ON()` separately divides the positive difference by itself. The [reference area](../../CFD_Symbol_Registry.md#face-orientation) satisfies $\mathbf S_f=A_f\mathbf n_f$, with opposite cell-outward signs on the two sides. In a non-orthogonal multidimensional mesh a centre displacement is not generally a face normal.
 
@@ -257,7 +257,7 @@ $$
 
 followed by the same geometry construction as the uniform path. [Grading1D.md](Grading1D.md) gives the complete exponent, weight and coordinate maps. The important interface fact is that `FvMesh1D` passes the argument named `grading_ratio` directly as $r$; it does not convert $R$ to $r$.
 
-The header describes `grading_ratio` as the “Ratio between end-cell and start-cell widths,” but the implementation does not convert $R$. To request $R$, a caller computes $r$ as in [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) and supplies it to the mesh constructor. Supplying $R$ directly would make the generated width ratio $R^S$ in exact arithmetic, with $S$ determined by the pattern and $N_c$.
+An earlier header comment described `grading_ratio` as the “Ratio between end-cell and start-cell widths”; the current comment identifies the local ratio. To request $R$, a caller computes $r$ as in [Section 2.4](Grading1D.md#24-ratio-conversion-as-a-partial-map) and supplies it to the mesh constructor. Supplying $R$ directly would make the generated width ratio $R^S$ in exact arithmetic, with $S$ determined by the pattern and $N_c$.
 
 ### 2.3.3 Uniform example
 
@@ -325,9 +325,9 @@ $$
 These maps encode the incidence diagram
 
 ```
-Cells:        [   cell 0   |   cell 1   |   cell 2   ]
-Faces:      x^{\mathrm{face}}_{0}  x^{\mathrm{face}}_{1}  x^{\mathrm{face}}_{2}  x^{\mathrm{face}}_{3}
-            boundary              internal              internal              boundary
+Faces:       0            1            2            3
+             |   cell 0   |   cell 1   |   cell 2   |
+Role:      boundary    internal     internal     boundary
 ```
 
 No geometric comparison is needed to determine ownership: index order defines it. The geometry is checked during construction so that this index order agrees with increasing coordinates.
@@ -417,7 +417,7 @@ $$
 e_{\mathrm{ON}}(f)=\frac{\Delta x_f}{|\Delta x_f|}=1.
 $$
 
-The implementation computes the ratio from the centre coordinates and rejects $\Delta x_f\le 0$ rather than hard-coding the result. This expresses the normal through the same ordering invariant used by the rest of the mesh.
+The implementation computes the ratio from the centre coordinates and rejects $\Delta x_f\le 0$ rather than hard-coding the result. This is the centre-line direction; it coincides with the internal geometric normal on this mesh. The [general distinction](../../CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer) does not require that coincidence.
 
 The signed face surface vector is
 
@@ -430,7 +430,7 @@ S_f=
 \end{cases}
 $$
 
-The face-0 normal points outward in the $-x$ direction; the face-$N_c$ normal points outward in the $+x$ direction; an internal normal points from owner to neighbour (see [Section 1.3](#13-numbering-ownership-and-neighbour-relationships)). With unit area, these values are $-1$, $+1$ and $+1$, respectively.
+The face-0 normal points outward in the $-x$ direction; the face-$N_c$ normal points outward in the $+x$ direction; an internal normal coincides with the owner-to-neighbour direction on this mesh (see [Section 1.3](#13-numbering-ownership-and-neighbour-relationships)). With unit area, the area components have numerical values $-1$, $+1$ and $+1$, respectively. They remain area components, not definitions of unit normals.
 
 The two perspective helpers are
 
@@ -440,13 +440,13 @@ S_f^{\mathrm{owner}}=S_f,
 S_f^{\mathrm{neighbour}}=-S_f.
 $$
 
-Thus an owner and neighbour flux formed with the same scalar flux density satisfy
+Thus owner and neighbour integrated transfers formed with the same coordinate flux-density component satisfy
 
 $$
 \text{flux}^{\mathrm{neighbour}}=-\text{flux}^{\mathrm{owner}}.
 $$
 
-This identity is automatic because the second surface vector is the negative of the first. It applies to internal faces in the physical flux balance. The implementation's perspective helpers also accept boundary faces because they delegate directly to the surface-vector query, even though the header comments describe their use in owner-neighbour balances.
+This identity follows from the opposite area components when the same flux density is used. It applies to internal faces in the physical balance; do not multiply an already signed transfer by either area again. The helpers also accept boundary faces, although no boundary neighbour exists.
 
 ## 2.9 Copy and move states
 
@@ -494,7 +494,7 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `face_coords_` | face locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c})$ ([Section 2.1](#21-symbols-and-the-valid-mesh)–2.2) | authoritative coordinate sequence |
 | `cell_center_coords_` | cell storage locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x^{\mathrm{cell}}_{0},\dots,x^{\mathrm{cell}}_{N_c-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | validated midpoint sequence |
 | `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(Δx_0,\dots,Δx_{N_c-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
-| `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_N)=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
+| `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_{N_c})=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
 | `FvMesh1D(domain, n_cells)` | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | uniform face map followed by V1–V7 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates faces to `make_uniform_faces()`, then builds geometry |
 | `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, grading_ratio)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces_With_Local_Ratio()` and passes `grading_ratio` unchanged as $r$ |
 | copy constructor | independent mesh value ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | componentwise copy of all four sequences ([Section 2.9](#29-copy-and-move-states)) | defaulted |
@@ -643,7 +643,7 @@ FvMesh1D::FvMesh1D(
 
 `grading_ratio` is passed unchanged as the fourth argument of `Make_Faces_With_Local_Ratio()`. In the notation of [Grading1D.md](Grading1D.md), that fourth argument is $r$. The constructor performs no total-ratio conversion.
 
-This creates a documented mismatch with the header parameter comment, which calls it the ratio between end-cell and start-cell widths. The implementation contract is authoritative: callers must pass $r$, or compute it from their intended $R$ first. The mismatch is also recorded in [Section 3.14](Grading1D.md#314-relationships-to-other-components).
+The parameter comment in the excerpt above is historical; the current header identifies the local ratio. Callers must pass $r$, or compute it from their intended $R$ first. See also [Section 3.14](Grading1D.md#314-relationships-to-other-components).
 
 The grading function checks $N_c$, vector size limit, factor, pattern and representability of the generated faces. Its exact checks and messages are documented in [Grading1D.md](Grading1D.md). The mesh constructor then applies V3–V7 again while constructing cell geometry.
 
@@ -1076,19 +1076,14 @@ The perspective helpers are
 ```cpp
 [[nodiscard]] double FvMesh1D::Sf_Owner(FaceId f) const
 {
-    // Owner cell perspective: flux leaving owner through face f is positive.
-    // This delegates to Sf(f), which returns the surface vector pointing
-    // from owner to neighbour (positive direction).
+    // Owner-outward area component; Sf also handles both boundaries.
     return Sf(f);
 }
 
 [[nodiscard]] double FvMesh1D::Sf_Neighbour(FaceId f) const
 {
-    // Neighbour cell perspective: flux entering neighbour from owner is negative.
-    // The surface vector points into the neighbour (from owner), so we negate
-    // to get the outward-facing convention for the neighbour cell.
-    //
-    // Conservation automatic: flux_out_owner = -flux_in_neighbour
+    // Negation gives the neighbour-outward area on an internal face.
+    // At a boundary this is only a negated value; no neighbour exists.
     return -Sf(f);
 }
 ```
@@ -1279,18 +1274,19 @@ The construction chain is:
    geometry.
 
 The graded constructor does not interpret `grading_ratio` as the total
-contrast $R$. It passes the argument unchanged as $r$. The caller must call
-`std::pow(R, 1.0 / S)` when starting from $R$ with positive exponent span $S$ ([Section 2.3](#23-construction-maps), [Section 3.5](#35-graded-construction)).
+contrast $R$. It passes the argument unchanged as $r$. For positive exponent
+span $S$, a caller starting from $R$ can compute $r=R^{1/S}$, subject to
+representability checks ([Section 2.3](#23-construction-maps), [Section 3.5](#35-graded-construction)).
 
 The mesh is a snapshot of the domain bounds. Changing the domain after
 construction does not update the mesh. Conversely, `FvMesh1D` owns its four
 vectors, so changing the original domain does not invalidate spans returned
 from the mesh.
 
-In the repository, `Field1D` stores a const `FvMesh1D` reference,
-`FvMatrix1D` stores a const mesh reference, and `BoundaryCondition1D` holds a
-const mesh reference. Those components use the mesh by reference and require
-the mesh object to outlive them. This is why assignment is forbidden and why
+In the repository, `Field1D` and `FvMatrix1D` store a const `FvMesh1D`
+reference and require the mesh object to outlive them. `BoundaryCondition1D`
+does not store a mesh reference; its assembly context obtains the mesh from
+the matrix for each application. This is why assignment is forbidden and why
 the move-area defect matters: moving the referenced mesh or calling
 `Face_Area()` on the destination can invalidate or break the geometry those
 consumers expect ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.9](#29-copy-and-move-states)).
@@ -1379,7 +1375,7 @@ double opposite = mesh.Sf_Neighbour(0);
 ```
 
 `e_ON()` explicitly rejects both boundaries. `Sf()` explicitly handles both
-boundaries, despite comments in the header that describe only internal use.
+boundaries, as described by the current header.
 `Sf_Owner()` and `Sf_Neighbour()` delegate to `Sf()` without a boundary check.
 
 *Best practice:* test `Neighbour(f)` before asking for an owner-to-neighbour
@@ -1393,7 +1389,7 @@ and do not call `Sf_Neighbour()` where no neighbour exists. See [Section 2.5](#2
 auto domain =
     geometry::Domain1D::From_Start_And_Length(1.0e16, 4.0);
 // The requested length is 4.0; use domain.Length() for the represented length.
-mesh::FvMesh1D mesh(domain, 10);
+mesh::FvMesh1D mesh(domain, 1);
 // Use mesh.Length() and mesh.Cell_Volumes() for what the mesh represents.
 ```
 
@@ -1743,7 +1739,7 @@ printing operation itself only displays the stored values.
 
 ### 3.20.6 Earlier usage example and output
 
-The earlier document used this example:
+The earlier document used this example. Its historical label “Unit normal (e_ON)” means the centre-line unit direction, which happens to equal the normal on this 1D mesh; it is not a general definition of a normal:
 
 ```cpp
 #include "cfd/geometry/domain/domain1d.hpp"
@@ -1849,6 +1845,9 @@ flux leaving the owner is the negative of flux entering the neighbour,
 owner/neighbour orientation supports extension to unstructured meshes, and
 matrix assembly obtains one face contribution for a cell pair. These are the
 reasons reflected in [Section 1.4](#14-orientation-and-flux-conservation) and [Section 2.5](#25-face-to-cell-topology)–[Section 2.8](#28-unit-direction-and-signed-surface-vectors).
+Here the opposite signs refer to the two **outward** balances; a positive
+transfer leaving the owner is also positive when described as entering the
+neighbour. The centre-line direction and face normal coincide for this 1D mesh.
 
 It also explained that `e_ON()` derives the direction from coordinates rather
 than hard-coding a sign, so the same geometric relation can be extended to
@@ -1868,6 +1867,16 @@ provenance. They may show former declarations, validation text, or
 explanations that have since been corrected; the active sections above and
 the current source define present behaviour. Each label names the earlier
 section in which the block appeared.
+
+In those historical blocks, `n` denotes the cell count $N_c$ and source
+parameter `p` denotes the cell $c$, not pressure. In blocks 10–11, face 2
+is internal between cells 1 and 2; the end boundary is face 3. For positive
+conductivity, the physical heat flux is $-k\,dT/dx$: the owner-outward
+transfer at face 1 is $-k(100/d_{ON})A_f$, so it enters cell 0 and leaves
+cell 1. The earlier positive sign in block 11 describes a gradient, not
+the physical heat transfer. Blocks 8 and 16–19 likewise omit the minus sign
+in the physical diffusive flux; the negative of the owner-outward transfer
+is the neighbour-outward transfer, not a second reversal of the field.
 
 The earlier revision also recorded this rationale for `std::midpoint()`:
 
@@ -2229,6 +2238,8 @@ d_ON(f) = Distance_Owner_face(f) + Distance_Neighbour_face(f)
 
 **Earlier block 35 — “Why These Three Metrics?”.**
 
+The historical wording below calls a centre-line derivative the gradient. It gives only a directional derivative in general; see the [registry](../../CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer). The following two historical flux expressions are flux densities for this 1D model; multiply by the cross-sectional area for integrated transfer.
+
 ```
 Gradient at face f ≈ (Φ_neighbour - Φ_owner) / d_ON(f)
 ```
@@ -2357,9 +2368,8 @@ class Solver {
 
 Key takeaways:
 
-1. The graded constructor takes $r$. Call
-   `std::pow(R, 1.0 / S)` with positive exponent span $S$ when the input is a requested total
-   contrast $R$.
+1. The graded constructor takes $r$. The total-ratio generator derives $r$
+   from $R$ and the exponent span, including its zero-span validation.
 2. Face coordinates are the authoritative stored geometry; centres, volumes
    and areas are constructed from them and checked for strict ordering.
 3. Use checked indexed queries when an invalid index must throw. Spans are
@@ -2367,8 +2377,8 @@ Key takeaways:
 4. Do not rely on `Sf()` to reject boundaries or on `Sf_Neighbour()` to be
    meaningful where no neighbour exists.
 5. Until the move constructor is corrected, moving a mesh leaves its
-   destination without face areas. Keep the mesh alive while fields, matrices,
-   boundary conditions or spans refer to it.
+   destination without face areas. Keep the mesh alive while fields, matrices
+   or spans refer to it; boundary assembly uses the matrix's mesh.
 
 This completes the one-dimensional pipeline from the domain interval through
 the grading type and face generator to the finite-volume mesh and its

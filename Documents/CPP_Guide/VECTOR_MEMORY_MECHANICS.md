@@ -64,7 +64,7 @@ Stack Memory (24 bytes)                Heap Memory (Contiguous Storage)
 - **Contraction:** If `count < size()`, destructs elements past `count`. Memory capacity is **not** released back to the OS.
 - **Correct Pattern:**
   ```cpp
-  // Mesh face coordinates: 1D mesh with N cells has (N + 1) faces
+  // Mesh face coordinates: a 1D mesh with N_c cells has N_c + 1 faces
   std::vector<double> face_coords;
   face_coords.resize(n_cells + 1UL); // Immediately creates (n_cells + 1) zeroes
 
@@ -83,11 +83,12 @@ Stack Memory (24 bytes)                Heap Memory (Contiguous Storage)
   ```cpp
   // Extracting boundary cell indices (unknown count upfront, upper bounded by total cells)
   std::vector<CellId> inlet_cells;
-  inlet_cells.reserve(mesh.n_boundary_cells()); // Allocates memory chunk, size is still 0
+  inlet_cells.reserve(mesh.N_Cells()); // Upper bound; size is still 0
 
-  for (CellId p = 0; p < mesh.n_cells(); ++p) {
-      if (mesh.is_inlet(p)) {
-          inlet_cells.push_back(p); // No reallocation occurs; fills pre-allocated slots
+  // is_inlet_cell is an illustrative predicate supplied by the application.
+  for (CellId c = 0; c < mesh.N_Cells(); ++c) {
+      if (is_inlet_cell(c)) {
+          inlet_cells.push_back(c); // No reallocation occurs within the bound
       }
   }
   ```
@@ -142,8 +143,8 @@ Old buffer deallocated! Any pointers/iterators to old buffer are now INVALID.
 std::vector<double> cell_volumes;
 cell_volumes.resize(1000); // 1,000 zeros created! size = 1000, cap = 1000
 
-for (CellId p = 0; p < 1000; ++p) {
-    cell_volumes.push_back(compute_volume(p)); // Appends AFTER index 999!
+for (CellId c = 0; c < 1000; ++c) {
+    cell_volumes.push_back(compute_volume(c)); // Appends AFTER index 999!
 }
 // RESULT:
 // size() is now 2000!
@@ -155,15 +156,15 @@ for (CellId p = 0; p < 1000; ++p) {
 ```cpp
 // CORRECT APPROACH A (Direct indexing):
 std::vector<double> cell_volumes(n_cells); // Or .resize(n_cells)
-for (CellId p = 0; p < n_cells; ++p) {
-    cell_volumes[p] = compute_volume(p);
+for (CellId c = 0; c < n_cells; ++c) {
+    cell_volumes[c] = compute_volume(c);
 }
 
 // CORRECT APPROACH B (Reserve & Append):
 std::vector<double> cell_volumes;
 cell_volumes.reserve(n_cells);
-for (CellId p = 0; p < n_cells; ++p) {
-    cell_volumes.push_back(compute_volume(p));
+for (CellId c = 0; c < n_cells; ++c) {
+    cell_volumes.push_back(compute_volume(c));
 }
 ```
 

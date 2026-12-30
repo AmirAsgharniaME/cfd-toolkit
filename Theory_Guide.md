@@ -2,7 +2,7 @@
 
 ## Introduction
 
-**CFD Toolkit** is a modular, C++-based finite-volume framework designed to solve transport problems in one, two, and three dimensions. The framework employs structured meshes—both uniform and non-uniform with configurable grading strategies—on a colocated grid where primary solution variables are stored at cell centers. Equation assembly follows a face-based approach, where each internal-face contribution is explicitly assembled into both the Owner and Neighbor cell equations, following conventions similar to OpenFOAM.
+**CFD Toolkit** is a modular C++ finite-volume project. Its implemented numerical path assembles steady 1D diffusion on uniform or graded meshes with cell-centred unknowns. Each internal-face diffusion contribution is assembled into both owner and neighbour equations. Higher-dimensional transport and meshes discussed here are background or future work.
 
 This guide explains the mathematical foundations, design conventions, and discretization choices underlying CFD Toolkit, connecting governing equations to their numerical representation and implementation. The toolkit is built as a collection of independent, modular C++ classes—from domain specification and mesh generation through equation discretization—allowing each component to be used standalone or composed into larger applications.
 
@@ -283,10 +283,10 @@ Each term in Eq. (16) has a physical meaning:
 
 - $\frac{\partial(\rho\phi)}{\partial t}$: **Transient accumulation**—the rate of increase of $\rho\phi$ at a fixed point.
 - $\nabla\cdot(\rho\phi\mathbf{u})$: **Advective (convective) transport**—net outward flux of $\rho\phi$ carried by the flowing fluid.
-- $\nabla\cdot(\Gamma_\phi\nabla\phi)$: **Diffusive transport**—net inward flux due to diffusion down the concentration gradient. (The double divergence can be expanded as $\nabla\cdot(\Gamma_\phi\nabla\phi) = \Gamma_\phi\nabla^2\phi + \nabla\Gamma_\phi\cdot\nabla\phi$ if the coefficient is spatially varying.)
+- $\nabla\cdot(\Gamma_\phi\nabla\phi)$: **Diffusive transport**—the negative divergence of the physical diffusive flux. It can be expanded as $\nabla\cdot(\Gamma_\phi\nabla\phi) = \Gamma_\phi\nabla^2\phi + \nabla\Gamma_\phi\cdot\nabla\phi$ for a differentiable spatially varying coefficient.
 - $S_\phi$: **Volumetric source or sink**—creation or destruction of the quantity per unit volume per unit time.
 
-The minus sign that appeared in the diffusive flux, Eq. (15), is now *incorporated* into the divergence operator: $\nabla\cdot(-\Gamma_\phi\nabla\phi)$ becomes a positive contribution to the right-hand side, representing a net influx where the gradient is positive.
+Moving the divergence of the diffusive flux to the right-hand side gives $\nabla\cdot(\Gamma_\phi\nabla\phi)$. Its sign depends on the divergence of the flux, not merely on the sign of a gradient component.
 
 ### 4.4 Units and coefficient interpretation
 
@@ -299,7 +299,7 @@ Using $Q$ to denote the unit dimension of the transported quantity, the units of
 
 The units of $\Gamma_\phi$ depend on the definition of $\phi$:
 
-- **For heat conduction** (with $\phi = T$, temperature): $\Gamma_\phi = k/\rho c_p$, where $k$ is thermal conductivity, $c_p$ is specific heat. Units: $\mathrm{m}^2/\mathrm{s}$.
+- **For heat conduction** with constant $c_p$ and $\phi=T$, dividing the energy equation by $c_p$ gives $\Gamma_\phi=k/c_p$ in this density-weighted equation. Thermal diffusivity $k/(\rho c_p)$ instead appears in the temperature equation after division by $\rho c_p$ when that operation is valid.
 - **For species transport** (with $\phi$ = mass fraction): $\Gamma_\phi = \rho D$, where $D$ is mass diffusivity. Units: $\mathrm{kg}/(\mathrm{m}\,\mathrm{s})$.
 - **For momentum** (with $\phi = u_i$, a velocity component): $\Gamma_\phi = \mu + \mu_t$, where $\mu$ is dynamic viscosity and $\mu_t$ is eddy viscosity. Units: $\mathrm{kg}/(\mathrm{m}\,\mathrm{s})$.
 
@@ -326,7 +326,7 @@ Notice: we have deliberately kept $\mathbf{j}_\phi$ in its general form (not yet
 
 ## 5.2 Applying the divergence theorem
 
-The divergence theorem (Section 2) allows us to convert volume integrals of divergences into surface integrals of fluxes. For the first divergence term (accumulation):
+For a fixed control volume, the time derivative can be moved outside the accumulation integral:
 
 $$
 \int_{\Omega_c}\frac{\partial(\rho\phi)}{\partial t}\,\mathrm{d}V = \frac{\mathrm{d}}{\mathrm{d}t}\int_{\Omega_c}\rho\phi\,\mathrm{d}V  \qquad \text{(assuming smooth fields)}
@@ -408,7 +408,7 @@ To apply FVM, we partition the domain into $N_c$ non-overlapping control volumes
 For a one-dimensional mesh, imagine dividing a line segment into $N_c$ cells. For a three-dimensional mesh, we partition the volume into hexahedra (or tetrahedra, prisms, pyramids, etc.). Each cell $c$ has:
 
 - A cell center (the location where $\phi_c$ is stored)
-- A set of **faces**: the geometric boundaries it shares with neighboring cells
+- A set of **faces**: its geometric boundary, including internal faces shared with neighbouring cells and physical boundary faces
 - Cell neighbors $\mathcal N(c)$: cells that share a face with cell $c$
 
 For each face $f$ shared between owner $O(f)$ and neighbour $N(f)$:
@@ -424,17 +424,17 @@ Equation (18) holds for any cell region $\Omega_c$. Applying it to a mesh cell g
 
 1. **Approximate the volume integral of accumulation**: Replace $\frac{\mathrm{d}}{\mathrm{d}t}\int_{\Omega_c}\rho\phi\,\mathrm{d}V$ with an expression involving the time derivative of $\phi_c$ and cell volume.
 
-2. **Approximate the surface integrals over cell faces**: The integral $\oint_{\partial\Omega_c}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$ is a sum over the cell's faces. On each face, the integrand is approximated as a function of $\phi$ at that face and cell volumes on either side.
+2. **Approximate the surface integrals over cell faces**: The integral $\oint_{\partial\Omega_c}\rho\phi\mathbf{u}\cdot\mathbf{n}\,\mathrm{d}A$ is a sum over the cell's faces. A numerical treatment supplies the face value and transfer using the available incident-cell data; physical boundaries use their boundary treatment and have no internal neighbour.
 
 3. **Approximate the source integral**: Replace $\int_{\Omega_c}S_\phi\,\mathrm{d}V$ with an approximation based on $S_\phi$ evaluated at the cell center.
 
 Carrying out these approximations yields a system of **ordinary differential equations (ODEs)** in time:
 
 $$
-V_c \frac{\mathrm{d}}{\mathrm{d}t}(\rho\phi)_c + \sum_{f\in\mathcal F(c)} \left[\text{Advective flux} + \text{Diffusive flux}\right] = \text{Source}
+V_c \frac{\mathrm{d}}{\mathrm{d}t}(\rho\phi)_c + \sum_{f\in\mathcal F(c)} \left[\text{outward advective transfer} + \text{outward diffusive transfer}\right] = \text{integrated source}
 $$
 
-where the sum is over all faces bounding cell $c$. This ODE can then be integrated forward in time using standard time-stepping schemes (Euler, Runge-Kutta, implicit methods, etc.).
+where each transfer is integrated over its face and the sum is over all faces bounding cell $c$. This ODE can then be integrated forward in time using standard time-stepping schemes (Euler, Runge-Kutta, implicit methods, etc.).
 
 ## 6.4 Why we keep $\mathbf{j}_\phi$ general during discretization
 
@@ -459,7 +459,7 @@ Before discretization, the computational domain specifies the region on which th
 ### 7.1.1 One-Dimensional Domain
 
 > **C++ Implementation References**
->   - `Domain1D Class` — [Domain1D.md](FVM1D/Domain1D/Domain1D.md) · [domain1d.hpp](../include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](../src/geometry/domain/domain1d.cpp)
+>   - `Domain1D Class` — [Domain1D.md](Documents/FVM1D/Domain1D/Domain1D.md) · [domain1d.hpp](include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](src/geometry/domain/domain1d.cpp)
 
 In one dimension, the domain is specified by a single closed coordinate interval:
 
@@ -488,7 +488,7 @@ The endpoints have dimensions of length, and their geometric separation is $x_1-
 ### 7.1.2 Two-Dimensional Domain
 
 > **C++ Implementation References**
->   - `Domain2D Class` — [domain2d.hpp](../include/cfd/geometry/domain/domain2d.hpp) · [domain2d.cpp](../src/geometry/domain/domain2d.cpp)
+>   - `Domain2D Class` — [domain2d.hpp](include/cfd/geometry/domain/domain2d.hpp) · [domain2d.cpp](src/geometry/domain/domain2d.cpp)
 
 In two dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -507,7 +507,7 @@ The two-dimensional domain is constructed from independent one-dimensional domai
 ### 7.1.3 Three-Dimensional Domain
 
 > **C++ Implementation References**
->   - `Domain3D Class` — [domain3d.hpp](../include/cfd/geometry/domain/domain3d.hpp) · [domain3d.cpp](../src/geometry/domain/domain3d.cpp)
+>   - `Domain3D Class` — [domain3d.hpp](include/cfd/geometry/domain/domain3d.hpp) · [domain3d.cpp](src/geometry/domain/domain3d.cpp)
 
 In three dimensions, the domain is a Cartesian product of closed coordinate intervals:
 
@@ -539,16 +539,16 @@ where $\operatorname{fl}$ denotes the floating-point result of the enclosed oper
 
 For each axis, both endpoints and their floating-point difference must be finite, and the upper endpoint must be strictly greater than the lower endpoint. A requested length must also be finite and strictly positive. These conditions reject reversed bounds, non-finite endpoints or extents, and intervals that collapse when the computed endpoint rounds back to the starting coordinate. Such collapse can occur when the starting coordinate magnitude is much larger than the requested length ($|x_0| \gg L_{\mathrm{req}}$), causing the addition to lose precision and produce an endpoint indistinguishable from the start in floating-point representation.
 
-**Example:** Suppose $x_0 = 10^{10}$ and $L_{\mathrm{req}} = 1.0$ (a very small length relative to the starting coordinate magnitude). In IEEE 754 double precision, the representable spacing near $10^{10}$ is approximately $2^{-43} \times 10^{10} \approx 1.14$. Therefore:
+**Example:** Suppose $x_0 = 10^{16}$ and $L_{\mathrm{req}} = 1.0$. In IEEE 754 double precision, the spacing near $10^{16}$ is $2$, so rounding to nearest-even gives:
 
 $$
-x_1 = \operatorname{fl}(10^{10} + 1.0) = 10^{10},
+x_1 = \operatorname{fl}(10^{16} + 1.0) = 10^{16},
 $$
 
 because the increment of $1.0$ is smaller than the spacing between representable values at that magnitude. The represented extent is then
 
 $$
-L_{\mathrm{rep}} = \operatorname{fl}(10^{10} - 10^{10}) = 0,
+L_{\mathrm{rep}} = \operatorname{fl}(10^{16} - 10^{16}) = 0,
 $$
 
 which violates the constraint $L_{\mathrm{rep}} > 0$. The domain construction is therefore rejected with a validation error. This behavior protects downstream mesh generation from collapsing intervals that would produce zero-width cells or division by zero.
@@ -600,27 +600,25 @@ The **computational mesh** is the discrete representation of the continuous doma
 
 A finite-volume mesh achieves three essential functions:
 
-1. **Partitioning**: Divides the domain into $N_c$ non-overlapping cells $\Omega_c$, $c = 0, 1, \ldots, N_c-1$
+1. **Partitioning**: Divides the domain into $N_c$ cells $\Omega_c$, $c = 0, 1, \ldots, N_c-1$, whose interiors do not overlap
 2. **Geometric storage**: Precomputes and stores cell centers, volumes, face positions, and areas
 3. **Topological connectivity**: Encodes which cells are neighbors, which faces are boundaries, and the direction conventions for flux computation
 
 ### 8.1.2 Cell-Centered Storage
 
-Field variables (temperature $T$, concentration $C_{\mathrm{conc}}$, velocity $\mathbf{u}$) are stored at **cell centers** $\mathbf{x}_c$, the representative point within each control volume $\Omega_c$:
+Cell-centred storage associates field variables with cells and their representative centres $\mathbf{x}_c$. Depending on the model, a stored value may represent a centre sample or a cell average, for example:
 
 $$
-\phi_c \approx \frac{1}{V_c} \int_{\Omega_c} \phi(\mathbf{x}) \, dV
+\bar\phi_c = \frac{1}{V_c} \int_{\Omega_c} \phi(\mathbf{x}) \, dV
 $$
 
 This **cell-centered** approach is natural for the integral form of the transport equation, where conservation is enforced on each cell individually.
 
 ### 8.1.3 Face-Based Flux Computation
 
-Fluxes are computed on **faces**—the geometric surfaces separating adjacent cells. The key efficiency principle is:
+Face transfers express the exchange between cells through their shared faces. One possible assembly loop computes each internal transfer once:
 
-> **Flux is computed once per face, not twice per cell pair.**
-
-In a **cell-based** loop, each internal face would be visited twice (once from each neighbor), doubling the cost and risking sign inconsistencies. In the **face-based** loop:
+Using an owner-outward signed integrated transfer:
 
 ```
 for each internal face f:
@@ -633,11 +631,11 @@ for each boundary face f:
     add flux to boundary-adjacent cell
 ```
 
-This design guarantees **conservation by construction**: flux out of one cell equals flux into its neighbor, with opposite sign.
+The shared transfer has opposite signs in the two outward balances. A cell loop over incident faces is also valid when it uses the same consistently oriented transfer.
 
 ### 8.1.4 Mesh Properties
 
-The toolkit constructs **structured meshes** in one, two, and three dimensions:
+The implemented mesh is 1D. Structured meshes in higher dimensions are background examples, not implemented mesh classes:
 
 - **1D**: Line segments; $N_c$ cells bounded by $N_c+1$ faces
 - **2D**: Rectangles; cells arranged in a 2D grid; Cartesian tensor-product of 1D meshes
@@ -696,7 +694,7 @@ Domain: [x₀, x₁]
 
 Faces:     f=0        f=1        f=2        f=3              f=N_c
            |          |          |          |                |
-           x₀         x_1        x_2        x_3              x₁
+         x^face_0   x^face_1   x^face_2   x^face_3       x^face_N_c
            
 Cells:        [  c=0  |  c=1   |   c=2   | ··· |  c=N_c-1  ]
 ```
@@ -713,7 +711,7 @@ Cells:        [  c=0  |  c=1   |   c=2   | ··· |  c=N_c-1  ]
 
 For each cell $c$:
 
-**Cell center** (geometric midpoint):
+**Cell center** (geometric midpoint in exact arithmetic):
 $$
 x_c = \frac{x^{\mathrm{face}}_c + x^{\mathrm{face}}_{c+1}}{2}
 $$
@@ -736,7 +734,7 @@ A one-dimensional mesh can be constructed using two primary strategies:
 
 #### Strategy 1: Uniform Mesh
 
-All cells have equal width:
+In exact arithmetic all cells have equal width; represented widths can differ by rounding:
 
 $$
 \Delta x_c = \frac{L}{N_c} \quad \text{for all } c
@@ -796,7 +794,7 @@ A **uniform mesh** is inefficient: it over-resolves the far-field while under-re
 
 #### Geometric Progression: Constant Ratio
 
-A **graded mesh** follows a geometric progression, where consecutive cell widths differ by a constant factor $r$:
+A **Forward-graded mesh** follows a geometric progression, where consecutive cell widths differ by a constant factor $r$:
 
 $$
 \Delta x_c = r \cdot \Delta x_{c-1} \quad (1\le c<N_c), \qquad \Delta x_c = r^c \Delta x_0
@@ -804,7 +802,7 @@ $$
 
 **Parameters:**
 - $\Delta x_0$: initial cell width (smallest or largest, depending on direction)
-- $r$: **per-cell growth factor** (or ratio between consecutive cells)
+- $r$: growth factor per exponent step; for Forward grading it is also the ratio between consecutive cells
 - $N_c$: total number of cells
 
 **Total expansion ratio** $R$:
@@ -856,7 +854,7 @@ The toolkit provides five grading patterns, each tailored to specific physics:
 - Cells start small, grow toward the right
 - Use: boundary layer at inlet ($x = x_0$), or any left-boundary phenomenon
 
-**3. Backward** ($r < 1$, monotonic decrease)
+**3. Backward** ($r > 1$, exponents decrease toward the end)
 ```
 |------|----|----|--|  (coarse → fine, left-to-right)
 ```
@@ -873,7 +871,7 @@ The toolkit provides five grading patterns, each tailored to specific physics:
 
 **5. Center** (symmetric, Λ-shaped)
 ```
-|-----|---|--|-|---|  (coarse at x₀ and x₁, fine at center)
+|-----|---|--|---|-----|  (coarse at x₀ and x₁, fine at center)
 ```
 - Coarse at boundaries, refined in the middle
 - Symmetric about the domain midpoint
@@ -904,7 +902,7 @@ Once face coordinates are known, all other mesh properties (cell centers, volume
 ```
 Input: domain [x₀, x₁], N_c cells, grading type, ratio R
   ↓
-Step 1: Convert total ratio R → per-cell growth factor r
+Step 1: Convert total ratio R → per-exponent-step factor r
   ↓
 Step 2: Generate normalized face coordinates ξ ∈ [0, 1]
   (geometric progression or weighted pattern)
@@ -914,7 +912,7 @@ Step 3: Map normalized ξ_f to physical coordinates x_f = x₀ + ξ_f(x₁ - x�
 Output: face coordinates [x_0, x_1, ..., x_N_c]
 ```
 
-This workflow is implemented in the `Grading1D` class (Section 8.1.4).
+This illustrates `grading::Make_Faces_With_Total_Ratio`; the graded mesh constructor instead accepts the local factor directly (Section 8.1.4).
 
 ---
 
@@ -926,19 +924,19 @@ The choice of geometric progression is not arbitrary. It arises naturally from t
 
 **1. Preserves aspect ratio for anisotropic meshes:**
 
-In multi-dimensional problems, boundary layers have thickness $\delta$ but extent $\ell_\parallel \gg \delta$ in the parallel direction. To maintain mesh quality (cells nearly cubic rather than thin slivers), the refinement in the wall-normal direction must follow a smooth, gradual progression. Geometric progression achieves this.
+In multi-dimensional problems, boundary layers have thickness $\delta$ but extent $\ell_\parallel \gg \delta$ in the parallel direction. A gradual wall-normal progression can transition from fine near-wall cells to coarser cells; it does not by itself guarantee a particular cell aspect ratio.
 
 **2. Minimizes interpolation error:**
 
-When reconstructing gradients at cell faces, truncation error depends on the variation in cell spacing. Smooth, monotonic variations minimize this error. Geometric progression is the smoothest monotonic variation.
+When reconstructing gradients at cell faces, truncation error depends on the variation in cell spacing. A gradual progression can help control abrupt changes, but the error depends on the scheme and solution.
 
 **3. Relates to physical boundary layers:**
 
-The thickness of a viscous boundary layer grows as $\delta \propto \sqrt{\nu x}$. A geometric mesh with appropriate ratio $R$ approximates this growth.
+For a familiar flat-plate boundary-layer scaling, $\delta$ grows proportionally to $\sqrt{\nu x/U}$ for free-stream speed $U$. Grading can concentrate cells near the wall; the appropriate distribution depends on the problem.
 
-#### Conversion: Total Ratio $R$ → Per-Cell Factor $r$
+#### Conversion: Total Ratio $R$ → Per-Exponent-Step Factor $r$
 
-Users specify the **total ratio** $R$ (intuitive: "I want the coarsest cell 100× wider than the finest"). The toolkit converts this to per-cell ratio $r$ using:
+`Make_Faces_With_Total_Ratio` converts a requested largest-to-smallest ratio $R$ to a per-exponent-step factor $r$. The graded mesh constructor instead takes $r$ directly. For example:
 
 For **Forward** grading (monotonic increase from $c=0$ to $c=N_c-1$), when $N_c>1$:
 
@@ -946,7 +944,7 @@ $$
 r = R^{1/(N_c-1)}
 $$
 
-For **BothEnds** and **Center**, the exponent span is shorter. See [Section 2.4](FVM1D/Mesh1D/Grading1D.md#24-ratio-conversion-as-a-partial-map) for details.
+For **BothEnds** and **Center**, the exponent span is shorter. See [Section 2.4](Documents/FVM1D/Mesh1D/Grading1D.md#24-ratio-conversion-as-a-partial-map) for details.
 
 **Key insight:** For a nonzero exponent span, the conversion specifies the largest-to-smallest width ratio independently of the cell count $N_c$.
 
@@ -954,7 +952,7 @@ For **BothEnds** and **Center**, the exponent span is shorter. See [Section 2.4]
 
 The mesh generation process creates **normalized** face positions $\xi_f \in [0, 1]$, where $\xi_0 = 0$ and $\xi_{N_c} = 1$.
 
-For **Forward** grading:
+For **Forward** grading with $r\ne1$, in exact arithmetic:
 
 $$
 \xi_f = \sum_{c=0}^{f-1} \frac{\Delta x_c}{L} = \sum_{c=0}^{f-1} r^c (1-r)/(1-r^{N_c})
@@ -975,12 +973,12 @@ $$
 #### Numerical Stability Considerations
 
 Computing geometric progressions involves:
-- Powers of $r$ (can overflow for large $N_c$ and $r > 1$, or underflow for $r < 1$)
+- Unscaled powers of $r$ can overflow for large $N_c$ and $r > 1$; normalized weights can underflow.
 - Geometric series sums (susceptible to cancellation error when $r \approx 1$)
 
-The grading functions use normalized weights and validate the resulting geometry; see [Section 3.9](FVM1D/Mesh1D/Grading1D.md#39-make_faces-weights-coordinates-validation).
+The grading functions use normalized weights and validate the resulting geometry; see [Section 3.9](Documents/FVM1D/Mesh1D/Grading1D.md#39-make_faces-weights-coordinates-validation).
 
-(See [grading1d.hpp](../include/cfd/mesh/mesh1d/grading1d.hpp) and [grading1d.cpp](../src/mesh/mesh1d/grading1d.cpp) for implementation details.)
+(See [grading1d.hpp](include/cfd/mesh/mesh1d/grading1d.hpp) and [grading1d.cpp](src/mesh/mesh1d/grading1d.cpp) for implementation details.)
 
 ---
 
@@ -995,7 +993,7 @@ The `FvMesh1D` class provides two constructors:
 FvMesh1D(const Domain1D& domain, std::size_t n_cells);
 ```
 
-All cells have equal width $\Delta x = L / N$.
+In exact arithmetic all cells have equal width $\Delta x = L / N_c$; represented coordinates and widths are rounded.
 
 **Constructor 2: Graded mesh**
 ```cpp
@@ -1003,30 +1001,30 @@ FvMesh1D(const Domain1D& domain, std::size_t n_cells,
          GradingType type, double grading_ratio);
 ```
 
-`type` selects the refinement pattern; `grading_ratio` supplies the per-step factor $r$. See [Section 2.3.2](FVM1D/Mesh1D/Mesh1D.md#232-graded-construction).
+`type` selects the refinement pattern; `grading_ratio` supplies the per-step factor $r$. See [Section 2.3.2](Documents/FVM1D/Mesh1D/Mesh1D.md#232-graded-construction).
 
 #### Internal Workflow
 
 Upon construction, the mesh performs:
 
 1. **Face coordinate generation**
-   - If uniform: $x_f = x_0 + f \cdot L / N$
+   - If uniform: $x^{\mathrm{face}}_f = x_0 + f L / N_c$ in exact arithmetic
    - If graded: Call `grading::Make_Faces_With_Local_Ratio()` to generate face coordinates using the specified pattern
 
 2. **Cell geometry computation**
-   - Cell centers: $x^c_p = (x_p + x_{p+1}) / 2$
-   - Cell volumes: $V_p = x_{p+1} - x_p$
+   - Cell centres: $x^{\mathrm{cell}}_c = (x^{\mathrm{face}}_c + x^{\mathrm{face}}_{c+1}) / 2$ in exact arithmetic
+   - Cell volumes: $V_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_c$
 
 3. **Face property computation**
    - Face areas: $A_f = 1.0$ (unit cross-section in 1D)
 
 4. **Topological setup**
    - For each internal face $f$: owner = $f-1$, neighbor = $f$
-   - Mark boundary faces: $f = 0$ and $f = N$
+   - Boundary faces are $f = 0$ and $f = N_c$; the neighbour is absent
 
 5. **Storage allocation**
    - Parallel arrays: `face_coords`, `cell_centers`, `cell_volumes`, `face_areas`
-   - Topological maps: ownership, boundary flags
+   - Ownership and boundary status are derived from the 1D numbering; no boundary flags are stored
 
 #### Immutability and Snapshot Design
 
@@ -1042,19 +1040,18 @@ This design eliminates bugs from partially-updated states and allows independent
 **Size queries:**
 ```cpp
 std::size_t N_Cells() const;              // Number of cells
-std::size_t N_Internal_Faces() const;    // = N - 1
-std::size_t N_Boundary_Faces() const;    // = 2 (always in 1D)
+std::size_t N_Faces() const;              // N_c + 1 for a valid mesh
 ```
 
 **Coordinate queries:**
 ```cpp
 double Face_Coord(std::size_t f) const;           // x_f
-double Cell_Center_Coord(std::size_t p) const;   // x^c_p
+double Cell_Center_Coord(std::size_t p) const;   // x^cell_c; p is the API parameter
 ```
 
 **Geometric queries:**
 ```cpp
-double Cell_Volume(std::size_t p) const;    // V_p = Δx_p
+double Cell_Volume(std::size_t p) const;    // V_c = Δx_c; p is the API parameter
 double Face_Area(std::size_t f) const;      // A_f = 1.0
 ```
 
@@ -1062,15 +1059,13 @@ double Face_Area(std::size_t f) const;      // A_f = 1.0
 ```cpp
 std::size_t Owner(std::size_t f) const;                        // Owner cell
 std::optional<std::size_t> Neighbour(std::size_t f) const;   // Neighbor (if internal)
-bool Is_Boundary_Face(std::size_t f) const;
-bool Is_Internal_Face(std::size_t f) const;
 ```
 
 **Distance and orientation:**
 ```cpp
 double d_ON(std::size_t f) const;              // Distance owner → neighbor centers
-double Distance_Owner_to_Face(std::size_t f) const;
-double Distance_Neighbor_to_Face(std::size_t f) const;
+double Distance_Owner_face(std::size_t f) const;
+double Distance_Neighbour_face(std::size_t f) const;
 ```
 
 ---
@@ -1079,9 +1074,9 @@ double Distance_Neighbor_to_Face(std::size_t f) const;
 
 **[To be developed in a future revision]**
 
-The 2D mesh will extend the 1D structure to rectangular cells in the $x$-$y$ plane. It is constructed as a **tensor product** of two independent 1D meshes (one for $x$, one for $y$), allowing independent grading specifications in each direction. Key additions:
+An illustrative structured 2D mesh could use a tensor product of two 1D subdivisions in the $x$-$y$ plane, with independent grading in each direction. No 2D mesh is implemented here. Such a design would need:
 
-- Two-cell ownership/neighbor relationships (cell $(i, j)$ has up to 4 neighbors)
+- Face connectivity: each internal face has an owner and neighbour, while a physical boundary face has only an owner; a rectangular cell has four incident faces
 - Face orientation in 2D (normal vector $\mathbf{n}$ varies by face type)
 - Mesh quality metrics (aspect ratio, skewness)
 
@@ -1091,9 +1086,9 @@ The 2D mesh will extend the 1D structure to rectangular cells in the $x$-$y$ pla
 
 **[To be developed in a future revision]**
 
-The 3D mesh extends to rectangular boxes in $x$-$y$-$z$. Constructed as a tensor product of three 1D meshes. Key additions:
+An illustrative structured 3D mesh could use a tensor product of three 1D subdivisions. No 3D mesh is implemented here. Such a design would need:
 
-- Three-cell ownership (cell $(i,j,k)$ has up to 6 neighbors)
+- Face connectivity: each internal face has an owner and neighbour, while a physical boundary face has only an owner; a rectangular cell has six incident faces
 - Face classification (x-faces, y-faces, z-faces)
 - Volume-averaged properties and face interpolation in 3D
 
@@ -1104,11 +1099,11 @@ The 3D mesh extends to rectangular boxes in $x$-$y$-$z$. Constructed as a tensor
 ### Key Concepts (1D)
 
 1. **Domain discretization**: Partitioning $[x_0, x_1]$ into $N_c$ cells bounded by $N_c+1$ faces
-2. **Face-based flux computation**: One computation per face; conservation automatic
-3. **Cell-centered storage**: Field values at cell centers; integral averages represented pointwise
-4. **Geometric progression**: Smooth, monotonic cell-width variation via constant per-cell ratio $r$
+2. **Face-based flux computation**: One integrated internal-face transfer enters its two cell balances with opposite signs
+3. **Cell-centered storage**: Field values may represent cell averages or centre values, depending on the application
+4. **Geometric progression**: A constant per-exponent-step factor $r$ produces the selected width pattern; Forward and Backward are monotonic.
 5. **Five grading patterns**: Uniform, Forward, Backward, BothEnds, Center—each suited to specific physics
-6. **Face coordinates**: Central computational task; from domain bounds + ratio $R$ → physical $x_f$
+6. **Face coordinates**: Computed from domain bounds, a grading pattern and the selected ratio or width input
 7. **Mesh immutability**: Snapshot design; geometry fixed at construction
 
 ### Pedagogical Flow
@@ -1129,9 +1124,9 @@ Further topics for discretizing the integral transport equation include:
 
 For detailed implementation documentation:
 
-- [Mesh1D.md](FVM1D/Mesh1D/Mesh1D.md): `FvMesh1D` class API, construction details, internal storage layout; [header](../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) and [source](../src/mesh/mesh1d/fv_mesh1d.cpp).
-- [Section 2](FVM1D/Mesh1D/Grading1D.md#2-mathematics-geometric-progressions-on-an-interval): Geometric progression derivations, ratio conversion, numerical stability.
-- [Grading1D.md](FVM1D/Mesh1D/Grading1D.md): Five face generators accepting two ratios, two widths, or an anchored minimum width; [header](../include/cfd/mesh/mesh1d/grading1d.hpp) and [source](../src/mesh/mesh1d/grading1d.cpp).
-- [Grading_Type.md](FVM1D/Mesh1D/Grading_Type.md): Five grading patterns; physical motivation and decision matrix; [header](../include/cfd/mesh/grading_type.hpp).
+- [Mesh1D.md](Documents/FVM1D/Mesh1D/Mesh1D.md): `FvMesh1D` class API, construction details, internal storage layout; [header](include/cfd/mesh/mesh1d/fv_mesh1d.hpp) and [source](src/mesh/mesh1d/fv_mesh1d.cpp).
+- [Section 2](Documents/FVM1D/Mesh1D/Grading1D.md#2-mathematics-geometric-progressions-on-an-interval): Geometric progression derivations, ratio conversion, numerical stability.
+- [Grading1D.md](Documents/FVM1D/Mesh1D/Grading1D.md): Five face generators accepting two ratios, two widths, or an anchored minimum width; [header](include/cfd/mesh/mesh1d/grading1d.hpp) and [source](src/mesh/mesh1d/grading1d.cpp).
+- [Grading_Type.md](Documents/FVM1D/Mesh1D/Grading_Type.md): Five grading patterns; physical motivation and decision matrix; [header](include/cfd/mesh/grading_type.hpp).
 
 ---

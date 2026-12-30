@@ -69,7 +69,8 @@ public:
         const cfd::mesh::FvMesh1D& mesh,
         const FieldValueType& initial_val = FieldValueType{}
     );
-    /// Reject temporary meshes: the non-owning mesh reference would otherwise dangle.
+    /// Reject non-const mesh rvalues; the non-owning mesh reference must outlive the field.
+    /// A const mesh rvalue can still bind to the const-reference constructor.
     /// The same default is symmetric; FvMesh1D&& cannot bind an lvalue, so it is not ambiguous.
     Field1D(std::string, cfd::mesh::FvMesh1D&&, const FieldValueType& = FieldValueType{}) = delete;
 

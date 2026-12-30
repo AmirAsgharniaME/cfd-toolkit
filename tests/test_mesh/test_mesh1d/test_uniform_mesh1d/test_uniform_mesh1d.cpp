@@ -408,14 +408,14 @@ void check_contracts()
     };
     domain.Set_Start_Coord(-3.0);
     check_domain_update();
-    domain.set_End_Coord(5.0);
+    domain.Set_End_Coord(5.0);
     check_domain_update();
     domain.Set_Length(4.0);
     check_domain_update();
     domain.Set_Bounds(10.0, 14.0);
     check_domain_update();
 
-    auto rounded = Domain1D::from_start_and_length(1e16, 3.0);
+    auto rounded = Domain1D::From_Start_And_Length(1e16, 3.0);
     const FvMesh1D rounded_mesh(rounded, 1);
     require(rounded_mesh.Length() == rounded.Length() && rounded_mesh.Length() != 3.0 &&
             rounded_mesh.Face_Coord(1) == rounded.End_Coord(),

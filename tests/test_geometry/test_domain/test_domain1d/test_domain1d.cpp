@@ -45,7 +45,7 @@ void check_contracts()
     const double tiny = std::numeric_limits<double>::denorm_min();
     for (double invalid : {nan, inf, -inf, 0.0, -1.0}) {
         require_invalid([&] { (void)Domain1D(invalid); });
-        require_invalid([&] { (void)Domain1D::from_start_and_length(1.0, invalid); });
+        require_invalid([&] { (void)Domain1D::From_Start_And_Length(1.0, invalid); });
     }
     for (double invalid : {nan, inf, -inf}) {
         require_invalid([&] { (void)Domain1D(invalid, 1.0); });
@@ -54,12 +54,12 @@ void check_contracts()
     require_invalid([&] { (void)Domain1D(-max, max); });
     require_invalid([] { (void)Domain1D(1.0, 1.0); });
     require_invalid([] { (void)Domain1D(2.0, 1.0); });
-    require_invalid([&] { (void)Domain1D::from_start_and_length(max, max); });
-    require_invalid([] { (void)Domain1D::from_start_and_length(1e16, 1.0); });
+    require_invalid([&] { (void)Domain1D::From_Start_And_Length(max, max); });
+    require_invalid([] { (void)Domain1D::From_Start_And_Length(1e16, 1.0); });
     require(Domain1D(0.0, tiny).Length() == tiny, "Subnormal extent rejected");
     const double next = std::nextafter(1.0, inf);
     require(Domain1D(1.0, next).Length() == next - 1.0, "Adjacent bounds lost");
-    auto rounded = Domain1D::from_start_and_length(1e16, 3.0);
+    auto rounded = Domain1D::From_Start_And_Length(1e16, 3.0);
     require(rounded.Length() == rounded.End_Coord() - rounded.Start_Coord() &&
             rounded.Length() != 3.0, "Requested length replaced represented extent");
     rounded.Set_Length(5.0);
@@ -73,13 +73,13 @@ void check_contracts()
     const auto original = interval;
     for (double invalid : {nan, inf, -inf}) {
         require_invalid([&] { interval.Set_Start_Coord(invalid); });
-        require_invalid([&] { interval.set_End_Coord(invalid); });
+        require_invalid([&] { interval.Set_End_Coord(invalid); });
         require_invalid([&] { interval.Set_Length(invalid); });
         require(interval == original, "Rejected setter changed bounds");
     }
     require_invalid([&] { interval.Set_Bounds(-max, max); });
     require_invalid([&] { interval.Set_Start_Coord(1.0); });
-    require_invalid([&] { interval.set_End_Coord(-1.0); });
+    require_invalid([&] { interval.Set_End_Coord(-1.0); });
     require_invalid([&] { interval.Set_Length(0.0); });
     require(interval == original, "Rejected update changed bounds");
     require(interval.IsContain(-1.0) && interval.IsContain(1.0) && interval.IsContain(0.0),
@@ -124,15 +124,15 @@ int main()
 
     // Use the named factory when the inputs are a start coordinate and length.
     cfd::geometry::Domain1D shifted =
-        cfd::geometry::Domain1D::from_start_and_length(5.0, 2.5);
+        cfd::geometry::Domain1D::From_Start_And_Length(5.0, 2.5);
     print_domain("Constructed from start and length", shifted);
 
     std::cout << "\nUpdating bounds and length:\n";
     from_bounds.Set_Start_Coord(-3.0);
     print_domain("After Set_Start_Coord(-3.0)", from_bounds);
 
-    from_bounds.set_End_Coord(4.0);
-    print_domain("After set_End_Coord(4.0)", from_bounds);
+    from_bounds.Set_End_Coord(4.0);
+    print_domain("After Set_End_Coord(4.0)", from_bounds);
 
     from_bounds.Set_Length(2.0);
     print_domain("After Set_Length(2.0)", from_bounds);
@@ -143,7 +143,7 @@ int main()
     std::cout << "\nInvalid updates are rejected and preserve the current interval:\n";
     try
     {
-        from_bounds.set_End_Coord(0.0);  // The end must be greater than the start.
+        from_bounds.Set_End_Coord(0.0);  // The end must be greater than the start.
     }
     catch (const std::invalid_argument& error)
     {

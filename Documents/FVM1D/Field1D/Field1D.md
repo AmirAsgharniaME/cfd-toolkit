@@ -214,31 +214,31 @@ The exact zero comparison gives division a precise domain and avoids choosing a 
 
 ## 2.5. Conservation and discrete values
 
-For a cell $c$, let $\Omega_c$ be its region and $V_c$ its volume, $q$ a conserved quantity per unit volume, $s$ its source per unit volume, and $J$ the flux density in the positive coordinate direction. Let $S_{c,f}$ be the outward directed area of incident face $f$. See [conservation notation](../../CFD_Symbol_Registry.md#conservation) and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Integrating the one-dimensional balance over the cell gives
+For a cell $c$, let $\Omega_c$ be its region and $V_c$ its volume, $q$ a conserved quantity per unit volume, $s$ its source per unit volume, and $J_{x,f}$ a representative flux-density component along positive $x$. Let $S_{c,f}$ be the outward directed area of incident face $f$. See [conservation notation](../../CFD_Symbol_Registry.md#conservation) and [geometry, gradients and physical transfer](../../CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer). After integrating the balance, representative face quadrature gives
 
 $$
-\frac{d}{dt}\int_{\Omega_c} q\,dV + \sum_{f\in\mathcal F(c)} J_f S_{c,f}
-= \int_{\Omega_c} s\,dV.
+\frac{d}{dt}\int_{\Omega_c} q\,dV + \sum_{f\in\mathcal F(c)} J_{x,f} S_{c,f}
+\approx \int_{\Omega_c} s\,dV.
 $$
 
-For the unit cross-section used by this mesh, $V_c$ is the cell width, and the outward directed areas at its left and right faces are $-1$ and $+1$. The exact cell average is $\bar q_c=V_c^{-1}\int_{\Omega_c}q\,dV$; a cell field stores a number that an application may use to approximate $\bar q_c$ or a centre value. The field itself makes neither approximation. A face field can store $J_f$, but does not multiply it by $S_{c,f}$. For an internal face, $S_{O(f),f}=-S_{N(f),f}$, so a common $J_f$ gives equal and opposite contributions. Conservation depends on the assembly using that common flux consistently, not on the field container alone.
+For the unit cross-section used by this mesh, $V_c$ is the cell width, and the outward directed areas at its lower and upper coordinate faces are $-1$ and $+1$. The exact cell average is $\bar q_c=V_c^{-1}\int_{\Omega_c}q\,dV$; a cell field stores a number that an application may use to approximate $\bar q_c$ or a centre value. The field itself makes neither approximation. A face field can store $J_{x,f}$, but does not multiply it by $S_{c,f}$. For an internal face, $S_{O(f),f}=-S_{N(f),f}$, so a common $J_{x,f}$ gives equal and opposite contributions. Conservation depends on the assembly using that common flux consistently, not on the field container alone.
 
-A normal flux density already includes the normal direction; multiply it by area once. An oriented integrated flux $F_f$ already includes both direction and area: in an outward-positive residual it contributes $+F_f$ to $O(f)$ and $-F_f$ to $N(f)$.
+A normal flux density already includes the normal direction; multiply it by unsigned area once. Equivalently, $Q_f\approx J_{x,f}S_f=J_{n,f}A_f$, where $J_{n,f}=J_{x,f}n_f$. These are alternatives, not successive multiplications. At the start boundary a positive $J_{x,f}$ gives negative $J_{n,f}$. An oriented integrated transfer $Q_f$ already includes direction and area: on an internal face it contributes $+Q_f$ to $O(f)$ and $-Q_f$ to $N(f)$; on a boundary it contributes only to the owner balance.
 
 For a steady diffusion example, take $J=-\gamma\,d\phi/dx$, with scalar property $\gamma$ and unknown $\phi$. A discretisation approximates the face gradient from neighbouring cell values and mesh distances, then adds the face contribution to both rows. The implemented Laplacian consumes a cell-centred scalar diffusivity field; it performs its own face calculation and matrix assembly rather than automatically creating a face field. Boundary conditions add the missing end-face contributions separately. These equations explain the roles of the two storage locations without implying that field arithmetic computes derivatives or fluxes.
 
 ## 2.6. A shared face in a balance
 
-Consider the two cells in [Section 1.7](#17-a-two-cell-picture), with unit cross-sectional area. Let their three face flux densities in the positive coordinate direction be $J_0=2$, $J_1=5$, and $J_2=1$, in consistent units. These are illustrative values, not results calculated by the field. Multiplying by each cell's outward directed area gives its net outward transfer:
+Consider the two cells in [Section 1.7](#17-a-two-cell-picture), with unit cross-sectional area. Let their three face flux densities in the positive coordinate direction be $J_{x,0}=2$, $J_{x,1}=5$, and $J_{x,2}=1$, in consistent units. These are illustrative values, not results calculated by the field. Multiplying by each cell's outward directed area gives its net outward transfer:
 
 $$
 \begin{aligned}
-\text{cell 0:}\quad &-J_0+J_1=-2+5=3,\\
-\text{cell 1:}\quad &-J_1+J_2=-5+1=-4.
+\text{cell 0:}\quad &-J_{x,0}+J_{x,1}=-2+5=3,\\
+\text{cell 1:}\quad &-J_{x,1}+J_{x,2}=-5+1=-4.
 \end{aligned}
 $$
 
-The shared-face terms $+J_1$ and $-J_1$ cancel. Adding the cell balances therefore leaves the net boundary transfer $-J_0+J_2=-1$; the accumulation and source terms must still balance that transfer according to [Section 2.5](#25-conservation-and-discrete-values). The negative result means the net transfer is into the two-cell region under this convention. Storing $J_1$ once makes it possible to reuse the same interfacial value on both sides, but the assembly is responsible for applying the two orientations consistently.
+The shared-face terms $+J_{x,1}$ and $-J_{x,1}$ cancel. Adding the cell balances leaves the net boundary transfer $-J_{x,0}+J_{x,2}=-1$; accumulation and sources must still balance it. The negative result means net transfer into the two-cell region. Storing $J_{x,1}$ once makes reuse possible; assembly applies the orientations.
 
 # 3. C++ Implementation: Storage, Access, and Arithmetic
 

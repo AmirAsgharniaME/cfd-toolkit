@@ -47,7 +47,7 @@ Each enumerator corresponds to one placement of the fine region. In the table, "
 | `BothEnds` | both boundaries | smallest at both ends, largest in the interior, symmetric | a wall boundary layer on each of two opposite boundaries | channel flow between parallel walls; cavity; duct |
 | `Center` | interior | smallest in the interior, largest at both boundaries, symmetric | a shear or mixing layer, a jet, a wake core or a flame front away from walls | free shear layer between two streams; symmetric impinging jet; flame front |
 
-The two symmetric patterns (`BothEnds`, `Center`) are required by geometry, not by a flow assumption: a distribution that is fine at both walls of a channel is the only one consistent with two identical boundary layers, and the same argument fixes `Center` for an interior layer standing in the middle of the domain.
+The symmetric patterns (`BothEnds`, `Center`) are useful when refinement is desired symmetrically about the midpoint. They are choices of width distribution, not requirements imposed by geometry or by a particular flow.
 
 ## 1.4 What this file does not describe
 
@@ -101,14 +101,16 @@ A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N_c-1
 | Element | Property of $(Δx_0, \dots, Δx_{N_c-1})$ | Formal statement |
 |---|---|---|
 | `Uniform` | all widths equal | $Δx_c = Δx$ for all $c$; $Δx_c / Δx_q = 1$ |
-| `Forward` | non-decreasing, and not constant | $Δx_0 \le Δx_1 \le \dots \le Δx_{N_c-1}$, with $Δx_0 < Δx_{N_c-1}$ |
-| `Backward` | non-increasing, and not constant | $Δx_0 \ge Δx_1 \ge \dots \ge Δx_{N_c-1}$, with $Δx_0 > Δx_{N_c-1}$ |
-| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $Δx_c = Δx_{N_c-1-c}$ for all $c$, with $Δx_c$ non-decreasing for $c < N_c/2$ and non-increasing for $c \ge N_c/2$ |
-| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $Δx_c = Δx_{N_c-1-c}$ for all $c$, with $Δx_c$ non-increasing for $c < N_c/2$ and non-decreasing for $c \ge N_c/2$ |
+| `Forward` | non-decreasing | $Δx_0 \le Δx_1 \le \dots \le Δx_{N_c-1}$ |
+| `Backward` | non-increasing | $Δx_0 \ge Δx_1 \ge \dots \ge Δx_{N_c-1}$ |
+| `BothEnds` | mirror-symmetric, minimal at the ends, maximal in the interior | $Δx_c = Δx_{N_c-1-c}$; $Δx_c\le Δx_{c+1}$ for $0\le c<\lfloor(N_c-1)/2\rfloor$, and $Δx_c\ge Δx_{c+1}$ for $\lceil(N_c-1)/2\rceil\le c<N_c-1$ |
+| `Center` | mirror-symmetric, maximal at the ends, minimal in the interior | $Δx_c = Δx_{N_c-1-c}$; $Δx_c\ge Δx_{c+1}$ for $0\le c<\lfloor(N_c-1)/2\rfloor$, and $Δx_c\le Δx_{c+1}$ for $\lceil(N_c-1)/2\rceil\le c<N_c-1$ |
 
-`Forward` and `Backward` are the two orderings of one monotone class: reversing the index, $Δx_c \mapsto Δx_{N_c-1-c}$, interchanges them. `BothEnds` and `Center` are the two orderings of one unimodal class, related by the same reversal, but are also distinct without reversal: `BothEnds` has its minimum on $\partial\Omega$, `Center` its maximum on $\partial\Omega$.
+`Forward` and `Backward` are the two orderings of one monotone class: reversing the index, $Δx_c \mapsto Δx_{N_c-1-c}$, interchanges them. `BothEnds` and `Center` are each invariant under that reversal: `BothEnds` has its minimum at the ends, while `Center` has its maximum there.
 
-For a growth factor $r>1$ and a nonzero exponent span, these properties describe the generated widths. The implementation also accepts $r=1$ for every graded pattern; then all widths are equal even though the selected enumerator names a graded class. A one-cell mesh has zero exponent span and equal minimum and maximum width for any accepted local ratio. The enum therefore names the intended spatial class, while the ratio and span decide whether a non-uniform member of that class is present.
+These are exact-arithmetic properties of the intended widths; rounding face coordinates can perturb represented widths and symmetry. For a growth factor $r>1$ and a nonzero exponent span, they describe the generated pattern. The implementation also accepts $r=1$ for every graded pattern; then the intended widths are equal even though the selected enumerator names a graded class. A one-cell mesh has zero exponent span and equal minimum and maximum width for any accepted local ratio. The enum therefore names the intended spatial class, while the ratio and span decide whether a non-uniform member of that class is present.
+
+The anchored minimum-width entry point is an exception to the pattern-based exponent profiles: it uses the distance from the supplied anchor for every accepted enum value, and rejects `BothEnds`. Consequently its result need not have the symmetry or monotonicity named by the selected value. With one cell its exponent span is zero; a minimum width within the uniform tolerance succeeds and a smaller request is rejected.
 
 The symmetry in the last two rows is an involution on the index set,
 
@@ -145,7 +147,8 @@ An element $g \in \mathcal{G}$ determines the *order* of the widths but not thei
    $$
    S = \begin{cases}
    N_c-1, & \text{Forward and Backward}, \\
-   \lfloor (N_c-1)/2\rfloor, & \text{BothEnds and Center}.
+   \lfloor (N_c-1)/2\rfloor, & \text{BothEnds and Center}, \\
+   0, & \text{Uniform}.
    \end{cases}
    $$
 
@@ -156,7 +159,7 @@ An element $g \in \mathcal{G}$ determines the *order* of the widths but not thei
    x = L\,\tanh(\eta)/\tanh(1).
    $$
 
-   The classes in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence) are satisfied by both.
+   A transformation must be chosen separately to satisfy the desired class in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence); this example alone does not define all five patterns.
 3. **The $N_c$.** Unconstrained by the pattern.
 4. **The ratio convention for the symmetric classes.** For `BothEnds` and `Center` the progression is mirrored, so the ratio applies from the boundary to the centre; how that is expressed in terms of a single parameter is the consumer's convention.
 
@@ -164,7 +167,7 @@ This is not an omission: it is the reason the type can be shared by every gradin
 
 ## 2.6 The elements are names, not numbers
 
-The enumerators have no numerical content. Their underlying values (0–4) record declaration order only and are never the pattern's position in a continuum: `Forward` is not "more" than `Uniform` and the midpoint of `Forward` and `Backward` is meaningless. The set is a finite partition of the qualitative cases, so the correct operations on it are comparison for identity and dispatch, not arithmetic: an element is tested with `==` or a `switch`, and passed to a consumer as a selection.
+The enumerators have no numerical content. Their underlying values (0–4) record declaration order only and are never the pattern's position in a continuum: `Forward` is not "more" than `Uniform` and the midpoint of `Forward` and `Backward` is meaningless. The qualitative width classes can overlap, for example at uniform widths. Use the enum for comparison by identity and dispatch, not arithmetic: an element is tested with `==` or a `switch`, and passed to a consumer as a selection.
 
 ## 2.7 Representation count
 
@@ -347,7 +350,8 @@ int k = static_cast<int>(GradingType::BothEnds);   // 3, by declaration order
 
 ```cpp
 GradingType g = GradingType::Forward;
-// g says only that Δx_p is non-decreasing; it says nothing about Δx_{p+1}/Δx_p
+// g says only that widths are non-decreasing in coordinate order;
+// it says nothing about their ratio.
 ```
 
 *Best practice:* pass the ratio alongside the pattern, and let the consumer check the combination ([Section 3.7](#37-relationships-to-other-components)).

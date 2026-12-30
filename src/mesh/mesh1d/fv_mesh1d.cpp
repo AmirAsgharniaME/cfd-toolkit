@@ -203,7 +203,7 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
     //
     // In 1D Cartesian:
     //   - Face 0 (start boundary): normal = -1.0 (outward = toward -x)
-    //   - Face N (end boundary):   normal = +1.0 (outward = toward +x)
+    //   - Face N_c (end boundary): normal = +1.0 (outward = toward +x)
     //   - Internal faces: unit_normal = +1.0 (x_neighbour > x_owner)
     //   - Sf = normal × face_area
     //
@@ -272,19 +272,14 @@ double FvMesh1D::Cell_Face_Distance(CellId p, FaceId f) const
 
 [[nodiscard]] double FvMesh1D::Sf_Owner(FaceId f) const
 {
-    // Owner cell perspective: flux leaving owner through face f is positive.
-    // This delegates to Sf(f), which returns the surface vector pointing
-    // from owner to neighbour (positive direction).
+    // Owner-outward area component; Sf also handles both boundaries.
     return Sf(f);
 }
 
 [[nodiscard]] double FvMesh1D::Sf_Neighbour(FaceId f) const
 {
-    // Neighbour cell perspective: flux entering neighbour from owner is negative.
-    // The surface vector points into the neighbour (from owner), so we negate
-    // to get the outward-facing convention for the neighbour cell.
-    //
-    // Conservation automatic: flux_out_owner = -flux_in_neighbour
+    // Negation gives the neighbour-outward area on an internal face.
+    // At a boundary this is only a negated value; no neighbour exists.
     return -Sf(f);
 }
 

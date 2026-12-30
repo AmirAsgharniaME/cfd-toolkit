@@ -2,7 +2,7 @@
 
 /**
  * @file central_difference.hpp
- * @brief Two-point gradient estimate across an internal face.
+ * @brief Two-point directional-derivative estimate across an internal face.
  *
  * For the owner and neighbour cell centers separated by an internal face,
  * computes the directional derivative along the owner-to-neighbour vector:
@@ -12,7 +12,10 @@
  *          {d_{owner} + d_{neighbour}},
  * @f]
  *
- * where each distance is the positive center-to-face distance for its cell.
+ * In the implemented 1D geometry each distance is a positive center-to-face
+ * distance and their sum is the center separation. The scalar helper does not
+ * check geometry; this interpretation requires the face to lie on the segment
+ * joining the centers. It does not reconstruct a multidimensional gradient.
  *
  * For a smooth field, this secant approximates the derivative at the
  * midpoint between the two cell centers with second-order accuracy.
@@ -28,7 +31,7 @@ namespace cfd::schemes::gradient
 {
 
 /**
- * @brief Computes the directional gradient along an internal face's
+ * @brief Computes the directional derivative along an internal face's
  *        owner-to-neighbour vector.
  * @param phi_owner Finite field value at the owner cell center.
  * @param phi_neighbour Finite field value at the neighbour cell center.

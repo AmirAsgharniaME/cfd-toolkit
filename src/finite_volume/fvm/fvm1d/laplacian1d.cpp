@@ -3,6 +3,7 @@
 #include "cfd/fv_matrix/fv_matrix1d.hpp"
 #include "cfd/mesh/mesh1d/fv_mesh1d.hpp"
 #include "cfd/schemes/interpolation/harmonic_mean.hpp"
+#include "internal_conductance1d.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -59,10 +60,9 @@ for (mesh::FaceId f = 1; f < n_face - 1; ++f)
     const mesh::CellId owner     = mesh.Owner(f);
     const mesh::CellId neighbour = *mesh.Neighbour(f);
 
-    // Face geometry: independent of the direction from which we look at it.
+    // Positive distances from each incident cell centre to this face.
     const double d_owner     = mesh.Distance_Owner_face(f);
     const double d_neighbour = mesh.Distance_Neighbour_face(f);
-    const double face_area   = mesh.Face_Area(f);
 
     // Face diffusivity by harmonic (distance-weighted) interpolation
     const double gamma_face =
@@ -71,12 +71,8 @@ for (mesh::FaceId f = 1; f < n_face - 1; ++f)
             : schemes::interpolation::harmonic_mean(
                   gamma[owner], gamma[neighbour], d_owner, d_neighbour);
 
-    // Sf_Owner contains area; with the current unit area this product is +1.
-    // The expression below also multiplies by face_area, so it relies on unit area.
-    const double geom_factor = mesh.Sf_Owner(f) * mesh.e_ON(f);
-
-    // Face conductance: D_f = (Gamma_f * A_f) / d_ON
-    const double D_f = geom_factor * gamma_face * face_area / mesh.d_ON(f);
+    const double D_f = detail::internal_conductance(
+        mesh.Sf_Owner(f), mesh.e_ON(f), gamma_face, mesh.d_ON(f));
 
     if (!std::isfinite(D_f))
     {

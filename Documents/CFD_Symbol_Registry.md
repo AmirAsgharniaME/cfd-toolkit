@@ -9,6 +9,7 @@ Search by concept, exact LaTeX or literal C++ identifier. Entries describe the d
 - [Grading ratios](#grading-ratios)
 - [Grading indices and exponents](#grading-indices-and-exponents)
 - [Face orientation](#face-orientation)
+- [Face geometry, gradients and physical transfer](#face-geometry-gradients-and-physical-transfer)
 - [Field storage](#field-storage)
 - [Conservation](#conservation)
 
@@ -126,6 +127,50 @@ Naming policy for grading: public ratio parameters use `local_ratio` and `total_
 | $S_f^{\mathrm{owner}}$, $S_f^{\mathrm{neighbour}}$ | `S_f^{\mathrm{owner}}`, `S_f^{\mathrm{neighbour}}` | Owner and neighbour perspectives; opposite internally. The neighbour helper also negates the boundary value although there is no boundary neighbour. | `mesh.Sf_Owner(f)`, `mesh.Sf_Neighbour(f)` | [Mesh §3.12](FVM1D/Mesh1D/Mesh1D.md#312-signed-surface-vectors), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 | $\mathbf S_{c,f}$ | `\mathbf S_{c,f}` | Cell-outward directed area; $\mathbf S_{O(f),f}=\mathbf S_f$ and $\mathbf S_{N(f),f}=-\mathbf S_f$ internally. | 1D components via `mesh.Sf_Owner(f)`, `mesh.Sf_Neighbour(f)` | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values), [implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) |
 
+## Face geometry, gradients and physical transfer
+
+These are project mathematical conventions; multidimensional equations below are background, not implemented solver capability. For an internal face set $O=O(f)$ and $N=N(f)$ using connectivity, and let $\mathcal F(c)$ denote the incident faces. No coordinate, numbering or storage offset determines connectivity. The table uses $[\phi]$ for the units of the modelled scalar and $L$ for length.
+
+| Symbol | Type, meaning, units and scope | Verified C++ correspondence |
+|---|---|---|
+| $\mathbf x_O,\mathbf x_N,\mathbf x_f$ | Position vectors, $L$, at the two cell centres and face centre; the face need not bisect the centres, including on a graded orthogonal mesh. | `Cell_Center_Coord`, `Face_Coord`: scalar 1D coordinates. |
+| $\mathbf d_{ON}=\mathbf x_N-\mathbf x_O$, $d_{ON}=\lVert\mathbf d_{ON}\rVert$ | Displacement vector and nonnegative distance, $L$; neither is a projected distance or a centre-to-face distance. | `d_ON(f)` sums the 1D owner-face and neighbour-face distances, with possible rounding differences from direct subtraction. |
+| $\mathbf e_{ON}=\mathbf d_{ON}/d_{ON}$ | Dimensionless unit vector for $d_{ON}>0$, directed from owner centre to neighbour centre, independent of normal and physical flux. | `e_ON(f)` computes a 1D scalar component on internal faces only. |
+| $\mathbf n_f$, $A_f$, $\mathbf S_f=A_f\mathbf n_f$ | Owner-outward geometric unit normal, dimensionless; positive face measure; and oriented area vector, respectively. In 3D the measure is physical area; in 2D it is edge length per unit depth or length times model thickness; in this 1D model it is cross-sectional area. | `Face_Area(f)` stores 1; `Sf(f)` computes its signed 1D component, not a separately stored normal. |
+| $\sigma_{c,f}$, $\mathbf S_{c,f}=\sigma_{c,f}\mathbf S_f$ | Dimensionless incidence sign $+1$ at the owner and $-1$ at the internal neighbour; cell-outward area. Boundary faces have only an owner and boundary treatment. | `Sf_Owner(f)` returns `Sf(f)`; `Sf_Neighbour(f)` returns its negative even at a boundary where there is no neighbour. |
+| $\theta_f=\arccos(\mathbf e_{ON}\cdot\mathbf n_f)$ | Angle between valid internal-face unit directions. Orthogonality with compatible orientation means $\mathbf e_{ON}=\mathbf n_f$. | No angle accessor. |
+| $\phi$, $\mathbf g_f=(\nabla\phi)_f$ | Scalar and face gradient vector; gradient and its centre-line and normal projections have units $[\phi]/L$. | Cell field values may represent $\phi$; no general multidimensional gradient is implemented here. |
+| $\gamma_f$, $\mathbf J_f=-\gamma_f\mathbf g_f$, $J_{n,f}=\mathbf J_f\cdot\mathbf n_f$ | Scalar isotropic diffusivity and physical flux-density vector and its signed normal component. $[\mathbf J]=[\gamma][\phi]/L$; heat conduction uses scalar $k$ for isotropy, a tensor for anisotropy. | `gamma_face` in `Laplacian` is distance-weighted harmonic interpolation of cell values; it does not store $\mathbf J_f$. |
+| $Q_f$ | Signed integrated transfer rate, $\int_f\mathbf J\cdot\mathbf n_f\,dA$; under face quadrature $Q_f\approx\mathbf J_f\cdot\mathbf S_f=A_fJ_{n,f}$. Heat flux density has W/m² and its physical-area integral W. | No dedicated transfer object; `D_f` is a matrix conductance, not a stored flux or volume-normalised residual. |
+| $J_{x,f}$ | Signed positive-coordinate component of flux density in the 1D Field guide; $J_{n,f}=J_{x,f}n_f$. | A scalar or `Vector1D::x` sample may hold it only by caller convention. |
+| $D_f$ | Internal-face conductance $\gamma_f(\mathbf S_f\cdot\mathbf e_{ON})/d_{ON}$; for thermal conductivity its units are W/K. | The 1D `Laplacian` uses scalar component multiplication; $Q_f=D_f(\phi_O-\phi_N)$. |
+
+The earlier Field guide spelling $J_f$ means $J_{x,f}$, not a normal component or integrated transfer. Other documents use local $F_f$ for the same oriented transfer now denoted $Q_f$ here; $q$ in the conservation table remains a conserved density. The grading exponent span $S$ is distinct from $\mathbf S_f$. Positive $Q_f$ leaves the owner; negative is the reverse and zero does not imply a zero vector. Reversing the reference reverses $Q_f$, not the physical vector. The outward cell balance is $\sum_{f\in\mathcal F(c)}\sigma_{c,f}Q_f$; use the sign once, not again through a cell-outward area.
+
+At the 1D start and end boundaries $n_f=-1,+1$; at internal faces the implemented $e_{ON}=n_f=+1$. Unit cross-section makes the numerical value of $S_f$ equal to $n_f$, without making them the same quantity. A boundary has no $\mathbf e_{ON}$ or neighbour. For coordinate flux density, $Q_f\approx J_{x,f}S_f=J_{n,f}A_f$ are alternative evaluations; a positive coordinate flux has negative outward normal component at the start. The field container neither chooses units nor computes gradients, area products or assembly.
+
+For suitable representative cell values, $(\phi_N-\phi_O)/d_{ON}$ approximates $\mathbf g_f\cdot\mathbf e_{ON}$, not the full gradient. For an affine field sampled at the stated centres this projection is exact; generally the difference is a line-averaged derivative, not necessarily the pointwise face derivative. Cell averages need their own justification as centre values. Two values do not determine a multidimensional gradient. Orthogonality makes the centre-line and normal projections coincide, without making the full gradient parallel to either. Non-orthogonality concerns these directions; face-centre skewness concerns face position relative to the centre line, and neither is a synonym for structured or unstructured connectivity.
+
+### Illustrative multidimensional split
+
+For a planar face, $\mathbf e_{ON}\cdot\mathbf S_f=A_f\cos\theta_f$ is a projected measure, not a flux. Exactly,
+
+$$
+\mathbf S_f^{\parallel}=(\mathbf S_f\cdot\mathbf e_{ON})\mathbf e_{ON},\quad
+\mathbf S_f^{\perp}=\mathbf S_f-\mathbf S_f^{\parallel},\quad
+\mathbf g_f\cdot\mathbf S_f=(\mathbf g_f\cdot\mathbf e_{ON})(\mathbf e_{ON}\cdot\mathbf S_f)+\mathbf g_f\cdot\mathbf S_f^{\perp}.
+$$
+
+Parallel and perpendicular refer to the centre line. With representative face quadrature and the two-point approximation, one possible scheme is
+
+$$
+Q_f\approx-\gamma_f\left[\frac{\phi_N-\phi_O}{d_{ON}}(\mathbf e_{ON}\cdot\mathbf S_f)+\mathbf g_f\cdot\mathbf S_f^{\perp}\right].
+$$
+
+The second term generally needs additional gradient information. On an orthogonal face it vanishes and $Q_f\approx\gamma_f A_f(\phi_O-\phi_N)/d_{ON}$. This is one illustrative split, not a prescribed reconstruction or an implemented feature.
+
+For $\mathbf x_O=(0,-1)$, $\mathbf x_N=(1,1)$, a horizontal face with $\mathbf n_f=(0,1)$, $A_f=\gamma_f=1$, and $\phi(x,y)=x$, $\mathbf e_{ON}=(1,2)/\sqrt5$ and $\mathbf g=(1,0)$. The exact transfer is zero. The projected two-point term is $-2/5$, while the exact-gradient correction is $+2/5$, giving zero. Using only the projected area therefore fails even for this affine field.
+
 ## Field storage
 
 | Symbol | LaTeX | Meaning and scope | C++ correspondence | Evidence |
@@ -147,6 +192,6 @@ These are physical model quantities, not dedicated field members.
 |---|---|---|---|---|
 | $\Omega_c$, $\mathcal F(c)$ | `\Omega_c`, `\mathcal F(c)` | Cell region and its incident faces. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
 | $q$, $\bar q_c$, $s$ | `q`, `\bar q_c`, `s` | Conserved density, exact cell average, and volumetric source. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
-| $J_f$ | `J_f` | Flux density along the positive coordinate direction at a face. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
+| $J_{x,f}$ | `J_{x,f}` | Signed flux density along the positive coordinate direction at a face; formerly $J_f$ in the Field guide. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
 | $\gamma$, $\phi$ | `\gamma`, `\phi` | Diffusivity and unknown in the illustrative diffusion law. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |
 | $p$ | `p` | Pressure when physically applicable, not a generic cell index. | — | [Field §2.5](FVM1D/Field1D/Field1D.md#25-conservation-and-discrete-values) |

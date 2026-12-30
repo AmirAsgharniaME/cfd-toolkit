@@ -58,8 +58,6 @@ add_library(cfd_toolkit STATIC
     # Finite volume meshes
     src/mesh/mesh1d/fv_mesh1d.cpp
     src/mesh/mesh1d/grading1d.cpp
-    src/mesh/mesh2d/uniform_fv_mesh2d.cpp
-    src/mesh/mesh3d/uniform_fv_mesh3d.cpp
 
     # Gradient and interpolation scheme placeholders
     src/schemes/gradient/central_difference.cpp
@@ -145,6 +143,12 @@ install(FILES
 )
 
 if(BUILD_TESTS)
+    add_executable(test_laplacian1d tests/test_laplacian1d.cpp)
+    target_link_libraries(test_laplacian1d PRIVATE cfd_toolkit)
+    set_target_properties(test_laplacian1d PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    )
+
     add_executable(test_domain1d
         tests/test_geometry/test_domain/test_domain1d/test_domain1d.cpp
     )

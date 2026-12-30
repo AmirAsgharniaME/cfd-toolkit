@@ -11,8 +11,9 @@ namespace cfd::mesh::grading
 
 /// Generate face coordinates for a one-dimensional mesh using `grading_type`.
 ///
-/// For graded modes, `local_ratio` is the factor by which cell widths grow when
-/// moving away from the refined region. Thus Forward refines the start,
+/// For graded modes, `local_ratio` is the width factor per exponent step when
+/// moving away from the refined region; adjacent equal exponents give equal widths.
+/// Thus Forward refines the start,
 /// Backward refines the end, BothEnds refines both boundaries, and Center
 /// refines the domain center. A ratio of 1.0 produces uniform widths for all
 /// modes. Uniform ignores the ratio after checking that it is positive and
@@ -117,7 +118,7 @@ namespace cfd::mesh::grading
 ///
 /// @param domain Valid, finite domain whose exact endpoints bound the mesh.
 /// @param n_cells Number of cells, N_c; must be at least one. A single cell spans
-///                the whole domain for every grading type.
+///                the whole domain for each supported grading type.
 /// @param grading_type Cell-width distribution g; BothEnds is not supported
 ///                     by this form.
 /// @param min_width Positive finite width at most the uniform cell width.

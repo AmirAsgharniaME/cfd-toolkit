@@ -30,6 +30,8 @@ struct BoundaryAssemblyContext1D
     double owner_face_distance;
 };
 
+/// Boundary contributions use the selected face's owner; boundary faces have
+/// no neighbour. In a one-cell mesh both endpoint owners are the same cell.
 class BoundaryCondition1D
 {
 public:
