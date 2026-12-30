@@ -10,6 +10,17 @@ Use the implemented 1D finite-volume operators to assemble steady diffusion and 
 - Never edit this file during ordinary repository work.
 - Seek human confirmation before changing public interfaces, central abstractions, build configuration, or numerical behavior.
 
+# Face-based finite volumes — mandatory for all future CFD work
+
+Start from control-volume faces and mesh connectivity. This rule MUST guide designs, plans, derivations, proposed APIs, C++ identifiers and implementations, comments, Doxygen, diagrams, examples, tests, reviews, and answers to the maintainer, even when notation is not requested. Future instruction-file updates MUST retain it unless the maintainer explicitly changes it. Existing directional code is not a template for new generic operators.
+
+- **Consult the registry first.** The [symbol registry](Documents/CFD_Symbol_Registry.md) is the single source of truth for symbols; follow the [documentation rules](Documents/CFD_Documentation_Rules.md) for presentation. Use `c` for a mesh cell, `f` for a face, `N_c` and `N_f` for counts, and `p` for pressure, not a cell index. Do not revert to a generic central `P` surrounded by directional neighbours. Verify C++ names in source; mathematical notation does not imply an API.
+- **Use connectivity.** Express a balance for cell `c` over incident faces `f ∈ ℱ(c)`. For an internal face, identify owner `O(f)` and neighbour `N(f)` from the mesh; the opposite cell is the other incident cell, whether the current cell is owner or neighbour. For an ordinary physical boundary face, use the owner and boundary treatment; never assume a second cell. Either a cell loop over incident faces or a face loop assembling into cells is valid; neither loop order nor storage layout is mandated.
+- **Use orientation, not position.** With an owner-outward reference, the same conservative integrated internal-face transfer contributes with opposite signs to the two outward balances; reverse the transfer for the neighbour's balance, not the physical field. Use verified mesh orientation and boundary conventions and distinguish flux density from integrated face transfer. Owner and neighbour do not imply a fixed coordinate side, smaller index, upstream, or downstream; select upwind from the signed transport flux relative to the chosen orientation.
+- **Do not introduce compass-based topology.** Generic work MUST NOT use East/West/North/South/Top/Bottom stencils, `E/W/N/S` neighbour labels, `aE/aW`, `eastCell`, `westFace`, or disguised `leftCell/rightCell` assumptions. Prefer roles such as `cell`, `face`, `owner`, `neighbour`, `face_flux`, and `boundary_face` as appropriate to the C++ naming convention. Translate directional shorthand into physical face roles without mechanically mapping east to neighbour or west to owner; ask when the physical side or sign is ambiguous.
+- **Keep geometry and indexing separate.** Preserve genuine coordinate directions, named patches, exact API names, quotations, and verified 1D lower/upper endpoint conventions. Confine structured offsets to explicitly structured mesh or layout work. Logical `(i,j)`, illustrative `A[j][i]`, and compact `i`-fastest offset `j * Nx + i` do not establish connectivity. MUST NOT infer adjacency, orientation, or boundary status from `cell ± 1`, `cell ± Nx`, or numbering order. Mesh cell numbers, storage offsets, degrees of freedom, and matrix rows are distinct unless a mapping is established. Do not imply a 2D implementation exists.
+- **Review before finishing.** Check new work for hidden directional assumptions: would generic reasoning survive cell renumbering with connectivity updated, handle a boundary without reading a missing neighbour, and, where applicable, cancel shared internal-face contributions? Correct new violations within scope; flag legacy conflicts with paths instead of silently changing existing APIs, numerical behavior, or unrelated files.
+
 # Layout
 
 - Use `include/` for public headers.
@@ -98,7 +109,7 @@ printf '\n' | /tmp/cfd-toolkit-build/bin/steady_heat_conduction_rod1d
 - Add that diagonal contribution times the ambient value to the source.
 - Add source density times cell volume to each source row.
 - Validate all source contributions before modifying the matrix.
-- Store west, central, east, and source coefficients by cell row.
+- Preserve the existing `FvMatrix1D` lower, main, and upper diagonals and source by cell row; its legacy directional API names describe this 1D storage, not generic face topology.
 - Use `TDMASolver` for direct forward elimination and back substitution.
 - Reject a TDMA pivot with absolute magnitude below `1.0e-14`.
 - Do not apply an iterative convergence test to the direct TDMA solve.
@@ -174,14 +185,3 @@ rg -n -A 8 'FvMesh1D::FvMesh1D\(FvMesh1D&&' src/mesh/mesh1d/fv_mesh1d.cpp
 ```sh
 cat src/finite_volume/fvm/fvm1d/ddt1d.cpp src/finite_volume/fvm/fvm1d/div1d.cpp
 ```
-
-# Glossary
-
-- `Sf`: directed face area in 1D.
-- `a_W`: west coefficient in a cell row.
-- `a_P`: central coefficient in a cell row.
-- `a_E`: east coefficient in a cell row.
-- `b`: right-hand-side source in a cell row.
-- `gamma`: cell-centered diffusion coefficient.
-- `d_ON`: owner-to-neighbour distance.
-- `e_ON`: unit direction from owner to neighbour.
