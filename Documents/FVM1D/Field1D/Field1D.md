@@ -18,7 +18,7 @@ The three layers answer different questions, and every public function appears i
 | Mathematics | What are the index sets and pointwise maps? | [Section 2](#2-mathematics-indexed-samples-and-pointwise-maps) |
 | C++ | How do storage, access, arithmetic, and validation implement those maps? | [Section 3](#3-c-implementation-storage-access-and-arithmetic) |
 
-Use the API map in [Section 3.2](#32-api-map) to move between layers. See [Domain1D.md](../Domain1D/Domain1D.md) for the interval and [Mesh1D.md](../Mesh1D/Mesh1D.md) for its cells and faces.
+Use the API map in [Section 3.2](#32-api-map) to move between layers. See [Domain1D.md](../Domain1D/Domain1D.md) for the interval, [Mesh1D.md](../Mesh1D/Mesh1D.md) for its cells and faces, and the [symbol registry](../../CFD_Symbol_Registry.md) for shared notation.
 
 # 1. Physics: Fields on Control Volumes and Faces
 
@@ -112,7 +112,7 @@ The section describes why samples and their locations matter, not the mechanics 
 
 ## 2.1. Domain and state set
 
-Let $x_0<x_1$ denote the mesh endpoints and $L$ the length.
+Let $x_0<x_1$ denote the mesh endpoints and $L$ the length; see [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary).
 
 $$
 \Omega=\{x\in\mathbb R:x_0\le x\le x_1\},\quad
@@ -120,14 +120,7 @@ $$
 \operatorname{int}\Omega=(x_0,x_1),\quad L=x_1-x_0.
 $$
 
-| Symbol | C++ correspondence | Meaning |
-|---|---|---|
-| $M$ | `mesh` | Mesh object identity. |
-| $N$, $N_f$ | `mesh.N_Cells()`, `mesh.N_Faces()` | Cell and face counts. |
-| $\ell$, $T$ | `StorageTag`, `FieldValueType` | Sample location and value representation. |
-| $n$, $u$, $m$ | `name_`, `values_`, `size()` | Name, sample sequence, and its current length. |
-| $i$, $v$ | `index`, `value` or `initial_val` | Stored sample index and sample value. |
-| $a$, $w$ | `scalar`, right operand's `values_` | Uniform factor and right operand's samples. |
+Let $M$ identify the mesh, $N$ and $N_f$ count its cells and faces, $\ell$ and $T$ select the sample location and representation, and $n$, $u$, and $m$ denote the field name, samples, and current storage length. The sample index is $i$, $v$ is an initial or fill value, $a$ is a uniform factor, and $w$ is the right operand's sequence. See [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [field storage](../../CFD_Symbol_Registry.md#field-storage).
 
 $$
 I_{\mathrm{cell}}=\{0,\ldots,N-1\},\qquad I_{\mathrm{face}}=\{0,\ldots,N_f-1\},
@@ -221,14 +214,14 @@ The exact zero comparison gives division a precise domain and avoids choosing a 
 
 ## 2.5. Conservation and discrete values
 
-For a cell $P$, let $V_P$ be its volume, $q$ a conserved quantity per unit volume, $s$ its source per unit volume, and $J$ the flux density in the positive coordinate direction. Let $S_{P,f}$ be the outward directed area of face $f$ as seen from $P$. Integrating the one-dimensional balance over the cell gives
+For a cell $P$, let $V_P$ be its volume, $q$ a conserved quantity per unit volume, $s$ its source per unit volume, and $J$ the flux density in the positive coordinate direction. Let $S_{P,f}$ be the outward directed area of face $f$ as seen from $P$. See [conservation notation](../../CFD_Symbol_Registry.md#conservation) and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Integrating the one-dimensional balance over the cell gives
 
 $$
 \frac{d}{dt}\int_{V_P} q\,dV + \sum_{f\in\partial P} J_f S_{P,f}
 = \int_{V_P} s\,dV.
 $$
 
-For the unit cross-section used by this mesh, $V_P$ is the cell width, and the outward directed areas at its left and right faces are $-1$ and $+1$. The exact cell average is $\bar q_P=V_P^{-1}\int_{V_P}q\,dV$; a cell field stores a number that an application may use to approximate $\bar q_P$ or a centre value. The field itself makes neither approximation. A face field can store $J_f$, but does not multiply it by $S_{P,f}$. For an interior face shared by owner $O$ and neighbour $N$, $S_{O,f}=-S_{N,f}$, so using a common $J_f$ gives equal and opposite contributions. Conservation depends on the assembly using that common flux consistently, not on the field container alone.
+For the unit cross-section used by this mesh, $V_P$ is the cell width, and the outward directed areas at its left and right faces are $-1$ and $+1$. The exact cell average is $\bar q_P=V_P^{-1}\int_{V_P}q\,dV$; a cell field stores a number that an application may use to approximate $\bar q_P$ or a centre value. The field itself makes neither approximation. A face field can store $J_f$, but does not multiply it by $S_{P,f}$. For an interior face shared by owner $O$ and neighbour $N$ (a cell label here, not the cell count), $S_{O,f}=-S_{N,f}$, so using a common $J_f$ gives equal and opposite contributions. Conservation depends on the assembly using that common flux consistently, not on the field container alone.
 
 For a steady diffusion example, take $J=-\gamma\,d\phi/dx$, with scalar property $\gamma$ and unknown $\phi$. A discretisation approximates the face gradient from neighbouring cell values and mesh distances, then adds the face contribution to both rows. The implemented Laplacian consumes a cell-centred scalar diffusivity field; it performs its own face calculation and matrix assembly rather than automatically creating a face field. Boundary conditions add the missing end-face contributions separately. These equations explain the roles of the two storage locations without implying that field arithmetic computes derivatives or fluxes.
 

@@ -15,7 +15,7 @@ The class is described in three layers. Each layer answers a different question,
 | **2. Mathematics** | What face sequence, cell geometry, topology and signed quantities describe that object, and which conditions keep them valid? | [Section 2](#2-mathematics-faces-cells-topology-and-signed-geometry) |
 | **3. C++** | How is that description realised in the implementation, including its exact diagnostics and current move defect? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
-This is the final stage of the documented one-dimensional pipeline:
+The [symbol registry](../../CFD_Symbol_Registry.md) records shared notation. This is the final stage of the documented one-dimensional pipeline:
 
 1. `Domain1D` fixes the closed interval and its length.
 2. `GradingType` names the distribution of cell widths.
@@ -56,7 +56,7 @@ For this one-dimensional class the area is always one, but the mesh still expose
 
 ## 1.3 Numbering, ownership and neighbour relationships
 
-Faces are indexed $f=0,\dots,N$ in increasing coordinate order; cells are indexed $p=0,\dots,N-1$ in the same order. Cell $p$ is bounded by faces $p$ and $p+1$. Consequently:
+Faces are indexed $f=0,\dots,N$ in increasing coordinate order; cells are indexed $p=0,\dots,N-1$ in the same order, where $N$ is the cell count (see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices)). Cell $p$ is bounded by faces $p$ and $p+1$. Consequently:
 
 - face zero belongs to the boundary at the domain start and is owned by the first cell;
 - an internal face has a lower-indexed owner and a higher-indexed neighbour;
@@ -126,13 +126,13 @@ Copy and move construction preserve the mesh as a value while respecting the lif
 
 ## 2.1 Symbols and the valid mesh
 
-Let the domain be
+Let the [domain](../../CFD_Symbol_Registry.md#domain-and-boundary) be
 
 $$
 \Omega = [x_0, x_1], \qquad L = x_1 - x_0 > 0,
 $$
 
-with $N \ge 1$. The mesh has $N_f=N+1$ faces
+with $N \ge 1$ cells. The 1D mesh has $N_f=N+1$ faces; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
 
 $$
 x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N} = x_1
@@ -162,7 +162,7 @@ $$
 A_f = 1, \qquad f=0,\dots,N.
 $$
 
-The notation agrees with the preceding documents: $R$ is the largest-to-smallest width ratio, $r$ is the exponent-step growth factor, $e_p$ is the cell exponent and $S$ is the exponent span, distinct from the face surface vector $S_f$. Those quantities determine the faces during graded construction; they are not stored in the mesh.
+The notation agrees with the preceding documents: $R$ is the largest-to-smallest width ratio, $r$ is the exponent-step growth factor, $e_p$ is the cell exponent and $S$ is the exponent span, distinct from the face surface vector $S_f$. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios), [grading exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents), and [face orientation](../../CFD_Symbol_Registry.md#face-orientation). Those grading quantities determine the faces during graded construction; they are not stored in the mesh.
 
 The cell interiors are pairwise disjoint. Together with the internal faces,
 they cover the open domain:

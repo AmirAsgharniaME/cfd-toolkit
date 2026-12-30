@@ -13,6 +13,8 @@
 | **Mathematics** | What set is this, which monotonicity and symmetry properties define its elements, and what does the set deliberately leave undetermined? | [Section 2](#2-mathematics-a-finite-set-of-monotonicity-classes) |
 | **C++** | How is that set represented in code, and why is it an `enum class : std::uint8_t` with these five enumerators? | [Section 3](#3-c-implementation-the-pattern-names-in-code) |
 
+See the [symbol registry](../../CFD_Symbol_Registry.md) for shared notation.
+
 ---
 
 # 1. Physics: Where Resolution Must Be Concentrated
@@ -79,7 +81,7 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 
 ## 2.2 Formalisation of a cell-width distribution
 
-Let the domain be partitioned by faces, with $N$ cells indexed from the start boundary to the end boundary:
+Let the domain be partitioned by faces, with $N$ cells indexed from the start boundary to the end boundary; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
 
 $$
 \Omega = [x_0, x_1], \qquad x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N}, \qquad
@@ -90,7 +92,7 @@ The cell widths are
 
 $$Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .$$
 
-The same symbols are used in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $S = \max_p e_p$ is the exponent span.
+The same symbols are used in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_p$ is the exponent of cell $p$, and $S = \max_p e_p$ is the exponent span. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) and [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents).
 
 A *grading pattern* is a statement about the sequence $(Δx_0, \dots, Δx_{N-1})$. The five elements of $\mathcal{G}$ are the five qualitatively distinct statements that arise in practice, given in [Section 2.3](#23-the-elements-as-properties-of-the-width-sequence). Each is a property of the sequence, not a formula for it: the type fixes the class, the consumer fixes the member of the class ([Section 2.6](#26-the-elements-are-names-not-numbers)).
 

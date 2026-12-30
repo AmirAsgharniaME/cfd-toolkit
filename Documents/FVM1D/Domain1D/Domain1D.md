@@ -15,7 +15,7 @@ The class is described in three layers. Each layer answers a different question,
 | **2. Mathematics** | What set, invariants and arithmetic describe that object? | [Section 2](#2-mathematics-the-closed-interval-and-its-arithmetic) |
 | **3. C++** | How is that description realised in code, and why is each detail there? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
-If you are reading the code and meet an unfamiliar function or rule, start at the **map in [Section 3.2](#32-map-every-c-element-and-the-paragraph-that-justifies-it)**, which links every C++ element to the physical and mathematical paragraph that justifies it.
+If you are reading the code and meet an unfamiliar function or rule, start at the **map in [Section 3.2](#32-map-every-c-element-and-the-paragraph-that-justifies-it)**, which links every C++ element to the physical and mathematical paragraph that justifies it. Shared notation is in the [symbol registry](../../CFD_Symbol_Registry.md).
 
 ---
 
@@ -23,7 +23,7 @@ If you are reading the code and meet an unfamiliar function or rule, start at th
 
 ## 1.1 What a computational domain is
 
-In computational fluid dynamics, the governing equations (Navier–Stokes, energy, species transport, and so on) are posed on a spatial region. That region is the **domain**, written `Ω`. Its boundary, written `∂Ω`, is where boundary conditions are imposed: an inlet velocity, a wall temperature, an outlet pressure, a symmetry condition.
+In computational fluid dynamics, the governing equations (Navier–Stokes, energy, species transport, and so on) are posed on a spatial region. That region is the **domain**, written `Ω`. Its boundary, written `∂Ω`, is where boundary conditions are imposed: an inlet velocity, a wall temperature, an outlet pressure, a symmetry condition. See [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary).
 
 The domain is therefore the answer to the first question of any simulation: *where does the physics take place?* It comes before the mesh, because the region exists as a continuous object whether or not it is ever discretised.
 
@@ -91,7 +91,7 @@ This is by design: geometry is the shared foundation, and everything specific to
 
 ## 2.1 The set
 
-The state of a `Domain1D` is the pair of real endpoints `(x₀, x₁)`, and the object it denotes is the closed interval
+The state of a `Domain1D` is the pair of real endpoints `(x₀, x₁)`; see [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary). The object it denotes is the closed interval
 
 $$
 \Omega = \{\, x \in \mathbb{R} : x_0 \le x \le x_1 \,\}, \qquad x_0 < x_1

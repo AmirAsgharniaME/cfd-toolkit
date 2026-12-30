@@ -1,6 +1,6 @@
 # CFD Documentation Rules
 
-**Instructions for an AI writing assistant.** You are given a C++ header and/or source file from a CFD codebase. Read the code first, then write (or rewrite) its documentation as a theory guide. The document must be English, Markdown, and must follow the rules below. Never invent classes, functions, messages, or behaviour that are not in the code; if the source is incomplete, say so instead of guessing. Preserve every fact, error message, numeric value, and code snippet from any existing document — relocation is allowed, deletion is not. Where a previous revision records a value that contradicts the code, keep the old value in a clearly labelled subsection and state the corrected value next to it (see §4.4.3).
+**Instructions for an AI writing assistant.** You are given a C++ header and/or source file from a CFD codebase. Read the code and consult the [symbol registry](CFD_Symbol_Registry.md) first, then write (or rewrite) its documentation as a theory guide. The document must be English, Markdown, and must follow the rules below. Never invent classes, functions, messages, or behaviour that are not in the code; if the source is incomplete, say so instead of guessing. Preserve every distinct fact, error message, numeric value, and code snippet from any existing document. Shared notation may be relocated and duplicate wording replaced by links only after confirming every distinct fact survives. Where a previous revision records a value that contradicts the code, keep the old value in a clearly labelled subsection and state the corrected value next to it (see §4.4.3).
 
 The documented artifact is either a **class** (state + member functions, e.g. `Domain1D`) or a **free-function module** (a header/source pair whose public API is a set of functions and possibly an enum it consumes, e.g. `Grading1D`). Both are documented with the same three-layer structure; §1.A states the differences.
 
@@ -78,22 +78,7 @@ Keep it readable without the code open. One concept per subsection, numbered `1.
 
 ## 3. Rules for Section 2 — Mathematics
 
-Formalise Section 1. Define every symbol before it is used later; symbol names must match the physics section.
-
-Use these symbols in prose and equations, and the corresponding identifiers at C++ public boundaries:
-
-| Written symbol | C++ identifier | Meaning |
-|---|---|---|
-| $N$ | `n_cells` | Number of cells in any dimension |
-| $N_f$ | `n_faces` | Number of faces |
-| $r$ | `local_ratio` | Per-step cell-width ratio |
-| $R$ | `total_ratio` | Largest cell width divided by smallest |
-| $g$ | `grading_type` | Grading pattern |
-| $S_f$ | `Sf` | Directed face area |
-| $S_f^{\mathrm{owner}}$ | `Sf_Owner` | Owner-side directed face area |
-| $S_f^{\mathrm{neighbour}}$ | `Sf_Neighbour` | Neighbour-side directed face area |
-
-Omit the rows a document does not use; add its own symbols (anchor fraction, exponent $e_p$, span $S$, width $\Delta x_p$, length $L$) with the identifier they correspond to, or with "—" when they are internal. The ratio parameter naming rule applies to the grading module; the shared mesh constructor retains `grading_ratio`. In grading function bodies, bind ratio parameters by reference to `r` or `R`; use those symbols for the ratios and their derived quantities. Internal helper parameters use the short symbols. Keep $p$, $e_p$, $p_0$, $S$, $\Delta x_p$, and $L$ for the cell index, exponent, anchor index, exponent span, width, and domain length. The exponent span $S$ is distinct from the face surface vector $S_f$.
+Formalise Section 1. Consult the [registry](CFD_Symbol_Registry.md) before writing and use its approved notation, including [counts and indices](CFD_Symbol_Registry.md#mesh-counts-and-indices), [grading ratios](CFD_Symbol_Registry.md#grading-ratios), [grading indices and exponents](CFD_Symbol_Registry.md#grading-indices-and-exponents), and [face orientation](CFD_Symbol_Registry.md#face-orientation). Symbol names must match the physics section. Introduce each shared symbol with a short contextual phrase and a direct link to its registry heading before or at first use. Define genuinely local variables and assumptions in place. Register a new shared concept before using it across documents. Verify C++ mappings against source; naming prescriptions are not evidence of an existing identifier.
 
 1. **Set and definitions.** Give the object as a set with its boundary and interior, in display math:
    `Ω = { x ∈ ℝ : x₀ ≤ x ≤ x₁ }`, `∂Ω`, `int Ω`, `|Ω|`. For a free-function module, also state the result set (e.g. the vectors of $N+1$ doubles with exact endpoints that the functions return) here, before any operation.
@@ -156,7 +141,7 @@ Omit the rows a document does not use; add its own symbols (anchor fraction, exp
 - A symbol defined in §2 keeps the same typography in §3 (`x₀`, `L`, `fl(·)`); code identifiers are in backticks and never reused for the mathematics.
 **Link convention (use it everywhere, without exception).**
 
-1. Every reference to a section is a clickable Markdown link whose text is `Section N.M` and whose target is the anchor of that heading:
+1. Every reference to a class or module section is a clickable Markdown link whose text is `Section N.M` and whose target is the anchor of that heading:
 
    ```markdown
    ([Section 2.5](#25-represented-length-versus-requested-length))
@@ -164,13 +149,14 @@ Omit the rows a document does not use; add its own symbols (anchor fraction, exp
 
    A bare `§2.5` in parentheses is acceptable only as a short back-reference inside a sentence that already linked the section, or in a table cell where a link would be noise.
 2. The anchor is derived mechanically from the heading text: lower-case it, delete backticks, punctuation and any character that is not a letter, digit, `-` or `_`, then replace each space with `-`. A heading `## 3.8 `Make_Faces_With_Min_Width_At`: declaration and contract` therefore anchors as `#38-make_faces_with_min_width_at-declaration-and-contract`. Number and title are one heading, so the anchor starts with the digits and no separator.
-3. This makes heading text part of the contract: headings must be unique within the document, must carry their number, and must not be renamed after the document is written without updating every link that targets them. Never target a heading by a hand-written slug that differs from its text.
+3. This makes heading text part of the contract: headings must be unique within the document, class and module headings must carry their number, and headings must not be renamed after the document is written without updating every link that targets them. Never target a heading by a hand-written slug that differs from its text.
 4. Before returning the document, resolve every link: each `](#…)` target must match an existing heading under the rule above, and each `§` reference must name a section that exists. A link that does not resolve is a defect, not a formatting detail.
 5. Links to companion documents use relative paths from the document's location, in both the References block and the prose, e.g. `[Grading_Type.md](Grading_Type.md)` or `[Section 3.14 of Grading1D](Grading1D.md#314-relationships-to-other-components)`. A reference to another document is never written as a bare `§` number, because that number belongs to this document.
+6. Link shared notation to the exact unnumbered concept heading in the [registry](CFD_Symbol_Registry.md), using a relative path and a descriptive label. Registry entries link back to relevant guide sections and verified source files. The registry is a reference document, not a three-layer module; its stable concept headings are unnumbered. The numbered-heading and `Section N.M` conventions remain in force for class and module documents.
 
 ### 4.4 Handling an existing document
 
-1. Read the previous version before writing. Preserve every fact, error message, numeric value, and snippet; move content rather than drop it.
+1. Read the previous version before writing. Preserve every distinct fact, error message, numeric value, and snippet. Shared notation may be moved to the registry and duplicate wording replaced by links only after confirming that every distinct fact survives; this does not permit deleting technical content.
 2. Check the previous version against the code. Where a statement is accurate but incomplete, extend it in place.
 3. Where a previous claim contradicts the code, do not silently replace it: keep the old value, label the block as recorded in the previous revision, state that it is incorrect, and give the correct value. Explain what the code actually does.
 4. Where the previous version asserts a guarantee, state which component enforces it and where re-checking occurs.
@@ -206,3 +192,6 @@ Omit the rows a document does not use; add its own symbols (anchor fraction, exp
 - [ ] Formulas appear on separate lines or in dedicated sections for readability.
 - [ ] Guarantees-after-success table, design-decisions table, pitfalls-with-best-practices, and usage examples present.
 - [ ] If the module has no state, that is stated; if a previous revision differs from the code, the old value is labelled and the correction given.
+- [ ] Approved notation is used; each C++ mapping is verified against source and uncertain evidence is labelled.
+- [ ] Shared symbols have contextual first-use links to their registry headings; local definitions, assumptions and arguments remain readable in place.
+- [ ] Relative links and heading fragments work in both directions between the guide and registry.

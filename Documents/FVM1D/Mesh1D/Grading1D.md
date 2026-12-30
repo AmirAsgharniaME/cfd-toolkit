@@ -23,7 +23,7 @@ The layers answer different questions, and each public function is addressed acr
 | **2. Mathematics** | What sequences, invariants and arithmetic describe it? | [Section 2](#2-mathematics-geometric-progressions-on-an-interval) |
 | **3. C++** | How is that description realised in code, and why is each detail there? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
-The **map in [Section 3.2](#32-map)** links every C++ element to the paragraph that justifies it. The five pattern names are described in [Grading_Type.md](Grading_Type.md), and all grading mathematics needed by this document is contained in [Section 2](#2-mathematics-geometric-progressions-on-an-interval) below.
+The **map in [Section 3.2](#32-map)** links every C++ element to the paragraph that justifies it. The five pattern names are described in [Grading_Type.md](Grading_Type.md), and all grading mathematics needed by this document is contained in [Section 2](#2-mathematics-geometric-progressions-on-an-interval) below. Shared notation is in the [symbol registry](../../CFD_Symbol_Registry.md).
 
 ---
 
@@ -78,7 +78,7 @@ Grading has no boundary conditions, discretisation, material data, time or units
 
 ## 2.1 Symbols and the result set
 
-Let $N$ be the number of cells. The domain, its length and the cell indices are:
+Let $N$ be the number of cells; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [domain notation](../../CFD_Symbol_Registry.md#domain-and-boundary). The domain, its length and the cell indices are:
 
 $$
 \Omega = [x_0, x_1], \qquad L = x_1 - x_0 > 0, \qquad p = 0,\dots,N-1.
@@ -90,17 +90,7 @@ $$
 x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N} = x_1, \qquad Δx_p = x^{\mathrm{face}}_{p+1} - x^{\mathrm{face}}_{p} > 0 .
 $$
 
-The written symbols and C++ identifiers are distinct:
-
-| Written symbol | C++ identifier | Meaning |
-|---|---|---|
-| $N$ | `n_cells` | Number of cells |
-| $N_f$ | `n_faces` | Number of faces, $N_f=N+1$ |
-| $r$ | `local_ratio` | Ratio per exponent step between cell widths |
-| $R$ | `total_ratio` | Largest width divided by smallest width |
-| $g$ | `grading_type` | Grading pattern |
-
-Here $e_p$ is the exponent of cell $p$, $S = \max_p e_p$ is the exponent span, $p_0$ is the anchor index, $Δx_p$ is a cell width, and $L$ is the domain length. For symmetric or anchored patterns, $r$ applies to an exponent step; adjacent widths can be equal or change direction.
+The face count is $N_f=N+1$ in this 1D subdivision. The [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) are $r$ per exponent step and $R$ for the largest-to-smallest width contrast; $g$ selects the pattern. Here $e_p$ is the exponent of cell $p$, $S = \max_p e_p$ is the exponent span, $p_0$ is the anchor index, $Δx_p$ is a cell width, and $L$ is the domain length; see [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents). For symmetric or anchored patterns, $r$ applies to an exponent step; adjacent widths can be equal or change direction.
 
 ## 2.2 Geometric progression
 

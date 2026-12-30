@@ -4,6 +4,8 @@ This directory describes the one-dimensional finite-volume modelling path from a
 
 ## Reading order
 
+[Symbol registry](../CFD_Symbol_Registry.md) — shared notation and verified C++ mappings.
+
 `Domain1D` → `Grading_Type` → `Grading1D` → `Mesh1D`
 
 1. **[Domain1D.md](Domain1D/Domain1D.md)** — Where does the physics take place? `Domain1D` describes the continuous, closed one-dimensional interval and its valid bounds. It supplies the interval on which the next documents describe the distribution of resolution and the construction of a mesh.
