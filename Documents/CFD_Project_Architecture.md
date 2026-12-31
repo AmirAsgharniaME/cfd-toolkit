@@ -2,7 +2,7 @@
 
 **Audit status: COMPLETE** — inspected 2026-12-31. This is a static working-tree snapshot of `include/cfd/` and `src/`, with selected build rules, examples, tests and guides as evidence. Revision `2d2f66563091edd3ee7b29f41c204e295f445b8f` identifies HEAD, not necessarily the contents inspected. A path-scoped status check reported no changes in the inspected paths before this update; it does not establish that the whole repository is clean. COMPLETE denotes the scope of static inspection, not owner approval or proof of correctness. No build or test was run; static inspection does not establish compilation, numerical correctness, observed runtime behavior, installation or downstream compatibility. This report is not an approved architecture policy.
 
-**Updates after the audit:** The three spatial vector headers moved from `include/cfd/vector/` to `include/cfd/math/vector/`. The C++ name `cfd::vector::Vector1D` is unchanged. Spatial vectors represent values at individual locations, whereas algebraic vectors represent collections of unknowns; algebraic storage remains in `linear_algebra/`. The [concept map](CONCEPT_MAP.md) and [theory guide](Theory_Guide.md) also moved into `Documents/`. Paths in this document reflect these moves; other findings and review coverage describe the earlier audit and have not been re-audited.
+**Updates after the audit:** The three spatial vector headers moved from `include/cfd/vector/` to `include/cfd/math/vector/`. The C++ name `cfd::vector::Vector1D` is unchanged. Spatial vectors represent values at individual locations, whereas algebraic vectors represent collections of unknowns; algebraic storage remains in `linear_algebra/`. The [concept map](CONCEPT_MAP.md) moved into `Documents/`. The former standalone theory guide has been retired; the active guide consists of [theory chapters](Theory/). Paths in this document reflect these moves; other findings and review coverage describe the earlier audit and have not been re-audited.
 
 ## Start here
 
@@ -24,7 +24,7 @@ The rod path is `Domain1D → FvMesh1D → VolScalarField1D + FvMatrix1D → fvm
 4. `src/finite_volume/fvm/fvm1d/laplacian1d.cpp:47` and `src/boundary/boundary1d/dirichlet_boundary1d.cpp:23`.
 5. `include/cfd/fv_matrix/fv_matrix1d.hpp:10` and `src/linear_algebra/solvers/tdma_solver.cpp:49`.
 
-The [symbol registry](CFD_Symbol_Registry.md) governs notation, especially [face geometry and transfer](CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer). The [documentation rules](CFD_Documentation_Rules.md) and [repository instructions](../AGENTS.md) govern project work. This document is an architecture audit, not a replacement for the component guides.
+The [symbol registry](CFD_Symbol_Registry.md) governs notation, especially [face geometry and transfer](CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer). The [repository instructions](../AGENTS.md) govern project work; the [documentation rules](CFD_Documentation_Rules.md) apply to component guides in the specified FVM directories, not to this architecture document. This document is an architecture audit, not a replacement for the component guides.
 
 ## Development strategy and current milestone
 
@@ -44,7 +44,7 @@ The [symbol registry](CFD_Symbol_Registry.md) governs notation, especially [face
 
 ## Summary of findings
 
-The face loop uses owner and neighbour connectivity and creates paired internal coefficients, but assumes 1D endpoint face numbering. The tridiagonal adapter also requires adjacent row numbers. `harmonic_mean` is selected directly by `Laplacian`; the standalone gradient helper is not used there. Boundary objects combine boundary data and diffusion-specific assembly. The private conductance helper is directly included by a test. Public install rules copy placeholders as well as implemented headers. The mesh move constructor omits face-area storage; the resulting source-level consequences and an actual test consumer are detailed below. Current `CMakeLists.txt:17` does not list the absent 2D/3D mesh sources mentioned in the project instructions; inspected test call sites use the current domain names. These observations do not establish that configuration or compilation succeeds.
+The face loop uses owner and neighbour connectivity and creates paired internal coefficients, but assumes 1D endpoint face numbering. The tridiagonal adapter also requires adjacent row numbers. `harmonic_mean` is selected directly by `Laplacian`; the standalone gradient helper is not used there. Boundary objects combine boundary data and diffusion-specific assembly. The private conductance helper is directly included by a test. Public install rules copy placeholders as well as implemented headers. The mesh move constructor omits face-area storage; the resulting source-level consequences and an actual test consumer are detailed below. At the time of the audit, the project instructions mentioned absent 2D/3D mesh sources that `CMakeLists.txt:17` did not list; the current instructions no longer make that claim. Inspected test call sites use the current domain names. These observations do not establish that configuration or compilation succeeds.
 
 ## Contents
 

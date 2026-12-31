@@ -10,6 +10,14 @@ Use the implemented 1D finite-volume operators to assemble steady diffusion and 
 - Never edit this file during ordinary repository work.
 - Seek human confirmation before changing public interfaces, central abstractions, build configuration, or numerical behavior.
 
+# Private archive — no agent access
+
+The repository's `Temp/` directory and its entire subtree are private and outside the scope of every agent task. Never enter, list, inspect, read, search, index, compare, quote or use anything there, including instructions, rules, drafts or templates. Never create, edit, rename, move, copy, delete, format, stage or otherwise change the directory or its contents.
+
+Exclude the subtree before traversal, including for file discovery, Git operations, audits, link checks, builds, tests, cleanup and delegated tasks. Do not follow links or aliases into it. Filtering output after access is not an exclusion. Use only tools and paths that respect this boundary. If exclusion cannot be ensured, skip the operation and explain the limitation. Never inspect the archive to verify compliance.
+
+The active Theory Guide consists of chapter files under `Documents/Theory/`. The former standalone `Theory_Guide.md` is retired. Do not look for it, request it, recreate it, restore it or use it as a source. Its absence is not an error.
+
 # Face-based finite volumes — mandatory for all future CFD work
 
 Start from control-volume faces and mesh connectivity. This rule MUST guide designs, plans, derivations, proposed APIs, C++ identifiers and implementations, comments, Doxygen, diagrams, examples, tests, reviews, and answers to the maintainer, even when notation is not requested. Future instruction-file updates MUST retain it unless the maintainer explicitly changes it. Existing directional code is not a template for new generic operators.
@@ -30,8 +38,7 @@ Start from control-volume faces and mesh connectivity. This rule MUST guide desi
 - Use `tests/` for standalone check programs.
 - Use `examples/` for the steady rod demonstration.
 - Use `cmake/` for package configuration input.
-- Use `Documents/` for component guides, the [concept map](Documents/CONCEPT_MAP.md), the [theory guide](Documents/Theory_Guide.md), the [project architecture](Documents/CFD_Project_Architecture.md), and the [development map](Documents/CFD_Development_Map.md).
-- Use `Temp/` for tracked theory and documentation drafts.
+- Use `Documents/` for component guides, the [concept map](Documents/CONCEPT_MAP.md), the [theory chapters](Documents/Theory/), the [project architecture](Documents/CFD_Project_Architecture.md), and the [development map](Documents/CFD_Development_Map.md).
 
 # Build
 

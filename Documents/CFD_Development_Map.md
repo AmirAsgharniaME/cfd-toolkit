@@ -38,12 +38,12 @@
     │   ├── ✅ Ω — closed physical domain; used in Domain1D guide
     │   ├── ✅ ∂Ω — boundary; used in Domain1D guide
     │   ├── ✅ int Ω — interior; used in Domain1D guide
-    │   ├── ✅ x₀, x₁ — start and end coordinates; used in Domain1D guide
-    │   ├── ❌ L — represented length; §2.4 also uses L for requested input
-    │   ├── ⬜ x — spatial coordinate; no standalone registry entry
-    │   ├── ⬜ L_req — requested length; no registry entry
-    │   ├── 🟡 L_rep — represented length; local alias for registered L
-    │   └── ❌ Theory Guide §7.1.1 uses Ω₁ for the registered 1D domain Ω
+    │   ├── ✅ xₛ, xₑ — start and end coordinates; used in Domain1D guide
+    │   ├── ✅ L — represented endpoint difference; used in Domain1D guide
+    │   ├── ✅ L_req — requested length; distinguished from L in Domain1D guide
+    │   ├── 🟡 x — registered as Cartesian; Domain1D guide also allows non-Cartesian coordinates
+    │   ├── ❌ Theory Guide §7.1.1, §7.3 use Ω₁ and x₀, x₁ instead of Ω and xₛ, xₑ
+    │   └── ❌ Theory Guide §7.2 uses L_rep for represented length; registry uses L
     │
     ├── 05. Theory Guide
     │   ├── ✅ File: Documents/Theory_Guide.md
