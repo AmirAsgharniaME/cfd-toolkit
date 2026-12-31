@@ -30,7 +30,7 @@ Start from control-volume faces and mesh connectivity. This rule MUST guide desi
 - Use `tests/` for standalone check programs.
 - Use `examples/` for the steady rod demonstration.
 - Use `cmake/` for package configuration input.
-- Use `Documents/` for the domain, mesh, and grading guides.
+- Use `Documents/` for the domain, mesh, and grading guides, the [concept map](Documents/CONCEPT_MAP.md), and the [theory guide](Documents/Theory_Guide.md).
 - Use `Temp/` for tracked theory and documentation drafts.
 
 # Build
