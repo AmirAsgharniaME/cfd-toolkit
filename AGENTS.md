@@ -38,7 +38,7 @@ Start from control-volume faces and mesh connectivity. This rule MUST guide desi
 - Use `tests/` for standalone check programs.
 - Use `examples/` for the steady rod demonstration.
 - Use `cmake/` for package configuration input.
-- Use `Documents/` for component guides, the [concept map](Documents/CONCEPT_MAP.md), the [theory chapters](Documents/Theory/), the [project architecture](Documents/CFD_Project_Architecture.md), and the [development map](Documents/CFD_Development_Map.md).
+- Use `Documents/` for component guides, the [theory chapters](Documents/Theory/), the [project architecture](Documents/CFD_Project_Architecture.md), and the [development map](Documents/CFD_Development_Map.md).
 
 # Build
 
