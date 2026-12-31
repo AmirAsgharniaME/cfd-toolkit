@@ -40,6 +40,8 @@ Choose a small patch of the water–metal interface, well away from the cut ends
 
 Now imagine that 3 joules leave the metal through this patch in one second. If the interface itself stores no energy, generates no heat and carries no energy along the surface, those same 3 joules enter the water. The metal and the water must agree on the transfer as well as on the contact temperature.
 
+Each region uses its own outward normal. These normals point in opposite directions on the common patch: the same transfer is +3 W outward from the metal and −3 W outward from the water. This cancellation requires the stated interface energy balance, not temperature equality alone. Ideal thermal contact additionally assumes negligible interfacial resistance and a common interfacial temperature; a finite contact resistance can preserve the equal and opposite rates while allowing a temperature jump.
+
 These two requirements are **interface conditions**. They connect the temperature calculation in the solid to the one in the moving liquid. Solving the two together is called **conjugate heat transfer**. The temperature that the second engineer supplied from measurements in the water-only model can now be a result of the calculation.
 
 Why should the temperatures agree when the densities in the previous chapter did not? Equal temperature follows from our assumption of ideal thermal contact. Nothing in that assumption requires the two materials to have the same density. Even the temperature can have a jump in a different model. For example, if we replace a thin, poorly conducting layer by a surface with thermal resistance, a temperature difference across that surface can accompany a finite heat flux.

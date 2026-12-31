@@ -19,6 +19,8 @@ Here are the results for two idealised velocity profiles. We measure distance pe
 
 In A the velocity profile is a straight line. In B it is a parabola that starts steeply and flattens as we move away from the wall. For this particular parabola, each time we halve the distance we halve the gap between the average slope and 160 s⁻¹. The four readings illustrate this behaviour. We know it continues because we have specified the shape of the profile.
 
+To reproduce profile B, square the distance from the wall, multiply it by 80,000 m⁻¹s⁻¹, and subtract the result from 160 s⁻¹ times the distance. For example, at 0.0005 m this gives 0.080 m/s − 0.020 m/s = 0.060 m/s. Its derivative at the wall is 160 s⁻¹. The readings alone would not uniquely determine that derivative without the specified profile.
+
 The limiting slope as the distance tends to zero is the **derivative at the wall**, taken from the water side. It is 80 s⁻¹ in A and 160 s⁻¹ in B. For this parallel flow of a Newtonian liquid, the wall shear stress magnitude is the dynamic viscosity times the absolute value of the slope at the wall. If the stress is uniform over the same sensor area, the force in B is indeed twice the force in A.
 
 Notice the two directions involved. We measured the velocity **along** the pipe while moving the probe **across** the pipe. Had we moved the probe along the wall instead, we would have measured zero velocity everywhere on it and learned nothing about this shear stress.
@@ -101,8 +103,7 @@ In general the ratio depends on the size of the box. As we shrink the box down t
 For the two faces perpendicular to the rightward direction, the net outward volume flow rate is the area of one face multiplied by the difference between the face-averaged rightward velocities. The volume is the same area multiplied by the distance between the faces. Dividing cancels the area:
 
 $$
-\frac{\text{net flow through the pair}}{\text{box volume}}
-=
+\frac{\text{net flow through the pair}}{\text{box volume}} =
 \frac{\text{velocity difference}}{\text{face separation}}.
 $$
 
@@ -210,6 +211,15 @@ $$
 The positive result means a net loss of energy from the region by conduction. In a balance written for the energy **gained** by the material, this contribution is −400 W/m³. In the absence of other energy transfers or generation, the peak cools.
 
 If conductivity varies along the rod, even a constant temperature gradient can produce different heat flux densities at the two ends of a section. We must then keep $\gamma$ inside the divergence. The Laplacian of temperature alone no longer tells us the conductive imbalance.
+
+For smooth fields the product rule makes the missing contribution explicit:
+
+$$
+\nabla\cdot(\gamma\nabla\phi)
+=\gamma\nabla^2\phi+\nabla\gamma\cdot\nabla\phi.
+$$
+
+The second term vanishes for spatially constant conductivity, but need not vanish when conductivity changes along a temperature gradient.
 
 ## Reading the operators in a flow equation
 

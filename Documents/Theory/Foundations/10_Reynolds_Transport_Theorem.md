@@ -79,11 +79,11 @@ The signs are worth checking. If a marked particle leaves carrying energy, the f
 
 ### Replacing the two portions by surface measurements
 
-Look at a small patch of area $\mathrm{d}A$ with outward unit normal $\mathbf{n}$. Where the fluid moves outwards, the marked fluid just beyond the patch occupies a thin layer. To first order in $\Delta t$ its thickness is the normal distance travelled, $(\mathbf{u}\cdot\mathbf{n})\Delta t$. Its contribution to the correction is therefore approximately
+Look at a small patch of area $\mathrm{d}A$ with outward unit normal $\vec{n}$. Where the fluid moves outwards, the marked fluid just beyond the patch occupies a thin layer. To first order in $\Delta t$ its thickness is the normal distance travelled, $(\vec{u}\cdot\vec{n})\Delta t$. Its contribution to the correction is therefore approximately
 
 $$
 \underbrace{\rho\phi}_{\text{amount per volume}}
-\underbrace{(\mathbf{u}\cdot\mathbf{n})\Delta t}_{\text{signed distance}}
+\underbrace{(\vec{u}\cdot\vec{n})\Delta t}_{\text{signed distance}}
 \underbrace{\mathrm{d}A}_{\text{area}}.
 $$
 
@@ -101,7 +101,7 @@ $$
 \boxed{
 \frac{\mathrm{d}\Phi}{\mathrm{d}t}
 =\frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\,\mathrm{d}V
-+\oint_{\partial V}\rho\phi(\mathbf{u}\cdot\mathbf{n})\,\mathrm{d}A
++\oint_{\partial V}\rho\phi(\vec{u}\cdot\vec{n})\,\mathrm{d}A
 }
 $$
 
@@ -141,7 +141,9 @@ Where is the heater in this calculation? The surface integral is zero **at the h
 
 ### What changes when we switch the heater off?
 
-Suppose the heat input to the water stops abruptly. Ignore heat stored in the wall and keep the flow running. Just after switch-off the inlet and outlet still read 20 °C and 25 °C. The net outward advective rate is still 420 W. Yet each particle now keeps its energy, so the material rate is zero. The theorem requires
+Suppose the heat input to the water stops abruptly. Ignore heat stored in the wall and keep the flow running. For this limiting experiment, retain the uniform speed and neglect conduction, mixing and all other heating or cooling after switch-off. The temperature field at switch-off is the steady profile established by the preceding idealised heater.
+
+Just after switch-off the inlet and outlet still read 20 °C and 25 °C. The net outward advective rate is still 420 W. Yet each particle now keeps its energy, so the material rate is zero. The theorem requires
 
 $$
 0=\text{storage rate}+420\;\mathrm{W}.
@@ -164,7 +166,7 @@ $$
 \frac{\mathrm{d}\Phi}{\mathrm{d}t}
 &=\frac{\mathrm{d}}{\mathrm{d}t}\int_{V(t)}\rho\phi\,\mathrm{d}V\\
 &\quad+\oint_{\partial V(t)}\rho\phi
-\underbrace{\left(\mathbf{u}\cdot\mathbf{n}-\text{normal velocity of the surface}\right)}_{\text{relative normal velocity}}
+\underbrace{\left(\vec{u}\cdot\vec{n}-\text{normal velocity of the surface}\right)}_{\text{relative normal velocity}}
 \,\mathrm{d}A.
 \end{aligned}
 $$
@@ -224,7 +226,7 @@ $$
 \int_V \rho\frac{D\phi}{Dt}\,\mathrm{d}V
 =\int_V\left[
 \frac{\partial(\rho\phi)}{\partial t}
-+\nabla\cdot(\rho\phi\mathbf{u})
++\nabla\cdot(\rho\phi\vec{u})
 \right]\mathrm{d}V.
 $$
 
@@ -233,11 +235,11 @@ There is a useful check on the mass assumption. Expand the expression on the rig
 $$
 \begin{aligned}
 \frac{\partial(\rho\phi)}{\partial t}
-+\nabla\cdot(\rho\phi\mathbf{u})
++\nabla\cdot(\rho\phi\vec{u})
 &=\rho\left(\frac{\partial\phi}{\partial t}
-+\mathbf{u}\cdot\nabla\phi\right)\\
++\vec{u}\cdot\nabla\phi\right)\\
 &\quad+\phi\left(\frac{\partial\rho}{\partial t}
-+\nabla\cdot(\rho\mathbf{u})\right).
++\nabla\cdot(\rho\vec{u})\right).
 \end{aligned}
 $$
 
@@ -260,22 +262,24 @@ For momentum the theorem applies to each Cartesian component. Water turning a be
 
 ### Recognising the scalar balance
 
-Consider the dissolved species. A material boundary follows the bulk motion of the solution. Individual species can still diffuse through it. Suppose diffusion and a volumetric source are the only mechanisms changing the species mass of the marked solution. In the notation of Section 3.3 of the original Theory Guide, $\mathbf{j}_\phi$ is the diffusive flux density relative to the bulk flow and $S_\phi$ is the source per unit volume, positive for production. At the instant of coincidence the physical statement is
+Consider the dissolved species. A material boundary follows the bulk motion of the solution. Individual species can still diffuse through it. Suppose diffusion and a volumetric source are the only mechanisms changing the species mass of the marked solution. In the notation of Section 3.3 of the original Theory Guide, $\vec{j}_\phi$ is the diffusive flux density relative to the bulk flow and $S_\phi$ is the source per unit volume, positive for production. At the instant of coincidence the physical statement is
 
 $$
 \frac{\mathrm{d}\Phi}{\mathrm{d}t}
-=-\oint_{\partial V}\mathbf{j}_\phi\cdot\mathbf{n}\,\mathrm{d}A
+=-\oint_{\partial V}\vec{j}_\phi\cdot\vec{n}\,\mathrm{d}A
 +\int_V S_\phi\,\mathrm{d}V.
 $$
+
+Here the source is an amount produced per unit volume per unit time; its volume integral is the production rate, not another source density. The historical diffusive flux is a continuous field, whereas the registry's $\vec{J}_f$ is a value at a face. Neither is the integrated face transfer $Q_f$.
 
 Now replace the material rate by the fixed-volume theorem and solve for the storage rate. We recover the two forms from the original guide:
 
 $$
-\frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\,\mathrm{d}V = -\oint_{\partial V} \rho\phi(\mathbf{u}\cdot\mathbf{n})\,\mathrm{d}A - \oint_{\partial V} \mathbf{j}_\phi \cdot\mathbf{n}\,\mathrm{d}A + \int_V S_\phi\,\mathrm{d}V  \qquad (13)
+\frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\,\mathrm{d}V = -\oint_{\partial V} \rho\phi(\vec{u}\cdot\vec{n})\,\mathrm{d}A - \oint_{\partial V} \vec{j}_\phi \cdot\vec{n}\,\mathrm{d}A + \int_V S_\phi\,\mathrm{d}V  \qquad (13)
 $$
 
 $$
-\frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\,\mathrm{d}V = -\oint_{\partial V} \left[\rho\phi\mathbf{u} + \mathbf{j}_\phi\right] \cdot\mathbf{n}\,\mathrm{d}A + \int_V S_\phi\,\mathrm{d}V  \qquad (14)
+\frac{\mathrm{d}}{\mathrm{d}t}\int_V \rho\phi\,\mathrm{d}V = -\oint_{\partial V} \left[\rho\phi\vec{u} + \vec{j}_\phi\right] \cdot\vec{n}\,\mathrm{d}A + \int_V S_\phi\,\mathrm{d}V  \qquad (14)
 $$
 
 Why did the advective term change sign? In the theorem we started with the fixed inventory and **added back** what had left to follow the marked fluid. In Eq. (13) we ask how much remains inside. What leaves must now be **subtracted**. The outward normal has not changed.

@@ -3,7 +3,7 @@
 > **C++ implementation References**
 >   - `Domain1D Class` — [domain1d.hpp](../../../include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](../../../src/geometry/domain/domain1d.cpp)
 
-`Domain1D` represents a closed one-dimensional coordinate interval for the geometry and mesh stack. Its represented endpoints and their difference are finite, with $x_0 < x_1$.
+`Domain1D` represents a closed one-dimensional coordinate interval for the geometry and mesh stack. Its represented endpoints and their difference are finite, with $x_{\mathrm{s}} < x_{\mathrm{e}}$.
 
 The domain supplies the interval; [Grading_Type.md](../Mesh1D/Grading_Type.md) names a resolution distribution; [Grading1D.md](../Mesh1D/Grading1D.md) produces face coordinates; and [Mesh1D.md](../Mesh1D/Mesh1D.md) adds control-volume geometry, orientation and topology.
 
@@ -80,19 +80,19 @@ The mathematics must specify the endpoints, boundary, interior, extent and admis
 The [registered domain notation](../../CFD_Symbol_Registry.md#domain-and-boundary) identifies the closed interval and its boundary and interior:
 
 $$
-\Omega=[x_0,x_1],\qquad \partial\Omega=\{x_0,x_1\},\qquad \operatorname{int}\Omega=(x_0,x_1).
+\Omega=[x_{\mathrm{s}},x_{\mathrm{e}}],\qquad \partial\Omega=\{x_{\mathrm{s}},x_{\mathrm{e}}\},\qquad \operatorname{int}\Omega=(x_{\mathrm{s}},x_{\mathrm{e}}).
 $$
 
-The endpoints are included in the domain but excluded from its interior. A coordinate belongs to the domain exactly when it is at least the start and at most the end. The chosen coordinate can measure axial distance, radius, or angle; its units are chosen by the model and apply to both endpoints and their difference. No general coordinate symbol is introduced here because its registry entry is pending.
+The endpoints are included in the domain but excluded from its interior. A coordinate belongs to the domain exactly when it is at least the start and at most the end. The chosen coordinate can measure axial distance, radius, or angle; its units are chosen by the model and apply to both endpoints and their difference. The independent 1D coordinate is denoted by $x$.
 
 ## 2.2 Admissible states and length
 
-The registered represented length is $L=x_1-x_0$, the endpoint difference. In exact arithmetic it measures the interval; in the implementation the subtraction is performed in `double` arithmetic. It is derived from the stored endpoints, not a separate input held in the state. A requested length is an input to some transformations and can differ from the represented length after rounding.
+The registered represented length is $L=x_{\mathrm{e}}-x_{\mathrm{s}}$, the endpoint difference. In exact arithmetic it measures the interval; in the implementation the subtraction is performed in `double` arithmetic. It is derived from the stored endpoints, not a separate input held in the state. A requested length $L_{req}$ is an input to some transformations and can differ from the represented length after rounding.
 
 | Condition | Requirement | Origin and consequence |
 |---|---|---|
 | V1 | Both endpoints are finite. | The representation excludes non-finite locations. |
-| V2 | $x_0<x_1$. | This ordered, nondegenerate representation has a nonempty interior. |
+| V2 | $x_{\mathrm{s}}<x_{\mathrm{e}}$. | This ordered, nondegenerate representation has a nonempty interior. |
 | V3 | The computed endpoint difference is finite. | Finite machine values can have a difference outside the representable range. |
 | V4 | A requested length is finite and strictly positive. | A length-based operation also requires its rounded candidate endpoints to satisfy V1–V3. |
 
@@ -412,4 +412,4 @@ int main() {
 
 ## Summary
 
-A closed segment supplies the region for a one-dimensional model, independent of its mesh. Its finite ordered endpoints determine the represented length $L=x_1-x_0$. `Domain1D` stores those endpoints, validates construction and updates, and computes the difference on demand. A requested length can be changed by rounding; consumers must also establish that their mesh can represent the intended subdivision.
+A closed segment supplies the region for a one-dimensional model, independent of its mesh. Its finite ordered endpoints determine the represented length $L=x_{\mathrm{e}}-x_{\mathrm{s}}$. `Domain1D` stores those endpoints, validates construction and updates, and computes the difference on demand. A requested length can be changed by rounding; consumers must also establish that their mesh can represent the intended subdivision.

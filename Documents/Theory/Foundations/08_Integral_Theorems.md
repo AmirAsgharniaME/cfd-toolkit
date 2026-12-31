@@ -36,20 +36,22 @@ Adding those contributions in the limit of finer subdivisions gives a **volume i
 
 ## The divergence theorem
 
-The **divergence theorem**, also known as **Gauss's theorem**, relates the behaviour of a vector field inside a volume to its flux through the volume's boundary. In the notation of Section 2 of the original Theory Guide, for a vector field $\mathbf{F}$ defined on a volume $V$ with closed boundary $\partial V$, it states that
+The **divergence theorem**, also known as **Gauss's theorem**, relates the behaviour of a vector field inside a volume to its flux through the volume's boundary. In the notation of Section 2 of the original Theory Guide, for a vector field $\vec{F}$ defined on a volume $V$ with closed boundary $\partial V$, it states that
 
 $$
-\int_V \nabla \cdot \mathbf{F}\mkern3mu\mathrm{d}V = \oint_{\partial V} \mathbf{F} \cdot \mathbf{n}\mkern3mu\mathrm{d}A  \qquad (10)
+\int_V \nabla \cdot \vec{F}\,\mathrm{d}V = \oint_{\partial V} \vec{F} \cdot \vec{n}\,\mathrm{d}A  \qquad (10)
 $$
 
-In Eq. (10), $\mathbf{n}$ is the outward unit normal to the boundary, and $\mathbf{F} \cdot \mathbf{n}$ is the outward flux per unit area. The circle on the integral sign reminds us to include the **entire closed surface**. Flux leaving the volume is positive; flux entering it is negative. The result is the **net outward flux**.
+In Eq. (10), $\vec{n}$ is the outward unit normal to the boundary, and $\vec{F} \cdot \vec{n}$ is the outward flux per unit area. The circle on the integral sign reminds us to include the **entire closed surface**. Flux leaving the volume is positive; flux entering it is negative. The result is the **net outward flux**.
+
+The measures $\mathrm{d}V$ and $\mathrm{d}A$ represent volume and area elements. This continuum outward normal belongs to the chosen region; it is not automatically the owner-outward face normal $\vec{n}_f$. On a shared face the continuum normals of the two cells oppose one another, while a single owner-oriented reference can be used for both balances with the appropriate incidence sign.
 
 A sufficient set of conditions for this form of the theorem is a bounded volume with a piecewise smooth boundary and a field with continuous first derivatives in a neighbourhood of the volume and its boundary. A box is allowed. The normal changes abruptly at an edge, but the edge itself has no surface area. We can integrate over each face separately.
 
 In Cartesian coordinates the divergence on the left is
 
 $$
-\nabla \cdot \mathbf{F} = \frac{\partial F_x}{\partial x} + \frac{\partial F_y}{\partial y} + \frac{\partial F_z}{\partial z}  \qquad (11)
+\nabla \cdot \vec{F} = \frac{\partial F_x}{\partial x} + \frac{\partial F_y}{\partial y} + \frac{\partial F_z}{\partial z}  \qquad (11)
 $$
 
 A positive divergence indicates a local excess of outward flux; a negative divergence indicates a local excess of inward flux. Regions of opposite sign can cancel in the volume integral. Measuring zero net flux through one closed surface therefore does not establish that the divergence vanishes everywhere inside it.
@@ -66,7 +68,7 @@ Apply the theorem to the pipe three times, keeping the surface fixed and changin
 | Mass flux density, density times velocity | Net mass flow per unit volume, kg/(m³·s) | Net outward mass flow rate, kg/s |
 | Conductive heat flux density | Net conductive heat rate per unit volume, W/m³ | Net outward heat rate by conduction, W |
 
-For example, with the mass flux density $\mathbf{F}=\rho\mathbf{u}$, the divergence is $\nabla\cdot(\rho\mathbf{u})$. In the steady pipe, 0.020 kg/s enters at the upstream disc and 0.020 kg/s leaves at the downstream disc. No mass crosses the wall. The integral is zero even though the water is flowing.
+For example, with the mass flux density $\vec{F}=\rho\vec{u}$, the divergence is $\nabla\cdot(\rho\vec{u})$. In the steady pipe, 0.020 kg/s enters at the upstream disc and 0.020 kg/s leaves at the downstream disc. No mass crosses the wall. The integral is zero even though the water is flowing.
 
 For **conduction**, suppose the full 420 W reaches the water by conduction across the wall and we neglect axial conduction through the two discs. The outward contributions are
 
@@ -86,7 +88,7 @@ The other two numbers belong to different questions. The water **gains** 420 W b
 We can see the mechanism behind Eq. (10) with single-variable calculus. In one dimension the divergence theorem reduces to the **fundamental theorem of calculus**. For an interval $[a,b]$ with $a<b$ and a flux component $F_x$ along the positive coordinate direction, the original one-dimensional expression is
 
 $$
-\int_a^b \frac{\mathrm{d}F_x}{\mathrm{d}x}\mkern3mu\mathrm{d}x = F_x(b)-F_x(a)  \qquad (12)
+\int_a^b \frac{\mathrm{d}F_x}{\mathrm{d}x}\,\mathrm{d}x = F_x(b)-F_x(a)  \qquad (12)
 $$
 
 Why subtract the value at the left end? The two values on the right are measured in the **same coordinate direction**. To count outward transfer, we have to look left at the left end and right at the right end. The outward normal components are −1 and +1, respectively.
@@ -178,12 +180,11 @@ For this question we want the velocity component **along** each edge, rather tha
 **Stokes' theorem** relates that circulation to the curl inside the loop. For a smooth velocity field on and near an oriented surface with a piecewise smooth boundary, it gives
 
 $$
-\oint_{\text{boundary curve}}\mathbf{u}\cdot\mathrm{d}\boldsymbol{\ell}
-=
-\int_{\text{surface}}(\nabla\times\mathbf{u})\cdot\mathbf{n}\,\mathrm{d}A.
+\oint_{\text{boundary curve}}\vec{u}\cdot\mathrm{d}\vec{\ell} =
+\int_{\text{surface}}(\nabla\times\vec{u})\cdot\vec{n}\,\mathrm{d}A.
 $$
 
-Here $\mathrm{d}\boldsymbol{\ell}$ is a short directed step along the curve. The dot product counts motion along our walk positively and motion against it negatively. The surface normal fixes the positive direction of the walk by the right-hand rule: point your thumb along the normal and follow the curl of your fingers. For a normal pointing out of the page, walk anticlockwise.
+Here $\mathrm{d}\vec{\ell}$ is a short directed step along the curve. The dot product counts motion along our walk positively and motion against it negatively. The surface normal fixes the positive direction of the walk by the right-hand rule: point your thumb along the normal and follow the curl of your fingers. For a normal pointing out of the page, walk anticlockwise.
 
 Take a rectangle 10 mm wide and 1 mm high in the linear shear flow of Chapter 5. The water at the top moves 0.08 m/s faster to the right than the water at the bottom.
 

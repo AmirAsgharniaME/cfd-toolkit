@@ -49,8 +49,7 @@ The first quotient compares values at the same position. Its limit is the **loca
 In straight downstream motion we can write the second quotient as a product whenever the particle has moved:
 
 $$
-\frac{\text{temperature difference}}{\text{elapsed time}}
-=
+\frac{\text{temperature difference}}{\text{elapsed time}} =
 \frac{\text{temperature difference}}{\text{downstream displacement}}
 \frac{\text{downstream displacement}}{\text{elapsed time}}.
 $$
@@ -70,8 +69,7 @@ For a continuously differentiable field and a smooth trajectory, both routes thr
 Adding the two limits gives the **material derivative**, also called the **substantial derivative**. For a scalar field $\phi$ it is the rate at which that scalar changes for a particular fluid particle:
 
 $$
-\text{material rate of }\phi
-=
+\text{material rate of }\phi =
 \text{local rate of }\phi
 +
 \text{fluid velocity}\cdot\nabla\phi.
@@ -92,7 +90,7 @@ We arrived at the result by taking differences of thermometer readings. The math
 Here is the chain rule in the notation of Section 1.3 of *Eulerian and Lagrangian Views in Fluid Mechanics*. The position in this equation is the trajectory of one chosen particle, so we no longer need to display its label.
 
 $$
-\frac{\mathrm{d}}{\mathrm{d}t}\phi(\mathbf{x}(t),t) =\frac{\partial\phi}{\partial t} +\frac{\mathrm{d}\mathbf{x}}{\mathrm{d}t}\cdot\nabla\phi =\frac{\partial\phi}{\partial t}+\mathbf{u}\cdot\nabla\phi  \qquad (6)
+\frac{\mathrm{d}}{\mathrm{d}t}\phi(\vec{r}(t),t) =\frac{\partial\phi}{\partial t} +\frac{\mathrm{d}\vec{r}}{\mathrm{d}t}\cdot\nabla\phi =\frac{\partial\phi}{\partial t}+\vec{u}\cdot\nabla\phi  \qquad (6)
 $$
 
 Read the three expressions in order:
@@ -106,14 +104,14 @@ The last step is what makes the derivative **material**. If we pull a thermomete
 Leaving the field to be differentiated unspecified gives the operator:
 
 $$
-\boxed{\frac{D}{Dt} =\frac{\partial}{\partial t}+\mathbf{u}\cdot\nabla}  \qquad (7)
+\boxed{\frac{D}{Dt} =\frac{\partial}{\partial t}+\vec{u}\cdot\nabla}  \qquad (7)
 $$
 
 The capital D tells us to follow the material. The right-hand side shows how to do so using only Eulerian fields. In particular, we can calculate the instantaneous material rate at every point of a flow without first reconstructing the entire trajectory of every particle.
 
 ### What does the dot multiply?
 
-The expression $\mathbf{u}\cdot\nabla$ in (7) is an instruction that still needs a field to act on. Read $\mathbf{u}\cdot\nabla\phi$ as “apply the operator $\mathbf{u}\cdot\nabla$ to the scalar $\phi$.” In two fixed perpendicular directions, take the spatial derivative along each direction, multiply by the corresponding velocity component and add.
+The expression $\vec{u}\cdot\nabla$ in (7) is an instruction that still needs a field to act on. Read $\vec{u}\cdot\nabla\phi$ as “apply the operator $\vec{u}\cdot\nabla$ to the scalar $\phi$.” In two fixed perpendicular directions, take the spatial derivative along each direction, multiply by the corresponding velocity component and add.
 
 For a nonzero velocity, this is the directional derivative along the direction of motion **multiplied by the speed**. The directional derivative alone gives a change per metre. The speed converts it into a change per second. At zero velocity the advective contribution is zero without our having to choose a direction.
 
@@ -148,7 +146,7 @@ A fixed velocity probe compares the velocities of successive particles as they p
 Velocity is a vector. In a fixed Cartesian basis we can take the material derivative of each component just as we did for temperature. Putting the components back together gives the **material acceleration**:
 
 $$
-\frac{D\mathbf{u}}{Dt} =\frac{\partial\mathbf{u}}{\partial t}+\left(\mathbf{u}\cdot\nabla\right)\mathbf{u}  \qquad (9)
+\frac{D\vec{u}}{Dt} =\frac{\partial\vec{u}}{\partial t}+\left(\vec{u}\cdot\nabla\right)\vec{u}  \qquad (9)
 $$
 
 The first term on the right is the **local acceleration**. The second is the **convective acceleration**. The velocity appears twice in the second term, in two different roles. Inside the parentheses it tells us how the particle moves through space. Outside them it is the field whose change we want to calculate.
@@ -175,6 +173,8 @@ The rightward velocity has a large vertical derivative. Yet the particle has no 
 
 There is a useful way to see both examples in the velocity-gradient table from the chapter on differential operators. Each column gives the derivative of the velocity vector along one spatial direction. Multiply each column by the particle velocity component in that direction and add the resulting vectors. In the shear flow the only nonzero column gets multiplied by zero.
 
+For example, the rightward acceleration component is the local time rate of rightward velocity plus the rightward velocity times its rightward derivative plus the upward velocity times its upward derivative, with an additional out-of-page contribution in three dimensions. The derivative acts on the velocity field; it does not differentiate the velocity used to select the direction. The row-by-component, column-by-direction convention is the one used in Chapter 5.
+
 ### A bend at constant speed
 
 Suppose instead that a particle follows a circular arc at a constant speed of 2 m/s. The radius of its path is 0.50 m. Its velocity vector turns even though its length stays constant.
@@ -185,13 +185,13 @@ Differentiating the speed alone would give zero. This is why we apply the materi
 
 ## Why reversing the order changes the question
 
-Compare the two expressions $\mathbf{u}\cdot\nabla$ and $\nabla\cdot\mathbf{u}$. They contain the same marks, but the differentiation acts on different things.
+Compare the two expressions $\vec{u}\cdot\nabla$ and $\nabla\cdot\vec{u}$. They contain the same marks, but the differentiation acts on different things.
 
 | Expression | What is differentiated? | Result |
 |---|---|---|
-| $\mathbf{u}\cdot\nabla\phi$ | The scalar field along the motion | A scalar rate, in K/s for temperature |
-| $(\mathbf{u}\cdot\nabla)\mathbf{u}$ | Each velocity component along the motion | A vector acceleration, in m/s² |
-| $\nabla\cdot\mathbf{u}$ | The matching velocity component along each coordinate direction, then summed | A scalar expansion rate, in s⁻¹ |
+| $\vec{u}\cdot\nabla\phi$ | The scalar field along the motion | A scalar rate, in K/s for temperature |
+| $(\vec{u}\cdot\nabla)\vec{u}$ | Each velocity component along the motion | A vector acceleration, in m/s² |
+| $\nabla\cdot\vec{u}$ | The matching velocity component along each coordinate direction, then summed | A scalar expansion rate, in s⁻¹ |
 
 Take a small patch of a steady planar contraction. At its centre the downstream velocity is 3 m/s and the transverse velocity is zero. Suppose the downstream velocity increases downstream at 2 s⁻¹ while the transverse velocity decreases in the transverse direction at 2 s⁻¹. The velocity divergence is then
 

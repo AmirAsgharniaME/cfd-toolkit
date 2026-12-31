@@ -16,6 +16,8 @@ A large cube can include water at appreciably different temperatures and densiti
 
 We can estimate when counting individual molecules might begin to matter. For this illustration, take the density of liquid water to be approximately 1,000 kg/m³ and the mass of one water molecule to be about 3 × 10⁻²⁶ kg. A cube one micrometre on each side has a volume of 10⁻¹⁸ m³. Its expected mass is about 10⁻¹⁵ kg. Dividing by the mass of one molecule gives roughly 33 billion molecules.
 
+In general, the estimated mean count is the assumed bulk density times the sample volume, divided by the mass of one molecule. Conversely, an actual count multiplied by the molecular mass and divided by the same volume gives that sample's instantaneous average density. The estimated count uses a known bulk density; it is not an independent measurement of it.
+
 | Side of the cube | Volume | Approximate mean number of water molecules |
 |---|---|---|
 | 1 micrometre | 10⁻¹⁸ m³ | 33 billion |
@@ -68,6 +70,8 @@ What if we supply the same heating power to each rod at one end instead, keeping
 No. Water near the heated wall and water near the centre can both admit a continuum description while having different densities and viscosities. Material properties can depend on temperature, pressure and composition. A property can itself be a field.
 
 Choosing a constant value is a separate approximation. In the outlet calculation, the predicted rise of 5 K gave us a reason to examine specific heat over a modest range of mixed temperatures. It did not establish that all the water stayed between 20 °C and 25 °C. A thin region next to the heater could be considerably warmer.
+
+Local thermodynamic equilibrium and constant properties are also separate choices. Equilibrium property data may be applicable locally even when the properties vary from point to point; assigning a constant value does not establish local equilibrium.
 
 For a wall-temperature prediction, we would estimate the range of local temperatures, examine relevant property data over that range and check how much the prediction changes if we allow the properties to vary. A good approximation for the mixed temperature may be a poor one for the peak wall temperature.
 

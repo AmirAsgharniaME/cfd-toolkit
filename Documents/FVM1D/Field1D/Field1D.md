@@ -112,12 +112,12 @@ The section describes why samples and their locations matter, not the mechanics 
 
 ## 2.1. Domain and state set
 
-Let $x_0<x_1$ denote the mesh endpoints and $L$ the length; see [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary).
+Let $x_{\mathrm{s}}<x_{\mathrm{e}}$ denote the mesh endpoints and $L$ the length; see [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary).
 
 $$
-\Omega=\{x\in\mathbb R:x_0\le x\le x_1\},\quad
-\partial\Omega=\{x_0,x_1\},\quad
-\operatorname{int}\Omega=(x_0,x_1),\quad L=x_1-x_0.
+\Omega=\{x\in\mathbb R:x_{\mathrm{s}}\le x\le x_{\mathrm{e}}\},\quad
+\partial\Omega=\{x_{\mathrm{s}},x_{\mathrm{e}}\},\quad
+\operatorname{int}\Omega=(x_{\mathrm{s}},x_{\mathrm{e}}),\quad L=x_{\mathrm{e}}-x_{\mathrm{s}}.
 $$
 
 Let $M$ identify the mesh, $N_c$ and $N_f$ count its cells and faces, $\ell$ and $T$ select the sample location and representation, and $n$, $u$, and $m$ denote the field name, samples, and current storage length. The sample index is $\alpha$, $v$ is an initial or fill value, $a$ is a uniform factor, and $w$ is the right operand's sequence. See [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [field storage](../../CFD_Symbol_Registry.md#field-storage).

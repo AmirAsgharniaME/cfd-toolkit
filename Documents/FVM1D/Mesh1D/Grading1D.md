@@ -81,13 +81,13 @@ Grading has no boundary conditions, discretisation, material data, time or units
 Let $N_c$ be the number of cells; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices) and [domain notation](../../CFD_Symbol_Registry.md#domain-and-boundary). The domain, its length and the cell indices are:
 
 $$
-\Omega = [x_0, x_1], \qquad L = x_1 - x_0 > 0, \qquad c = 0,\dots,N_c-1.
+\Omega = [x_{\mathrm{s}}, x_{\mathrm{e}}], \qquad L = x_{\mathrm{e}} - x_{\mathrm{s}} > 0, \qquad c = 0,\dots,N_c-1.
 $$
 
 The result is a face sequence:
 
 $$
-x^{\mathrm{face}}_{0} = x_0 < x^{\mathrm{face}}_{1} < \dots < x^{\mathrm{face}}_{N_c} = x_1, \qquad Δx_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_{c} > 0 .
+x_0 = x_{\mathrm{s}} < x_1 < \dots < x_{N_c} = x_{\mathrm{e}}, \qquad Δx_c = x_{c+1} - x_c > 0 .
 $$
 
 The face count is $N_f=N_c+1$ in this 1D subdivision. The [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) are $r$ per exponent step and $R$ for the largest-to-smallest width contrast; $g$ selects the pattern. Here $e_c$ is the exponent of cell $c$, $S = \max_c e_c$ is the exponent span, $c_0$ is the anchor position in the index range, $Δx_c$ is a cell width, and $L$ is the domain length; see [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents). The anchor position may lie between two integer cell indices. For symmetric or anchored patterns, $r$ applies to an exponent step; adjacent widths can be equal or change direction.
@@ -222,14 +222,14 @@ Requires R = 1.0, produces uniform mesh ✓
 
 ## 2.5 Face generation as a partial map
 
-`Make_Faces_With_Local_Ratio` realises $(\Omega, N_c, g, r) \longmapsto (x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N_c})$. With $M = \max_c (e_c \ln r)$:
+`Make_Faces_With_Local_Ratio` realises $(\Omega, N_c, g, r) \longmapsto (x_0, \dots, x_{N_c})$. With $M = \max_c (e_c \ln r)$:
 
 $$
 w_c = \exp(e_c \ln r - M), \qquad W = \sum_{c=0}^{N_c-1} w_c, \qquad
-x^{\mathrm{face}}_{f} = \operatorname{fl}\!\Big(x_0 + L\, \frac{\sum_{c<f} w_c}{W}\Big), \quad 0<f<N_c,
+x_f = \operatorname{fl}\!\Big(x_{\mathrm{s}} + L\, \frac{\sum_{c<f} w_c}{W}\Big), \quad 0<f<N_c,
 $$
 
-with $x^{\mathrm{face}}_{0} = x_0$ and $x^{\mathrm{face}}_{N_c} = x_1$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_c / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_c = 0$, so $r$ has no effect.
+with $x_0 = x_{\mathrm{s}}$ and $x_{N_c} = x_{\mathrm{e}}$ assigned exactly. Subtracting $M$ multiplies every weight by the same constant, so $w_c / W$ is unchanged; the largest weight is $1$, no weight overflows and $W \ge 1$. For Uniform every $e_c = 0$, so $r$ has no effect.
 
 ```
 cumulative_weight[0] = 0
@@ -302,11 +302,11 @@ When some $e'_c>0$ this sum strictly increases with $\log r$; for zero span it i
 | **V10** | $r$ finite and $r > 0$ | not a growth factor |
 | **V11** | $g \ne$ Uniform $\Rightarrow r \ge 1$ | the pattern would be inverted |
 | **V12** | $g$ is a supported pattern | no exponent rule |
-| **V13** | $x_0, x_1, L$ finite and $L > 0$ | no region |
+| **V13** | $x_{\mathrm{s}}, x_{\mathrm{e}}, L$ finite and $L > 0$ | no region |
 | **V14** | every $e_c \ln r$ finite | weights undefined (finite precision) |
 | **V15** | $W$ finite and $W > 0$ | widths cannot be normalised (finite precision) |
-| **V16** | every $x^{\mathrm{face}}_{f}$, $f \ge 1$, finite and $> x^{\mathrm{face}}_{f-1}$ | collapsed cell (finite precision) |
-| **V17** | $x^{\mathrm{face}}_{c} < \operatorname{midpoint}(x^{\mathrm{face}}_{c}, x^{\mathrm{face}}_{c+1}) < x^{\mathrm{face}}_{c+1}$, finite | no representable interior centre (finite precision) |
+| **V16** | every $x_f$, $f \ge 1$, finite and $> x_{f-1}$ | collapsed cell (finite precision) |
+| **V17** | $x_c < \operatorname{midpoint}(x_c, x_{c+1}) < x_{c+1}$, finite | no representable interior centre (finite precision) |
 
 The width entry points also validate in a specific order before generating faces:
 
@@ -1299,9 +1299,9 @@ The previous revision states that these guarantees are essential because `FvMesh
 
 The complete handoff is therefore:
 
-1. [Domain1D.md](../Domain1D/Domain1D.md) supplies $[x_0,x_1]$ and $L$.
+1. [Domain1D.md](../Domain1D/Domain1D.md) supplies $[x_{\mathrm{s}},x_{\mathrm{e}}]$ and $L$.
 2. [Grading_Type.md](Grading_Type.md) selects the pattern $g$.
-3. `Make_Faces_With_Total_Ratio()` turns $(\Omega,N_c,g,R)$ into $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c}$ using internal conversion; `Make_Faces_With_Local_Ratio()` accepts $r$ directly, `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and an index anchor.
+3. `Make_Faces_With_Total_Ratio()` turns $(\Omega,N_c,g,R)$ into $x_0,\dots,x_{N_c}$ using internal conversion; `Make_Faces_With_Local_Ratio()` accepts $r$ directly, `Make_Faces_With_Min_Width()` accepts the refined-cell width, and `Make_Faces_With_Max_Width()` accepts the widest-cell width, and `Make_Faces_With_Min_Width_At()` accepts a minimum width and an index anchor.
 4. [Mesh1D.md](Mesh1D.md) turns that face sequence into cells, centres, volumes, areas, orientation and topology.
 
 A caller can generate faces directly from $R$:
@@ -1417,15 +1417,15 @@ Cell 7: width = 0.0540  (r^0 = 1)
 ```
 
 ```
-x^{\mathrm{face}}_{0} = 0.0000  (start)
-x^{\mathrm{face}}_{1} = 0.0540
-x^{\mathrm{face}}_{2} = 0.1361
-x^{\mathrm{face}}_{3} = 0.2609
-x^{\mathrm{face}}_{4} = 0.4507  (domain center, by symmetry)
-x^{\mathrm{face}}_{5} = 0.6405
-x^{\mathrm{face}}_{6} = 0.7653
-x^{\mathrm{face}}_{7} = 0.8474
-x^{\mathrm{face}}_{8} = 1.0000  (end)
+x_0 = 0.0000  (start)
+x_1 = 0.0540
+x_2 = 0.1361
+x_3 = 0.2609
+x_4 = 0.4507  (domain center, by symmetry)
+x_5 = 0.6405
+x_6 = 0.7653
+x_7 = 0.8474
+x_8 = 1.0000  (end)
 ```
 
 ## 3.17 Usage example

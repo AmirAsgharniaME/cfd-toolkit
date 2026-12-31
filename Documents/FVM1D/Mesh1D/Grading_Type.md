@@ -84,13 +84,13 @@ It is finite, ordered only by declaration ([Section 2.7](#27-representation-coun
 Let the domain be partitioned by faces, with $N_c$ cells indexed from the start boundary to the end boundary; see [mesh counts and indices](../../CFD_Symbol_Registry.md#mesh-counts-and-indices):
 
 $$
-\Omega = [x_0, x_1], \qquad x^{\mathrm{face}}_{0}, \dots, x^{\mathrm{face}}_{N_c}, \qquad
-x^{\mathrm{face}}_{0} = x_0, \quad x^{\mathrm{face}}_{N_c} = x_1, \quad c = 0, \dots, N_c-1.
+\Omega = [x_{\mathrm{s}}, x_{\mathrm{e}}], \qquad x_0, \dots, x_{N_c}, \qquad
+x_0 = x_{\mathrm{s}}, \quad x_{N_c} = x_{\mathrm{e}}, \quad c = 0, \dots, N_c-1.
 $$
 
 The cell widths are
 
-$$Δx_c = x^{\mathrm{face}}_{c+1} - x^{\mathrm{face}}_{c} > 0 .$$
+$$Δx_c = x_{c+1} - x_c > 0 .$$
 
 The same symbols are used in [Grading1D.md](Grading1D.md) and [Mesh1D.md](Mesh1D.md): $R$ is the requested largest-to-smallest width ratio, $r$ is the growth factor for one exponent step, $e_c$ is the exponent of cell $c$, and $S = \max_c e_c$ is the exponent span. See [grading ratios](../../CFD_Symbol_Registry.md#grading-ratios) and [grading indices and exponents](../../CFD_Symbol_Registry.md#grading-indices-and-exponents).
 
@@ -466,4 +466,4 @@ $R=3.0$ can use `Make_Faces_With_Total_Ratio()` as in the current example above.
 
 Key points: the pattern is a name, not a number (V1, [Section 2.4](#24-invariants)); the ratio $r$ is a separate parameter ([Section 2.5](#25-what-the-set-deliberately-leaves-undetermined)); a value obtained by `static_cast` may be unnamed ([Section 3.6](#36-values-representation-and-unnamed-states)); "Forward" and "Backward" describe width order by cell index, independently of the flow direction ([Section 1.4](#14-what-this-file-does-not-describe)).
 
-The next stage, [Grading1D.md](Grading1D.md), turns the selected pattern and $r$ into the face coordinates $x^{\mathrm{face}}_{0},\dots,x^{\mathrm{face}}_{N_c}$. The final stage, [Mesh1D.md](Mesh1D.md), uses those coordinates to build the finite-volume mesh.
+The next stage, [Grading1D.md](Grading1D.md), turns the selected pattern and $r$ into the face coordinates $x_0,\dots,x_{N_c}$. The final stage, [Mesh1D.md](Mesh1D.md), uses those coordinates to build the finite-volume mesh.

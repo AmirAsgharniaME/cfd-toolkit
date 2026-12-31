@@ -44,16 +44,16 @@ The rule that takes a label and a time and returns the current position is calle
 
 ### Reading the equations of motion and observation
 
-The following equations use the notation of *Eulerian and Lagrangian Views in Fluid Mechanics*, Sections 1.1–1.2 of the original Theory Guide. Read the capital position vector as the particle label, the lower-case position vector as the current position, and the last argument as time.
+The following equations adapt the notation of *Eulerian and Lagrangian Views in Fluid Mechanics*, Sections 1.1–1.2 of the original Theory Guide. Read the capital position vector as the particle label, the lower-case position vector as the current position, and the last argument as time.
 
 $$
-\mathbf{x}=\boldsymbol{\chi}(\mathbf{X},t)  \qquad (1)
+\vec{r}=\vec{\chi}(\vec{X},t)  \qquad (1)
 $$
 
 The Greek letter chi denotes the motion. At the reference instant the output position is the label itself. To find the velocity of one particle, vary the time in this expression while keeping the label fixed:
 
 $$
-\mathbf{v}(\mathbf{X},t)=\frac{\partial\boldsymbol{\chi}}{\partial t}(\mathbf{X},t)  \qquad (2)
+\vec{v}(\vec{X},t)=\frac{\partial\vec{\chi}}{\partial t}(\vec{X},t)  \qquad (2)
 $$
 
 Why is there a partial derivative here if we are following a particle? The motion takes both a label and a time as inputs. The partial derivative specifies which input we vary. Once we select one label, the result is just the ordinary time derivative of that particle's trajectory.
@@ -61,22 +61,24 @@ Why is there a partial derivative here if we are following a particle? The motio
 The velocity probes give us a different way to specify velocity. We supply a current position and a time, without first deciding which particle is there:
 
 $$
-\mathbf{u}=\mathbf{u}(\mathbf{x},t)  \qquad (3)
+\vec{u}=\vec{u}(\vec{r},t)  \qquad (3)
 $$
 
 At the instant the marked water passes a probe, its velocity must equal the velocity measured there. We can therefore put the position returned by the motion into the velocity field:
 
 $$
-\mathbf{v}(\mathbf{X},t)=\mathbf{u}(\boldsymbol{\chi}(\mathbf{X},t),t)  \qquad (4)
+\vec{v}(\vec{X},t)=\vec{u}(\vec{\chi}(\vec{X},t),t)  \qquad (4)
 $$
 
 The two velocity symbols distinguish the inputs to the two functions. They describe the same physical velocity at the meeting of particle and probe. The same construction gives the history of a scalar property such as temperature:
 
 $$
-\phi_L(\mathbf{X},t)=\phi(\boldsymbol{\chi}(\mathbf{X},t),t)  \qquad (5)
+\phi_L(\vec{X},t)=\phi(\vec{\chi}(\vec{X},t),t)  \qquad (5)
 $$
 
 Read the right-hand side from the inside out. **Find the particle. Then read the field there at that same time.** At 0.10 s the inner calculation selects the second station. The outer one reads 24.09 °C. The subscript on the left identifies the history we are building for one particle.
+
+The current position $\vec{r}$ is distinct from the reference-position label $\vec{X}$, which is not a pressure or a cell index. The velocity symbols describe physical velocity, not the stored sample sequence named $u$ in the symbol registry.
 
 ## How far can we get with fixed probes?
 
@@ -123,6 +125,8 @@ At the final instant, draw a north–south measuring line 1 m east of the source
 - **Streakline at 2 s.** The particle now on the measuring line has travelled for 1 s, so it left the source at 1 s. From 1 s to 2 s its northward speed rose from 1 to 2 m/s, averaging 1.5 m/s. The crossing is 1.5 m north.
 
 All three answers use the same velocity field. The pathline calculation uses the first half of the experiment, the streakline calculation uses the second half, and the streamline calculation uses only the final instant.
+
+The construction keeps a different input fixed in each case: the streamline fixes observation time at 2 s; the pathline fixes the particle marked at 0 s; the streakline fixes the source and observation time while varying the release time. The particle on the streakline at the measuring line is therefore not the initially marked particle.
 
 In a steady velocity field with unique trajectories away from stagnation points, a particle always encounters the same direction at a given location. A pathline and a streakline from the same source then lie along the same streamline. A finite exposure or a finite release may show only part of that curve. In an unsteady flow the curves can differ, as they do here, although they need not differ in every unsteady flow.
 

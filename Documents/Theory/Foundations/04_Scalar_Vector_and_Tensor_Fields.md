@@ -41,7 +41,7 @@ The **velocity vector** gives the direction of motion as well as the speed when 
 
 Now let the second engineer align the first axis with the motion. The same velocity has a first component of 0.50 m/s and two zero components. Neither engineer has moved relative to the pipe. They have simply chosen different axes to describe the same motion.
 
-**A vector is the physical quantity that both sets of components describe.** If we rotate the axes, the components change together according to the rotation. Three temperature readings from three probes do not become a vector just because we arrange them in a column.
+**A vector is the physical quantity that both sets of components describe.** An arrow identifies a named vector, such as velocity $\vec{u}$; the operation and its operand determine the type of a result. If we rotate the axes, the components change together according to the rotation. Three temperature readings from three probes do not become a vector just because we arrange them in a column.
 
 ### How much water crosses the opening?
 
@@ -59,6 +59,8 @@ The component of velocity along the normal is the **normal velocity**. We obtain
 For the first row, imagine the water moving for one hundredth of a second. Its downstream displacement is 0.30 cm. The volume that crosses the patch in that time is its area multiplied by this perpendicular distance: 1 cm² × 0.30 cm = 0.30 cm³. That gives 30 cm³/s. The sideways motion shifts the water along the plane of the patch without increasing the thickness of the layer that crosses it. We have taken the velocity to be uniform over the patch and constant during this short interval.
 
 The first two rows describe the very same patch and motion. Reversing the normal changes our sign convention. In the third row we have actually turned the patch, so a different amount of water crosses it.
+
+For a tilted patch, choose a normal with downstream and sideways components 0.6 and 0.8. The normal velocity is 0.30 × 0.6 + 0.40 × 0.8 = 0.50 m/s. With uniform velocity over the 1 cm² patch, the signed volume rate is 50 cm³/s. A different normal can give a negative component even though speed itself is never negative.
 
 We have used one vector at a point to obtain a **scalar** for each choice of normal. What happens when the answer we need for each normal is itself a vector?
 
@@ -81,6 +83,8 @@ In classical continuum mechanics, the balance of forces on a sufficiently small 
 Choose three perpendicular unit axes. For each axis, take the plane whose outward normal points along that axis and write down the three components of its traction. Put each traction vector in a column. We now have a three-by-three matrix.
 
 To find the traction on a tilted plane, multiply the first column by the first component of its unit normal, the second column by the second component and the third column by the third component. Add the three resulting vectors. This is ordinary matrix–vector multiplication.
+
+In this convention the first index of a stress component identifies the force direction and the second identifies the normal of its reference plane. Each component has units of Pa. Reversing the normal reverses the traction vector: it changes which material portion is being acted on, rather than reversing the physical state of stress.
 
 The physical rule that takes a normal vector and returns the traction vector is the **Cauchy stress tensor**, an example of a **second-order tensor**. Its components form a matrix once we choose axes. If we rotate the axes, we change both how we describe the input normal and how we describe the output force per unit area. The new matrix must still predict the same physical force on the same physical cut.
 

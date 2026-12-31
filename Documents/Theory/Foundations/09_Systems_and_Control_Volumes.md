@@ -91,6 +91,8 @@ $$
 
 For this steady throughflow the same mean follows from dividing the mass in the section by the mass flow rate. That is the calculation we made when we set the stopwatch. The time needed to flush out the last marked water in this model is **10 s**. An engineer changing from one liquid to another would have good reason to ask which time we had calculated.
 
+The mass divided by throughput is not the exit time of each particle. Its interpretation as a mean residence time here uses steady flow, conserved tracer, and a continuing throughflow with no trapped material; particles are weighted by incoming mass rate. Weighting the two transit times equally would describe a different sample and give about 6.67 s.
+
 ## Can we follow the water by moving the discs?
 
 In the first experiment we can. Slide both discs downstream at 0.20 m/s and every particle between them keeps its distance from each disc. The moving control volume coincides with the material volume for as long as this uniform motion continues in the pipe.
@@ -112,18 +114,18 @@ Look at a small patch of the control surface. Measure both the fluid velocity an
 
 $$
 \text{relative normal velocity}
-=\mathbf{u}\cdot\mathbf{n}-\text{normal velocity of the surface}.
+=\vec{u}\cdot\vec{n}-\text{normal velocity of the surface}.
 $$
 
 Here both normal components are signed. Over a short time, the relative normal distance travelled times the patch area gives the signed volume swept through the patch to first order. Multiplying by the local density and dividing by the elapsed time gives the outward mass flow rate per unit area:
 
 $$
-\rho\left(\mathbf{u}\cdot\mathbf{n}-\text{normal velocity of the surface}\right).
+\rho\left(\vec{u}\cdot\vec{n}-\text{normal velocity of the surface}\right).
 $$
 
 At the downstream disc the normal points downstream. The two relative normal velocities are +0.10 m/s and −0.10 m/s. At the upstream disc the normal points upstream, so **both** velocity projections change sign. The fast core enters there and the slow layer leaves.
 
-For a fixed surface the surface speed is zero, giving the familiar $\rho\mathbf{u}\cdot\mathbf{n}$ of Chapter 8. For a material boundary the relative normal velocity vanishes **at every point throughout the motion**. Motion tangent to a smooth patch does not carry fluid through it.
+For a fixed surface the surface speed is zero, giving the familiar $\rho\vec{u}\cdot\vec{n}$ of Chapter 8. For a material boundary the relative normal velocity vanishes **at every point throughout the motion**. Motion tangent to a smooth patch does not carry fluid through it.
 
 To keep the original water in the second experiment, the inner part of each marked end must advance 0.20 m farther than the outer part every second. In a pipe with a smoothly varying speed, an initially flat sheet of marked particles gradually bows downstream. The two rigid discs cannot reproduce that motion.
 
@@ -140,7 +142,7 @@ The mass of salt is an **extensive property**: we can add the amounts in disjoin
 Use $\phi$ for the local amount of a chosen scalar property per unit mass of fluid. A small volume $\mathrm{d}V$ contains mass $\rho\,\mathrm{d}V$, so its contribution to the total is $\rho\phi\,\mathrm{d}V$. In the notation of Section 3.2 of the original Theory Guide,
 
 $$
-\Phi_{\text{total}} = \int_V \rho(\mathbf{x},t)\,\phi(\mathbf{x},t)\,\mathrm{d}V
+\Phi_{\text{total}} = \int_V \rho(\vec{r},t)\,\phi(\vec{r},t)\,\mathrm{d}V
 $$
 
 The integral adds contributions using the density and specific property **at the same location**. We can perform it over the region occupied by our material system or over our chosen control volume. The integrand alone does not say which region to use a moment later.
@@ -188,7 +190,7 @@ Half the water *present* is in the saltier outer layer, but only a quarter of th
 On a fixed control surface, multiplying the outward mass flux density by the local amount per kilogram gives the outward **advective flux density** of the property. Adding the contributions over the entire surface gives the expression from Section 3.3 of the original Theory Guide:
 
 $$
-\text{Convective outflow} = \oint_{\partial V} \rho\phi(\mathbf{u}\cdot\mathbf{n})\,\mathrm{d}A
+\text{Convective outflow} = \oint_{\partial V} \rho\phi(\vec{u}\cdot\vec{n})\,\mathrm{d}A
 $$
 
 This is a **net** outward rate. The outlet contributes +0.030 g/s of salt. The inlet contributes −0.030 g/s, and no solution crosses the wall. The net rate is zero. The beaker measures the outlet contribution alone.

@@ -21,6 +21,8 @@ Assume steady operation, no change of phase, negligible changes in kinetic and g
 
 In one second, 0.020 kg of water enters and the same mass leaves. Raising that much water by one kelvin requires 0.020 × 4,200 = 84 joules. The heater supplies 420 joules to the water in that second. The temperature rise is therefore 420 ÷ 84 = 5 kelvins. A temperature difference of five kelvins is also a difference of five degrees Celsius.
 
+The reusable balance is **net heating power = mass flow rate × specific heat × mixed temperature rise**. Here the first two factors give 0.020 kg/s × 4,200 J/(kg·K) = 84 W/K. Dividing 420 W by 84 W/K gives 5 K. At the same net power and under the same assumptions, doubling the mass flow rate halves the rise to 2.5 K. The balance still cannot tell us the wall temperature: it contains no information about where the power enters or how heat reaches the water locally.
+
 **The predicted mixed outlet temperature is 25 °C.** This is a calculation from an energy balance, not a simulation result. We did not need the pipe diameter or the speed of the water at its centre. We did need the heat actually reaching the water. A heater rated at 420 watts would not establish that value if some of its power heated the surroundings.
 
 There is a subtle point in the prediction. A thermometer placed at the centre of the outlet need not read 25 °C. Water leaving near the heated wall may be warmer than water leaving near the centre. The mixed temperature depends on how much energy each part of the stream carries out, so a simple average of temperatures measured at equally spaced points need not give the right answer either.
