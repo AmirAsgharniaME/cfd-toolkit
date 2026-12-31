@@ -79,7 +79,7 @@ For the [current position](#domain-and-boundary), $\vec{r}=\vec{\chi}(\vec{X},t)
 
 For the [scalar field](#face-geometry-gradients-and-physical-transfer), $\phi_L(\vec{X},t)=\phi(\vec{\chi}(\vec{X},t),t)$. Its material derivative is $D\phi/Dt=\partial\phi/\partial t+\vec{u}\cdot\nabla\phi$, where the Eulerian partial time derivative holds position fixed. The physical temperature $T$ is distinct from the sample representation $T$ in [field storage](#field-storage).
 
-References: [Continuum hypothesis](Theory/Foundations/02_Continuum_Hypothesis_and_Material_Properties.md) · [Eulerian and Lagrangian descriptions](Theory/Foundations/06_Eulerian_and_Lagrangian_Descriptions.md) · [Material derivative](Theory/Foundations/07_Material_Derivative.md).
+References: [Continuum hypothesis](Theory/01_Foundations/02_Continuum_Hypothesis_and_Material_Properties.md) · [Eulerian and Lagrangian descriptions](Theory/01_Foundations/06_Eulerian_and_Lagrangian_Descriptions.md) · [Material derivative](Theory/01_Foundations/07_Material_Derivative.md).
 
 ## Continuous regions and fluxes
 
@@ -97,7 +97,7 @@ The region $V$ is distinguished by context from its volume measure and from the 
 
 These continuous quantities are distinct from the owner-oriented face normal $\vec{n}_f$, face flux-density sample $\vec{J}_f$, signed normal component $J_{n,f}$ and integrated face transfer $Q_f$. An internal face has opposite outward normals for its two incident cells; the owner-oriented reference and incidence sign provide a common orientation for their balances. See [face orientation](#face-orientation) and [physical transfer](#face-geometry-gradients-and-physical-transfer).
 
-References: [Integral theorems](Theory/Foundations/08_Integral_Theorems.md) · [Reynolds transport theorem](Theory/Foundations/10_Reynolds_Transport_Theorem.md).
+References: [Integral theorems](Theory/01_Foundations/08_Integral_Theorems.md) · [Reynolds transport theorem](Theory/01_Foundations/10_Reynolds_Transport_Theorem.md).
 
 ## Mesh counts and indices
 
