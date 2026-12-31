@@ -2,7 +2,7 @@
 
 **Audit status: COMPLETE** — inspected 2026-12-31. This is a static working-tree snapshot of `include/cfd/` and `src/`, with selected build rules, examples, tests and guides as evidence. Revision `2d2f66563091edd3ee7b29f41c204e295f445b8f` identifies HEAD, not necessarily the contents inspected. A path-scoped status check reported no changes in the inspected paths before this update; it does not establish that the whole repository is clean. COMPLETE denotes the scope of static inspection, not owner approval or proof of correctness. No build or test was run; static inspection does not establish compilation, numerical correctness, observed runtime behavior, installation or downstream compatibility. This report is not an approved architecture policy.
 
-**Post-audit, Phase 2A.1:** The three spatial vector headers moved from `include/cfd/vector/` to `include/cfd/math/vector/`. The C++ name `cfd::vector::Vector1D` is unchanged. Spatial vectors represent values at individual locations, whereas algebraic vectors represent collections of unknowns; algebraic storage remains in `linear_algebra/`. The inventory and findings below record the earlier audit.
+**Updates after the audit:** The three spatial vector headers moved from `include/cfd/vector/` to `include/cfd/math/vector/`. The C++ name `cfd::vector::Vector1D` is unchanged. Spatial vectors represent values at individual locations, whereas algebraic vectors represent collections of unknowns; algebraic storage remains in `linear_algebra/`. The [concept map](CONCEPT_MAP.md) and [theory guide](Theory_Guide.md) also moved into `Documents/`. Paths in this document reflect these moves; other findings and review coverage describe the earlier audit and have not been re-audited.
 
 ## Start here
 
@@ -11,7 +11,7 @@ The implemented path assembles steady, cell-centred 1D negative diffusion diverg
 | Module | Present role |
 |---|---|
 | `geometry`, `mesh` | Validated domains, 1D face geometry, connectivity and grading. |
-| `field`, `vector` | Mesh-bound cell and face values and a 1D geometric vector. |
+| `field`, `math/vector` | Mesh-bound cell and face values and a 1D geometric vector. |
 | `schemes`, `finite_volume/fvm`, `boundary` | Scalar interpolation helpers, internal diffusion and source assembly, separate boundary contributions. `fvc`, transient and advection files are placeholders. |
 | `fv_matrix`, `linear_algebra` | Mesh-associated 1D equation and tridiagonal storage, direct TDMA solve. |
 | `solvers`, `transport_model`, `time`, `io` | Reserved names only; the example supplies its own orchestration, property and console output. |
@@ -26,12 +26,29 @@ The rod path is `Domain1D → FvMesh1D → VolScalarField1D + FvMatrix1D → fvm
 
 The [symbol registry](CFD_Symbol_Registry.md) governs notation, especially [face geometry and transfer](CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer). The [documentation rules](CFD_Documentation_Rules.md) and [repository instructions](../AGENTS.md) govern project work. This document is an architecture audit, not a replacement for the component guides.
 
+## Development strategy and current milestone
+
+**Owner-provided direction:** Develop a conservative, face-based, cell-centred C++ finite-volume library for scalar transport. Build practical 1D capabilities first, keeping eventual 2D/3D use in mind without building a general multidimensional framework now. This direction is separate from the dated audit and its unapproved design proposals.
+
+**Current baseline (working-tree inspection):** `fvm::Laplacian` assembles paired owner and neighbour contributions for internal faces; boundary objects add diffusion contributions separately, and `TDMASolver` solves the resulting tridiagonal system. The rod example uses a uniform diffusivity, two Dirichlet boundaries and no volumetric source. The library separately provides Neumann and first-order Robin boundary assembly and `Source1D` for a constant volumetric source. Advection operator and solver files remain placeholders. The repository contains checks for diffusion, boundaries and an analytical linear profile; their presence does not establish that they passed. This inspection did not run numerical checks.
+
+**Current milestone — steady 1D scalar diffusion:** Stabilize a reusable diffusion capability beyond the rod example, rather than every possible diffusion model. Define the supported cases and establish a numerical baseline before adding advection. Candidates for owner review include a source-free analytical profile, a constant-source case with a known solution, and conservation of integrated face transfers against the volumetric source. The exact cases and tolerances remain open; these candidates are not a final acceptance policy.
+
+**Example for owner review — what to verify:** Keep the rod’s constant diffusivity and prescribed end values, then add a nonzero constant volumetric source. The analytical profile changes from linear to quadratic. Comparing the computed cell values with that profile checks solution accuracy. Separately, the signed sum of the two outward boundary transfers should equal the source integrated over the rod, since internal-face transfers cancel in pairs. A solution can satisfy this global balance and still have an inaccurate profile. For each agreed reference case, record the mesh, inputs, reference solution, error measure, tolerances and observed results so the same checks can be repeated after architectural changes.
+
+**Next milestone — steady 1D advection–diffusion:** Add advection to the established diffusion problem. Signed face mass flux, face-value reconstruction and inflow/outflow treatment provide concrete reasons to revisit operator, scheme and boundary responsibilities. Preserve the diffusion-only baseline, including when advective flux vanishes; no scheme, API, class hierarchy or directory layout is selected here.
+
+**Source terms:** A physical volumetric source can occur in diffusion alone or in advection–diffusion; it is not a mandatory third phase. It is distinct from boundary or discretization contributions that also enter the algebraic right-hand side. Extend source treatment beyond the existing constant source when a concrete equation requires it.
+
+**When to change the architecture:** Start each increment with a specific equation and reference case, identify what the existing design expresses, demonstrate any limitation, and review the smallest adequate change with the owner. Larger redesigns remain possible when concrete evidence justifies them. Verify earlier cases alongside the new one, then record the decision, rationale and remaining questions. Preserve equal-and-opposite internal-face transfers; 1D endpoint numbering and tridiagonal adjacency are not universal mesh rules. Defer non-ideal extensions and other future capabilities without prescribing their order.
+
 ## Summary of findings
 
 The face loop uses owner and neighbour connectivity and creates paired internal coefficients, but assumes 1D endpoint face numbering. The tridiagonal adapter also requires adjacent row numbers. `harmonic_mean` is selected directly by `Laplacian`; the standalone gradient helper is not used there. Boundary objects combine boundary data and diffusion-specific assembly. The private conductance helper is directly included by a test. Public install rules copy placeholders as well as implemented headers. The mesh move constructor omits face-area storage; the resulting source-level consequences and an actual test consumer are detailed below. Current `CMakeLists.txt:17` does not list the absent 2D/3D mesh sources mentioned in the project instructions; inspected test call sites use the current domain names. These observations do not establish that configuration or compilation succeeds.
 
 ## Contents
 
+- [Development strategy and current milestone](#development-strategy-and-current-milestone)
 - [Current architecture](#current-architecture)
 - [Proposals and decisions pending approval](#proposals-and-decisions-pending-approval)
 - [File inventory](#file-inventory)
@@ -140,7 +157,7 @@ Proposed owners are conceptual and require approval. Inputs and results describe
 | Boundary data and operator treatment | `BoundaryCondition1D::Apply` combines data and diffusion matrix mutation (`include/cfd/boundary/boundary1d/boundary_condition1d.hpp:23`) | Partial | boundary data plus operator-specific closure | boundary values, operator, mesh → face/row contributions |
 | Field storage and arithmetic | Cell/face tags and arithmetic are in `field1d.hpp:33` and `field1d_operators.hpp:11`; they do not discretize space | Supported in 1D | field | mesh entities and values → stored values / elementwise result |
 | Equation and algebra | `FvMatrix1D` owns `TridiagonalMatrix` and exposes it (`include/cfd/fv_matrix/fv_matrix1d.hpp:17`); TDMA solves it | Supported in 1D | fv equation; generic algebra backend | term contributions → rows → solution array |
-| Geometric versus algebraic vectors | `Vector1D` is a geometric value (`include/cfd/vector/vector1d.hpp:6`); TDMA uses `std::vector<double>` (`src/linear_algebra/solvers/tdma_solver.cpp:49`) | Partial | vector geometry and linear algebra separately | coordinates/components versus unknown arrays |
+| Geometric versus algebraic vectors | `Vector1D` is a geometric value (`include/cfd/math/vector/vector1d.hpp:6`); TDMA uses `std::vector<double>` (`src/linear_algebra/solvers/tdma_solver.cpp:49`) | Partial | vector geometry and linear algebra separately | coordinates/components versus unknown arrays |
 | Equation solver, coupling, I/O | solver, PIMPLE and writer files are skeletons; rod controls solve and output itself | Placeholder | equation workflow, coupling and I/O separately | equation and controls → solution; results → output |
 
 The abbreviated paths in the table start at `include/cfd/finite_volume/` where prefixed `fvc/` or `fvm/`, and at `include/cfd/field/field1d/` for the two field basenames.
@@ -170,7 +187,7 @@ Everything in this section is a proposal, not a change or approved policy. OpenF
 | `fv_matrix`, `linear_algebra` | Retain equation semantics separate from algebra storage and linear solves; reconsider exposing a particular storage type as the only equation interface when another dimension is designed. |
 | `boundary` | Retain boundary data in a boundary module; reconsider diffusion-specific `Apply` coupling when additional operators need different boundary treatment. |
 | `transport_model` | Reserve the conceptual role of providing physical properties, with no implied existing implementation. |
-| `vector` | Retain geometric value types separately from algebraic unknown arrays. |
+| `math/vector` | Retain geometric value types separately from algebraic unknown arrays. |
 | `time` | Reserve time state and field history independently from temporal discretization. |
 | `solvers`, `io` | Equation workflows and coupling algorithms are distinct from algebraic solvers; writers are separate from both. The rod is currently the workflow. |
 
@@ -194,7 +211,7 @@ include/cfd/                         src/
   geometry/                            geometry/
   mesh/mesh1d/                         mesh/mesh1d/
   field/field1d/                       field/field1d/
-  vector/                              [header-only values where suitable]
+  math/vector/                         [header-only values where suitable]
   finite_volume/fvc/                   finite_volume/fvc/
     [proposed] grad, div, ddt            [proposed] explicit evaluations
   finite_volume/fvm/                   finite_volume/fvm/
@@ -223,6 +240,8 @@ These are recommendations for review, not approved changes. No move or split is 
 The smallest reservation mechanism is a short architecture description of intended roles, with actual headers and sources added when an interface or implementation exists. Existing `.gitkeep` markers need no purpose boilerplate. This is a proposal, not an instruction to remove them now.
 
 ### Owner decisions before Phase 2
+
+This audit's proposed follow-up is not the advection milestone in the owner-provided strategy above; it does not schedule a migration.
 
 1. Keep the explicit/implicit-first organization or group by transport term?
 2. Should boundary data and diffusion-specific equation contributions become separate responsibilities, and what compatibility must existing `Apply` callers retain?
@@ -281,9 +300,9 @@ Each row accounts for one logical pair or one standalone file. In pair paths, `H
 | H `solvers/solvers1d/pimple_solver1d.hpp`; S `solvers/solvers1d/pimple_solver1d.cpp` | H guard skeleton; S include-only skeleton | No coupling algorithm | H I; S C | H missing; S missing | Proposed H: “Declare a 1D PIMPLE workflow.” S: “Coordinate a 1D PIMPLE coupling workflow.” Intent uncertain. |
 | H `time/time.hpp`; S `time/time.cpp` | H guard skeleton; S include-only skeleton | No time management | H I; S C | H missing; S missing | Proposed H: “Declare simulation time state.” S: “Manage simulation time state.” Intent uncertain. |
 | H `transport_model/transport_properties.hpp`; S `transport_model/transport_properties.cpp` | H guard skeleton; S include-only skeleton | No property model | H I; S C | H missing; S missing | Proposed H: “Declare transport material properties.” S: “Provide transport material properties.” Intent uncertain. |
-| H `vector/vector1d.hpp` | Header-only implementation | Geometric `Vector1D` | H I; no source referenced | adequate | Retain. |
-| H `vector/vector2d.hpp` | Guard skeleton | No 2D vector | H I; no source referenced | missing | Proposed: “Define a two-dimensional geometric vector.” Intent uncertain. |
-| H `vector/vector3d.hpp` | Guard skeleton | No 3D vector | H I; no source referenced | missing | Proposed: “Define a three-dimensional geometric vector.” Intent uncertain. |
+| H `math/vector/vector1d.hpp` | Header-only implementation | Geometric `Vector1D` | H I; no source referenced | adequate | Retain. |
+| H `math/vector/vector2d.hpp` | Guard skeleton | No 2D vector | H I; no source referenced | missing | Proposed: “Define a two-dimensional geometric vector.” Intent uncertain. |
+| H `math/vector/vector3d.hpp` | Guard skeleton | No 3D vector | H I; no source referenced | missing | Proposed: “Define a three-dimensional geometric vector.” Intent uncertain. |
 
 ### Directory markers and reconciliation
 
@@ -306,4 +325,4 @@ All byte-nonempty files were read in full, in numbered bounded ranges, through t
 | `src/` | 38 | 0 | 10 | 0 | 48 |
 | Combined | 82 | 1 | 20 | 0 | 103 |
 
-The prior inventory also recorded 103 files and 20 markers; comparison with the current physical paths found no added, missing or renamed paths. This comparison includes untracked files found on disk and does not establish a clean repository. No in-scope range remains incomplete. No builds, generators or tests were run for this review.
+At the time of the original audit, the prior inventory also recorded 103 files and 20 markers; comparison with the physical paths then found no added, missing or renamed paths. That comparison included untracked files found on disk and did not establish a clean repository. The three vector headers have since moved as noted above. No in-scope range remained incomplete in the original audit. No builds, generators or tests were run for this review.

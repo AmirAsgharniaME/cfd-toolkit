@@ -3,11 +3,13 @@
 > **C++ implementation References**
 >   - `Domain1D Class` — [domain1d.hpp](../../../include/cfd/geometry/domain/domain1d.hpp) · [domain1d.cpp](../../../src/geometry/domain/domain1d.cpp)
 
-`Domain1D` is the smallest geometric object in the toolkit: a closed one-dimensional coordinate interval `[x₀, x₁]` with `x₀ < x₁`. Everything else in the geometry and mesh stack is built from it. In the documented pipeline, the domain supplies the interval; [Grading_Type.md](../Mesh1D/Grading_Type.md) names how resolution is distributed over it; [Grading1D.md](../Mesh1D/Grading1D.md) converts that pattern into face coordinates; and [Mesh1D.md](../Mesh1D/Mesh1D.md) adds control-volume geometry, orientation and topology.
+`Domain1D` represents a closed one-dimensional coordinate interval for the geometry and mesh stack. Its represented endpoints and their difference are finite, with $x_0 < x_1$.
+
+The domain supplies the interval; [Grading_Type.md](../Mesh1D/Grading_Type.md) names a resolution distribution; [Grading1D.md](../Mesh1D/Grading1D.md) produces face coordinates; and [Mesh1D.md](../Mesh1D/Mesh1D.md) adds control-volume geometry, orientation and topology.
 
 ## How to Read This Document
 
-The class is described in three layers. Each layer answers a different question, and every public function of the class appears in all three.
+The class is described in three layers. Each layer answers a different question; the implementation map connects public operations to shared physical and mathematical ideas.
 
 | Layer | Question it answers | Section |
 |---|---|---|
@@ -15,7 +17,7 @@ The class is described in three layers. Each layer answers a different question,
 | **2. Mathematics** | What set, invariants and arithmetic describe that object? | [Section 2](#2-mathematics-the-closed-interval-and-its-arithmetic) |
 | **3. C++** | How is that description realised in code, and why is each detail there? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
-If you are reading the code and meet an unfamiliar function or rule, start at the **map in [Section 3.2](#32-map-every-c-element-and-the-paragraph-that-justifies-it)**, which links every C++ element to the physical and mathematical paragraph that justifies it. Shared notation is in the [symbol registry](../../CFD_Symbol_Registry.md).
+If you are reading the code and meet an unfamiliar function or rule, start at the **map in [Section 3.2](#32-implementation-map)**, which links every C++ element to the physical and mathematical paragraph that justifies it. Shared notation is in the [symbol registry](../../CFD_Symbol_Registry.md).
 
 ---
 
@@ -23,67 +25,51 @@ If you are reading the code and meet an unfamiliar function or rule, start at th
 
 ## 1.1 What a computational domain is
 
-In computational fluid dynamics, the governing equations (Navier–Stokes, energy, species transport, and so on) are posed on a spatial region. That region is the **domain**, written `Ω`. Its boundary, written `∂Ω`, is where boundary conditions are imposed: an inlet velocity, a wall temperature, an outlet pressure, a symmetry condition. See [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary).
+In computational fluid dynamics, governing equations describe quantities such as velocity and temperature over a spatial region. That region is the **domain**. Its boundary separates the region from its surroundings; boundary conditions specify how the model behaves there, for example a wall temperature or an inlet velocity.
 
 The domain is therefore the answer to the first question of any simulation: *where does the physics take place?* It comes before the mesh, because the region exists as a continuous object whether or not it is ever discretised.
 
 ## 1.2 In one dimension the region is a segment
 
-For a one-dimensional model, `Ω` is a line segment:
-
-$$
-\Omega = [x_0, x_1], \qquad x_0 < x_1
-$$
+For a one-dimensional model, the extent is represented by a line segment. Its two ends identify the two boundaries of the modelled region.
 
 Examples that occur in practice:
 
-- heat conduction in a rod extending from `x = 0` to `x = 10` m;
+- heat conduction along a rod ten metres long;
 - the axial coordinate of a pipe or duct, from inlet to outlet;
-- the normal coordinate of a boundary layer across a slab of thickness `L`;
+- the normal coordinate across a slab;
 - a radial or angular coordinate, if the model is one-dimensional in that variable.
 
-The coordinate is not necessarily Cartesian. The class is deliberately **coordinate-agnostic** ([Section 2.9](#29-coordinate-systems-and-higher-dimensions)): it stores two numbers and never asks whether the axis is `x`, `y`, `z`, `r`, or `θ`. Choosing the axis, and giving the numbers a unit, is the caller's job.
+The coordinate need not be Cartesian: an axial, radial or angular coordinate can describe the segment. Choosing the coordinate and its unit belongs to the model ([Section 2.1](#21-the-set)).
 
 ## 1.3 The interval is closed
 
-The domain includes its boundary:
+This representation includes both endpoints. That is a modelling convention: other mathematical formulations can describe an open interior and impose conditions on its boundary. In a finite-volume subdivision, physical boundary faces lie at the two ends; the boundary treatment specifies what happens there.
 
-$$
-\Omega = [x_0, x_1] = (x_0, x_1) \cup \{x_0\} \cup \{x_1\}
-$$
-
-This is forced by the physics, not a stylistic choice:
-
-1. **Boundary conditions live on the endpoints.** A wall at `x = 0` is a condition at `x = 0`; a condition cannot be applied to a point that is not part of the region.
-2. **Finite-volume boundary faces lie on `∂Ω`.** The first and last cell faces of a mesh are subsets of the boundary; they belong to the domain.
-3. **Geometric completeness.** `∂Ω` is part of the object being modelled — e.g. a rod of length 10 includes both ends.
-
-Conversely, the domain must have a genuine interior. A degenerate segment `[3, 3]` has no interior, so there is no space in which a control volume of positive size could be placed; every cell would have zero width and the discretisation would divide by zero. A reversed pair `[5, 2]` is not a region at all. Both are why `x₀ < x₁` is strict.
-
-Endpoints must also be finite numbers. `NaN` is not a location, and `±∞` is not a location inside any finite device; allowing either would poison every later computation (mesh spacing, cell centres, distances to boundaries).
+The representation requires the end to follow the start and a nonzero extent. A collapsed segment has no interior to subdivide into positive-width control volumes, while reversed bounds do not describe the chosen ordered interval. These are requirements of this representation, not universal laws of physics.
 
 ## 1.4 A domain is not a mesh
 
-These are two different physical objects and mixing them makes the code confusing:
+These are distinct objects:
 
-| Domain (`Domain1D`) | Mesh (`FvMesh1D`) |
+| Domain | Mesh |
 |---|---|
 | The continuous region where the equations hold | A subdivision of that region into finitely many cells |
 | Answers *where* | Answers *how finely* |
-| Geometric extent: `[x₀, x₁]` | Cell count $N_c$, cell widths $Δx_c$, faces, connectivity |
+| Geometric extent | Cell count, widths, faces and connectivity |
 | Exists before any discretisation | Constructed from the domain |
-| Says nothing about $N_c$ or $Δx_c$ | Says nothing about the physical extent beyond the domain it is given |
+| Says nothing about cell count or widths | Describes the subdivision of a given extent |
 
-A single domain can be meshed many ways (uniform, graded toward a wall, graded at both ends), and the domain is unchanged by that choice. In this toolkit the mesh *copies* the domain's bounds when it is built: later mutations of the domain neither update nor invalidate an existing mesh, so a changed domain requires a new mesh.
+A single domain can be meshed many ways (uniform, graded toward a wall, graded at both ends), and the domain is unchanged by that choice. Rectangular and cuboidal regions can be described as products of independent intervals.
 
 ## 1.5 What the domain deliberately does not describe
 
 - **No boundary conditions** — only the boundary locations, not the data placed on them.
 - **No discretisation** — no cell count, no spacing, no topology.
 - **No material properties, no time, no units** — those belong to the problem setup.
-- **No coordinate system** — see [Section 2.9](#29-coordinate-systems-and-higher-dimensions).
+- **No coordinate system** — see [Section 2.1](#21-the-set).
 
-This is by design: geometry is the shared foundation, and everything specific to a simulation stays in the solver or mesh layer.
+The mathematics must specify the endpoints, boundary, interior, extent and admissible changes before a mesh or boundary treatment is chosen.
 
 ---
 
@@ -91,225 +77,48 @@ This is by design: geometry is the shared foundation, and everything specific to
 
 ## 2.1 The set
 
-The state of a `Domain1D` is the pair of real endpoints `(x₀, x₁)`; see [domain and boundary notation](../../CFD_Symbol_Registry.md#domain-and-boundary). The object it denotes is the closed interval
+The [registered domain notation](../../CFD_Symbol_Registry.md#domain-and-boundary) identifies the closed interval and its boundary and interior:
 
 $$
-\Omega = \{\, x \in \mathbb{R} : x_0 \le x \le x_1 \,\}, \qquad x_0 < x_1
+\Omega=[x_0,x_1],\qquad \partial\Omega=\{x_0,x_1\},\qquad \operatorname{int}\Omega=(x_0,x_1).
 $$
 
-with
+The endpoints are included in the domain but excluded from its interior. A coordinate belongs to the domain exactly when it is at least the start and at most the end. The chosen coordinate can measure axial distance, radius, or angle; its units are chosen by the model and apply to both endpoints and their difference. No general coordinate symbol is introduced here because its registry entry is pending.
 
-$$
-\partial\Omega = \{x_0, x_1\}, \qquad \operatorname{int}\Omega = (x_0, x_1), \qquad |\Omega| = x_1 - x_0
-$$
+## 2.2 Admissible states and length
 
-`Ω` is compact and connected, with non-empty interior because `x₀ < x₁`. A point `x` is in the domain exactly when `x₀ ≤ x ≤ x₁`.
+The registered represented length is $L=x_1-x_0$, the endpoint difference. In exact arithmetic it measures the interval; in the implementation the subtraction is performed in `double` arithmetic. It is derived from the stored endpoints, not a separate input held in the state. A requested length is an input to some transformations and can differ from the represented length after rounding.
 
-## 2.2 The three invariants
-
-A pair `(x₀, x₁)` is a valid domain state only if three conditions hold. They are numbered here in the same order in which the code checks them ([Section 3.5](#35-validation)):
-
-| | Condition | Mathematical content | What failure means physically |
-|---|---|---|---|
-| **V1** | `x₀, x₁` finite | endpoints are real numbers | `NaN`/`±∞` is not a location |
-| **V2** | `x₀ < x₁` | interval is non-degenerate (`int Ω ≠ ∅`) | zero or negative extent: no region |
-| **V3** | `x₁ − x₀` finite | the extent is a finite number | an extent that cannot be represented in the number system used |
-
-Over the exact reals, V3 follows from V1: the difference of two finite reals is finite. In IEEE-754 binary64 arithmetic it does **not**: `−1e308` and `+1e308` are finite, but their exact difference `2e308` exceeds the largest representable double (`≈ 1.7977e308`) and rounds to `+∞` ([Section 3.5](#35-validation)). V3 is therefore a genuinely additional invariant arising from finite precision, not a redundant restatement of V1.
-
-## 2.3 Length is derived, not stored
-
-The length is a function of the endpoints,
-
-$$
-L = L(x_0, x_1) = x_1 - x_0
-$$
-
-It is not an independent state variable. Storing `(x₀, x₁)` is a minimal coordinate choice on the set of non-degenerate intervals: any two of `{x₀, x₁, L}` determine the third, so storing all three would require maintaining the relation `L = x₁ − x₀` as an extra invariant. Computing `L` from the endpoints satisfies that relation identically, at every moment.
-
-Note the distinction between the **requested** length `L_req` that a caller supplies and the **represented** length that the stored endpoints actually span:
-
-$$
-L_{\mathrm{rep}} = x_1 - x_0.
-$$
-
-They can differ ([Section 2.5](#25-represented-length-versus-requested-length)), and the class always reports the represented one.
-
-## 2.4 Construction: three maps, one of them rounded
-
-The class offers three ways to build a state:
-
-$$
-\begin{aligned}
-(0, L) &\longmapsto [0, L] \\
-(x_0, x_1) &\longmapsto [x_0, x_1] \\
-(x_0, L) &\longmapsto [x_0,\ \operatorname{fl}(x_0 + L)]
-\end{aligned}
-$$
-
-The first two are exact copies of their inputs (subject to V1–V3). The third involves a **floating-point sum**, written `fl(a + b)`: the exact sum `a + b` rounded to the nearest representable binary64 value, ties to even. When the exact sum is representable in the format, `fl` leaves it unchanged.
-
-For a positive increment within the gap from $x_0$ to its next representable value, the rounded result is $x_0$ or $\operatorname{next}(x_0)$ according to the midpoint and tie rule. Larger increments can cross several representable values. Three outcomes matter:
-
-1. `fl(x₀ + L) = x₀` — the increment is lost, the candidate interval collapses, V2 fails;
-2. `fl(x₀ + L) = next(x₀)` — the interval survives, but with `L_rep` equal to the local gap, larger than requested;
-3. `fl(x₀ + L)` larger still — when `L` spans several representable values, the rounded sum lands on the nearest one.
-
-The constructors do **not** predict which case occurs; they form the candidate endpoint and validate it ([Section 2.2](#22-the-three-invariants)). This is why the pair is said to be authoritative: whatever `fl` produces is what is stored, and validation accepts or rejects that stored pair.
-
-## 2.5 Represented length versus requested length
-
-### Spacing of the binary64 number line
-
-Near a magnitude `x`, the gap between adjacent doubles is
-
-$$
-\operatorname{gap}(x) = 2^{\,\lfloor \log_2 |x| \rfloor - 52}
-$$
-
-for a normal `x`; for `x ∈ [2^e, 2^{e+1})` this is `2^{e−52}`. The **unit in the last place** is this gap. The machine epsilon `ε = 2⁻⁵² ≈ 2.22e-16` is only the *relative* spacing near `1`; multiplying `x` by `ε` gives an **estimate** of the local gap, not its exact value:
-
-| `x` | `x · ε` (estimate) | `gap(x)` (exact) |
+| Condition | Requirement | Origin and consequence |
 |---|---|---|
-| `1.0` | `2.22e-16` | `2.220446049250313e-16` |
-| `1e10` | `2.22e-6` | `1.9073486328125e-6` |
-| `1e16` | `2.22` | `2.0` |
+| V1 | Both endpoints are finite. | The representation excludes non-finite locations. |
+| V2 | $x_0<x_1$. | This ordered, nondegenerate representation has a nonempty interior. |
+| V3 | The computed endpoint difference is finite. | Finite machine values can have a difference outside the representable range. |
+| V4 | A requested length is finite and strictly positive. | A length-based operation also requires its rounded candidate endpoints to satisfy V1–V3. |
 
-The round-to-nearest boundary between `x` and `next(x)` is half the gap. An increment smaller than `gap(x)/2` is lost; one larger rounds up to `next(x)`; an increment exactly at the midpoint is decided by ties-to-even.
+V1–V3 are implementation admissibility conditions, not physical laws. Exact finite real endpoints have a finite real difference, but for binary64, endpoints near minus and plus the largest finite value can produce an infinite floating-point difference. Adjacent representable endpoints or a positive subnormal difference can be accepted; this does not establish that a mesh can represent its faces and centres. Mesh construction checks its own geometry.
 
-### Examples
+## 2.3 Transformations and comparisons
 
-The examples below assume IEEE-754 binary64 (`double`) with round-to-nearest, ties-to-even.
+Construction can take both endpoints directly, use zero as the start and a supplied value as the end, or compute the end by adding a requested length to the supplied start. A bounds update replaces both endpoints; a single-endpoint update retains the other; a length update retains the start and adds the request to it. Each candidate pair must satisfy V1–V3, and the latter two length-based operations also require V4. These operations are partial: invalid candidates are rejected. In the implementation, rejected updates preserve the old pair.
 
-**Rounding loses the increment (V2 violation).** For `x₀ = 1e16` the gap is `2`, so `1e16 + 1` lies exactly on the midpoint between `1e16` and `1e16 + 2`. Ties-to-even keeps the even significand, which is `1e16`:
+Containment includes both endpoints and uses exact comparisons without a tolerance. Two valid intervals are equal exactly when their respective start endpoints and their respective end endpoints compare equal; inequality is the negation. This relation does not treat nearby values as equal. A tolerance can be useful in an application, but its choice changes the comparison and depends on that application.
 
-$$
-\operatorname{fl}(x_0 + 1) = x_0.
-$$
+## 2.4 Finite precision and worked case
 
-The construction is rejected.
+An addition of a positive requested length can round back to the start, advance to a nearby representable value, or overflow. Subsequent subtraction produces the represented length; it need not reproduce the request. For IEEE-754 binary64 with round-to-nearest, ties-to-even, the spacing immediately above $10^{16}$ is 2. A request of 3 gives a sum halfway between the values 2 and 4 above the start; ties-to-even selects the latter. The end is therefore 10000000000000004 and the represented length is 4. A request of 1 is halfway between the start and its successor and rounds back to the start, so V2 rejects it. These results depend on the format and rounding mode, neither of which C++ universally fixes. The same case is traced in the [standalone program](#318-standalone-usage).
 
-**Rounding inflates the length.** For `x₀ = 1e10` the gap is `1.9073486328125e-6`, half of it is `9.5367431640625e-7`. A request `L_req = 1e-6` is above that midpoint, giving:
-
-$$
-x_1 = \operatorname{next}(10^{10}), \qquad L_{\mathrm{rep}} = 1.9073486328125\times 10^{-6}.
-$$
-
-The represented length is roughly twice the request. A request `L_req = 5e-7` is below the midpoint, so the sum rounds back to `x₀` and the construction is rejected.
-
-**Rounding is deterministic, hence repeatable.** `1e16 + 3` lies halfway between `1e16 + 2` and `1e16 + 4`; the even significand is `1e16 + 4`, so `L_rep = 4.0` for a request of `3.0`. The same inputs reproduce the same result on every conforming platform, which is what makes exact equality ([Section 2.8](#28-equality)) meaningful.
-
-**Overflow of the difference (V3 violation).** Both endpoints below are finite, but their difference exceeds the largest double and rounds to `+∞`:
-
-$$
-x_0 = -10^{308}, \qquad x_1 = +10^{308}, \qquad x_1 - x_0 = 2\times10^{308}.
-$$
-
-The state is rejected even though V1 and V2 hold. Likewise a computed endpoint itself can overflow and be rejected by V1:
-
-$$
-\operatorname{fl}(10^{308} + 10^{308}) = +\infty.
-$$
-
-Two further facts about the binary64 format are used by the diagnostics ([Section 3.5](#35-validation)):
-
-- `digits10 = 15`: an input of up to 15 significant decimal digits round-trips through the format;
-- `max_digits10 = 17`: 17 significant decimal digits are enough to recover a finite `double` exactly from its decimal text. Distinct doubles therefore have distinct 17-digit decimal representations.
-
-Neither guarantee measures the **accuracy** of a computation; they only say that a stored value can be recovered from its printed form.
-
-## 2.6 Membership and special values
-
-Membership is the indicator of the closed interval:
-
-$$
-x \in \Omega \iff x_0 \le x \le x_1
-$$
-
-No tolerance `δ` is added, i.e. the class does not test `x₀ − δ ≤ x ≤ x₁ + δ`. Enlarging the interval would change the set itself, and the appropriate `δ` depends on the physical scale of the problem — a decision that belongs to the mesh or boundary-condition layer, not to the definition of the region.
-
-Special values are handled by the comparison rules of IEEE-754, not by special-case code. `NaN` compares unordered with everything, so both `NaN >= x₀` and `NaN <= x₁` are false and the point is outside — consistent with `NaN` not being a real number. `−∞` fails the lower comparison and `+∞` fails the upper one. A bounded closed interval contains neither.
-
-## 2.7 Mutation as partial maps, and the strong guarantee
-
-The valid-state set is:
-
-$$
-S = \{(x_0, x_1) : V1 \land V2 \land V3\}.
-$$
-
-Each mutator is a **partial** map on `S`:
-
-$$
-\begin{aligned}
-\operatorname{Set\_Bounds}(x_0', x_1') &: (x_0, x_1) \mapsto (x_0', x_1') \\
-\operatorname{Set\_Start}(x_0') &: (x_0, x_1) \mapsto (x_0', x_1) \\
-\operatorname{Set\_End}(x_1') &: (x_0, x_1) \mapsto (x_0, x_1') \\
-\operatorname{Set\_Length}(L) &: (x_0, x_1) \mapsto (x_0, \operatorname{fl}(x_0 + L))
-\end{aligned}
-$$
-
-Each map is defined only where the **resulting** pair satisfies V1–V3. Where it is undefined, the state is left untouched: after a failed update the object is still the previous valid domain. This is the mathematical content of the *strong exception guarantee* — an update happens completely or not at all, never partially.
-
-The single-endpoint setters are restrictions of `Set_Bounds` to one changed coordinate; sharing that map is what prevents an update from moving one endpoint into a reversed configuration.
-
-## 2.8 Equality
-
-Two closed non-degenerate intervals are equal as sets exactly when their endpoints coincide:
-
-$$
-[a, b] = [c, d] \iff a = c \ \wedge\ b = d, \qquad (a<b,\ c<d)
-$$
-
-Hence equality of domains is componentwise equality of the stored pairs, with no tolerance. A tolerance would also not be a proper equality: `|a − c| < δ` is not transitive, so domains could be "equal" to each other in a chain without the ends being equal. Tests and configuration comparisons rely on the exact relation, which is well defined and reproducible ([Section 2.5](#25-represented-length-versus-requested-length)).
-
-## 2.9 Coordinate systems and higher dimensions
-
-The interval lives in a **coordinate variable**; the letter `x` in this document is only a name for it. Nothing in the definition distinguishes a Cartesian `x` from a radius `r` or an angle `θ`; the mathematics is the same interval of reals. Mapping a physical region to a coordinate interval is the caller's modelling choice.
-
-In higher dimensions, a rectangular domain is a Cartesian product of intervals:
-
-$$
-\Omega_{2D} = I_x \times I_y, \qquad \Omega_{3D} = I_x \times I_y \times I_z
-$$
-
-so the one-dimensional interval is the building block: `Domain2D` and `Domain3D` are composed from `Domain1D` objects ([Section 3.12](#312-relationship-to-other-components)), and all of the invariants above apply to each factor independently.
+Likewise, finite endpoints approximately minus and plus $10^{308}$ have a difference outside binary64's finite range. The class checks the result rather than assuming that finite inputs imply a finite computed extent. These limitations are numerical, not additional physical boundaries.
 
 ---
 
 # 3. C++ Implementation: Physics and Mathematics in Code
 
-## 3.1 Files and namespace
+## 3.1 Sources and representation
 
-| | |
-|---|---|
-| Header | `include/cfd/geometry/domain/domain1d.hpp` |
-| Implementation | `src/geometry/domain/domain1d.cpp` |
-| Namespace | `cfd::geometry` |
+The [header](../../../include/cfd/geometry/domain/domain1d.hpp) declares `cfd::geometry::Domain1D` and defines its small queries and comparisons inline. The [source](../../../src/geometry/domain/domain1d.cpp) defines construction, updates, and validation helpers in an anonymous namespace. The [focused check](../../../tests/test_geometry/test_domain/test_domain1d/test_domain1d.cpp) exercises the contracts, including rounding and rejected updates.
 
-The header carries the class, its invariants as documentation, the inline queries (`Start_Coord`, `End_Coord`, `Length`, `IsContain`) and the comparison operators. The `.cpp` carries the constructors, the factory, the mutators, and the two validators. Validation runs only where state is created or changed, so it lives with the `.cpp`; queries cannot fail and stay in the header.
-
-## 3.2 Map: every C++ element and the paragraph that justifies it
-
-| C++ element | Physics ([Section 1](#1-physics-the-region-where-the-equations-are-solved)) | Mathematics ([Section 2](#2-mathematics-the-closed-interval-and-its-arithmetic)) | Implementation role |
-|---|---|---|---|
-| `start_coord_`, `end_coord_` | the two ends of the segment ([Section 1.2](#12-in-one-dimension-the-region-is-a-segment)–1.3) | the pair `(x₀, x₁)` ([Section 2.1](#21-the-set)) | private state; enforcing place of V1–V3 ([Section 3.3](#33-private-state-and-class-invariants)) |
-| `Domain1D(double domain_length)` | segment beginning at the origin ([Section 1.2](#12-in-one-dimension-the-region-is-a-segment)) | `(0, L) ↦ [0, L]` ([Section 2.4](#24-construction-three-maps-one-of-them-rounded)) | delegates to the two-argument constructor |
-| `Domain1D(double start, double end)` | segment given by its two ends | direct pair, V1–V3 checked ([Section 2.2](#22-the-three-invariants)) | initialise, then `Validate_Bounds` |
-| `From_Start_And_Length(start, length)` | start of the region and its extent | `(x₀, L) ↦ [x₀, fl(x₀+L)]` ([Section 2.4](#24-construction-three-maps-one-of-them-rounded)–2.5) | `Validate_Length`, then the two-argument constructor |
-| `Start_Coord()`, `End_Coord()` | the endpoints | `x₀`, `x₁` ([Section 2.1](#21-the-set)) | inline getters, `constexpr noexcept` |
-| `Length()` | size of the region | `L = x₁ − x₀`, derived ([Section 2.3](#23-length-is-derived-not-stored)) | inline subtraction, no stored length |
-| `IsContain(x)` | "is this point in the modelled region?" | `x ∈ [x₀, x₁]` ([Section 2.6](#26-membership-and-special-values)) | inline two-sided comparison |
-| `Set_Bounds(x₀', x₁')` | relocate/resize the region | partial map on `S` ([Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee)) | validate, then commit both |
-| `Set_Start_Coord(x₀')` | move one end | restriction of `Set_Bounds` ([Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee)) | delegates to `Set_Bounds` |
-| `Set_End_Coord(x₁')` | move the other end | restriction of `Set_Bounds` ([Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee)) | delegates to `Set_Bounds` |
-| `Set_Length(L)` | change the extent, keeping the start | `(x₀, x₁) ↦ (x₀, fl(x₀+L))` ([Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee)) | `Validate_Length`, then `Set_Bounds` |
-| `operator==`, `operator!=` | "same region" | componentwise equality ([Section 2.8](#28-equality)) | friend, exact comparison |
-| `Validate_Bounds` (internal) | rejects non-physical regions ([Section 1.3](#13-the-interval-is-closed)) | checks V1, V2, V3 in order ([Section 2.2](#22-the-three-invariants)) | anonymous-namespace helper, `.cpp` |
-| `Validate_Length` (internal) | rejects non-physical extents | finite `L` and `L > 0` ([Section 2.2](#22-the-three-invariants)) | anonymous-namespace helper, `.cpp` |
-| `Format_Coordinate` (internal) | — | round-trip decimal of a double ([Section 2.5](#25-represented-length-versus-requested-length)) | error-message helper, `.cpp` |
-
-## 3.3 Private state and class invariants
+The following source excerpt is from the header; it shows the entire private data section:
 
 ```cpp
 private:
@@ -317,61 +126,93 @@ private:
     double end_coord_;
 ```
 
-The two members are exactly the pair `(x₀, x₁)` of [Section 2.1](#21-the-set). There is no length member: `Length()` is the derived quantity of [Section 2.3](#23-length-is-derived-not-stored), so the class cannot hold an endpoint and a length that disagree.
+These owned `double` values are the authoritative endpoints; `Length()` computes their difference on demand. No references to caller data are retained. A constructed object has passed V1–V3. Copies and moves are implicitly supplied by C++, rather than explicitly declared public callables in this header. The mesh takes its own bounds snapshot as stated in the header; changing the domain does not update an existing mesh.
 
-Three design points follow directly from the mathematics:
+## 3.2 Implementation map
 
-1. **Two endpoints, not start + length.** Minimal state; the relation `L = x₁ − x₀` holds by construction.
-2. **`double`.** IEEE-754 binary64 is the working type of the rest of the toolkit, and the round-trip guarantees of [Section 2.5](#25-represented-length-versus-requested-length) are what the diagnostics rely on. A template would add complexity for a use case that does not arise; the validation rules assume a floating-point format.
-3. **`private`.** Every path that changes the pair passes through a validating function, so V1–V3 are a **class invariant**: they hold at the end of every operation of the class, not only at construction. This is what lets callers treat any `Domain1D` object as a valid region without re-checking it.
+Each row links a physical idea, its mathematical basis and the individual implementation contract. Internal helpers have their own row.
 
-## 3.4 Construction
+| C++ element | Physical role | Mathematical basis | Implementation responsibility |
+|---|---|---|---|
+| `Domain1D(double)` | [segment](#12-in-one-dimension-the-region-is-a-segment) | [transformations](#23-transformations-and-comparisons) | [origin constructor](#34-origin-constructor) |
+| `Domain1D(double, double)` | [segment](#12-in-one-dimension-the-region-is-a-segment) | [admissibility](#22-admissible-states-and-length) | [bounds constructor](#35-bounds-constructor) |
+| `From_Start_And_Length` | [segment](#12-in-one-dimension-the-region-is-a-segment) | [rounded length](#24-finite-precision-and-worked-case) | [factory](#36-factory) |
+| `Start_Coord` | [boundary](#13-the-interval-is-closed) | [set](#21-the-set) | [start query](#37-start-query) |
+| `End_Coord` | [boundary](#13-the-interval-is-closed) | [set](#21-the-set) | [end query](#38-end-query) |
+| `Length` | [extent](#12-in-one-dimension-the-region-is-a-segment) | [length](#22-admissible-states-and-length) | [length query](#39-length-query) |
+| `IsContain` | [closed region](#13-the-interval-is-closed) | [containment](#23-transformations-and-comparisons) | [membership query](#310-membership-query) |
+| `Set_Bounds` | [segment](#12-in-one-dimension-the-region-is-a-segment) | [transformation](#23-transformations-and-comparisons) | [bounds update](#311-bounds-update) |
+| `Set_Start_Coord` | [boundary](#13-the-interval-is-closed) | [transformation](#23-transformations-and-comparisons) | [start update](#312-start-update) |
+| `Set_End_Coord` | [boundary](#13-the-interval-is-closed) | [transformation](#23-transformations-and-comparisons) | [end update](#313-end-update) |
+| `Set_Length` | [extent](#12-in-one-dimension-the-region-is-a-segment) | [rounded length](#24-finite-precision-and-worked-case) | [length update](#314-length-update) |
+| `operator==` | [same region](#13-the-interval-is-closed) | [equality](#23-transformations-and-comparisons) | [equality operator](#315-equality-operator) |
+| `operator!=` | [same region](#13-the-interval-is-closed) | [inequality](#23-transformations-and-comparisons) | [inequality operator](#316-inequality-operator) |
+| `Validate_Bounds` (internal) | [representation constraints](#13-the-interval-is-closed) | [V1–V3](#22-admissible-states-and-length) | [bounds validation](#33-validation-and-diagnostics) |
+| `Validate_Length` (internal) | [representation constraints](#13-the-interval-is-closed) | [V4](#22-admissible-states-and-length) | [request validation](#33-validation-and-diagnostics) |
+| `Format_Coordinate` (internal) | [segment endpoints](#12-in-one-dimension-the-region-is-a-segment) | [finite precision](#24-finite-precision-and-worked-case) | [diagnostic formatting](#33-validation-and-diagnostics) |
 
-### Default start with a length
+## 3.3 Validation and diagnostics
+
+`Validate_Bounds` checks V1, V2, then V3, stopping at the first failure. `Validate_Length` checks V4 before a length-based factory or setter computes the end. The one-argument constructor instead delegates directly to the bounds constructor. The helpers are internal to the source translation unit. They throw `std::invalid_argument` for invalid inputs, with the following literal prefixes and inserted values:
+
+| Failure | Literal message prefix | Inserted values |
+|---|---|---|
+| V1 | `Domain1D bounds must be finite: start=` | start, then `, end=` and end |
+| V2 | `Domain1D bounds must be strictly increasing: start=` | start, then `, end=` and end |
+| V3 | `Domain1D interval length must be finite: start=` | start, then `, end=` and end |
+| V4 | `Domain1D length must be finite and > 0: length=` | requested length |
+
+`Format_Coordinate` streams values using the classic locale and `std::numeric_limits<double>::max_digits10` precision. This supports recovery of finite values from decimal text under suitable conversion conditions; formatting does not improve calculation accuracy. Stream or allocation failures may propagate independently of validation. In a constructor the members are initialized before the body checks them, but a throwing constructor produces no completed object. Updates validate before assignment, so even a failure while forming a diagnostic leaves the prior endpoints unchanged.
+
+All declaration and definition blocks in the following contracts are excerpts from the linked header and source, respectively; class-member indentation is removed for display. In inline definitions the header declaration is also the complete definition. Parameters representing coordinates or lengths use the caller's chosen coordinate units.
+
+## 3.4 Origin constructor
+
+**Purpose:** Construct the [segment](#23-transformations-and-comparisons) beginning at zero.
+
+Header declaration and source definition:
 
 ```cpp
 explicit Domain1D(double domain_length);
-```
 
-```cpp
 Domain1D::Domain1D(double domain_length)
     : Domain1D(0.0, domain_length) {}
 ```
 
-Creates `[0, L]` by delegating to the two-argument constructor. `explicit` prevents a bare number from silently becoming a domain:
+**Inputs and preconditions:** `domain_length` is the proposed end; the pair `(0.0, domain_length)` must meet V1–V3, which are checked.
 
-```cpp
-void foo(Domain1D d);
-foo(5.0);  // error: no implicit conversion from double to Domain1D
-```
+**Result and effects:** Constructs that pair; no return value. **Failure behaviour:** Invalid bounds throw `std::invalid_argument` as described in [validation](#33-validation-and-diagnostics); no object is constructed.
 
-### Arbitrary endpoints
+**Implementation walkthrough:** Delegation invokes the bounds constructor, which validates the pair. `explicit` prevents implicit conversion from a single `double` to a domain.
+
+## 3.5 Bounds constructor
+
+**Purpose:** Construct the interval from its [endpoints](#21-the-set).
+
+Header declaration and source definition:
 
 ```cpp
 Domain1D(double start_coord, double end_coord);
-```
 
-```cpp
 Domain1D::Domain1D(double start_coord, double end_coord)
     : start_coord_(start_coord), end_coord_(end_coord) {
     Validate_Bounds(start_coord_, end_coord_);
 }
 ```
 
-```cpp
-Domain1D domain(-5.0, 5.0);     // [-5, 5]
-Domain1D domain(100.0, 150.0);  // [100, 150]
-```
+**Inputs and preconditions:** `start_coord` and `end_coord` are checked against V1–V3. **Result and effects:** Stores the supplied pair; no return value. **Failure behaviour:** Invalid pairs throw `std::invalid_argument` with the [corresponding diagnostic](#33-validation-and-diagnostics); no object is constructed.
 
-The members are initialised from the arguments and then validated. Validation comes after initialisation because the member initialiser list runs before the constructor body; if `Validate_Bounds` throws, the constructor never completes and no object is returned, so no caller can observe the invalid state. The thrown `std::invalid_argument` is the rejection of V1, V2 or V3 ([Section 2.2](#22-the-three-invariants)).
+**Implementation walkthrough:** The initializer list copies the values into members before the body calls `Validate_Bounds`. An exception prevents completion of construction.
 
-### Static factory for start and length
+## 3.6 Factory
+
+**Purpose:** Construct from a start and a [requested length](#23-transformations-and-comparisons).
+
+Header declaration and source definition:
 
 ```cpp
 [[nodiscard]] static Domain1D From_Start_And_Length(double start_coord, double domain_length);
-```
 
-```cpp
 Domain1D Domain1D::From_Start_And_Length(double start_coord, double domain_length) {
     Validate_Length(domain_length);
     // Store the rounded endpoint; validate overflow/collapse and derive length
@@ -380,139 +221,51 @@ Domain1D Domain1D::From_Start_And_Length(double start_coord, double domain_lengt
 }
 ```
 
-This is the rounded map `(x₀, L) ↦ [x₀, fl(x₀+L)]` of [Section 2.4](#24-construction-three-maps-one-of-them-rounded). The sum `start_coord + domain_length` is evaluated first; the result is passed as the candidate endpoint to the two-argument constructor, which applies V1–V3. If the sum collapses to the start, `Validate_Bounds` rejects it; if it overflows, V1 rejects it.
+**Inputs and preconditions:** `start_coord` is the start; `domain_length` is the request. V4 and then V1–V3 for the computed pair are checked. **Result and effects:** Returns a new domain with the supplied start and rounded sum as end. **Failure behaviour:** Invalid length or candidate bounds throw `std::invalid_argument` with the [matching diagnostic](#33-validation-and-diagnostics); no domain is returned.
 
-`Validate_Length` is called first for a clearer diagnostic: a non-positive or non-finite request is reported as "length must be finite and > 0" before any endpoint arithmetic is attempted.
+**Implementation walkthrough:** The static function needs no existing object. It checks the request, computes the candidate sum, then invokes the bounds constructor. Overflow or rounding to the start can invalidate a positive request. `[[nodiscard]]` requests a diagnostic if the result is discarded; it does not change the computation.
 
-Why a factory and not a third constructor:
+## 3.7 Start query
 
-- A two-argument constructor cannot distinguish `(start, end)` from `(start, length)`; the named factory makes the second interpretation explicit at every call site.
-- The name signals that a computation (`fl`) is involved and therefore that the represented length may differ from the request ([Section 2.5](#25-represented-length-versus-requested-length)).
+**Purpose:** Return the [start endpoint](#21-the-set).
 
-`[[nodiscard]]` makes an ignored result a compiler warning:
-
-```cpp
-Domain1D::From_Start_And_Length(0.0, 10.0);  // warning: result unused
-```
-
-The result is the domain itself; discarding it means the call had no effect.
-
-## 3.5 Validation
-
-### Why an anonymous namespace
-
-```cpp
-namespace {
-
-std::string Format_Coordinate(double coord_value);
-void Validate_Bounds(double start_coord, double end_coord);
-void Validate_Length(double domain_length);
-
-} // anonymous namespace
-```
-
-The helpers are part of the implementation, not the interface: they are absent from the header and have internal linkage, so they cannot collide with names in other translation units. The public surface remains the class alone.
-
-### `Validate_Bounds`: the three invariants
-
-```cpp
-void Validate_Bounds(double start_coord, double end_coord) {
-    if (!std::isfinite(start_coord) || !std::isfinite(end_coord)) {
-        throw std::invalid_argument(
-            "Domain1D bounds must be finite: start=" + Format_Coordinate(start_coord) +
-            ", end=" + Format_Coordinate(end_coord));
-    }
-    if (end_coord <= start_coord) {
-        throw std::invalid_argument(
-            "Domain1D bounds must be strictly increasing: start=" + Format_Coordinate(start_coord) +
-            ", end=" + Format_Coordinate(end_coord));
-    }
-    if (!std::isfinite(end_coord - start_coord)) {
-        throw std::invalid_argument(
-            "Domain1D interval length must be finite: start=" + Format_Coordinate(start_coord) +
-            ", end=" + Format_Coordinate(end_coord));
-    }
-}
-```
-
-The checks are V1, V2 and V3 from [Section 2.2](#22-the-three-invariants), in that order:
-
-| Check | Code | Rejects | Why it is there |
-|---|---|---|---|
-| V1 | `!std::isfinite(start) \|\| !std::isfinite(end)` | `NaN`, `±∞` | not a location ([Section 1.3](#13-the-interval-is-closed)) |
-| V2 | `end <= start` | `[5, 2]`, `[3, 3]` | empty interior; zero-width cells ([Section 1.3](#13-the-interval-is-closed)) |
-| V3 | `!std::isfinite(end − start)` | `[−1e308, 1e308]` | finite endpoints, unrepresentable extent ([Section 2.2](#22-the-three-invariants)) |
-
-V2 uses `<=` rather than `<` because equality is exactly the degenerate case that must be rejected. V3 cannot be folded into V1: it is the case where both endpoints are finite but their difference is not ([Section 2.2](#22-the-three-invariants)).
-
-### `Validate_Length`: finite and positive
-
-```cpp
-void Validate_Length(double domain_length) {
-    if (!std::isfinite(domain_length) || domain_length <= 0.0) {
-        throw std::invalid_argument(
-            "Domain1D length must be finite and > 0: length=" + Format_Coordinate(domain_length));
-    }
-}
-```
-
-One test covers both bad cases: a length must be a finite, strictly positive real number for `[x₀, x₀+L]` to be a non-degenerate interval. A zero length would collapse the interval and a negative one would reverse it, so both are rejected here, before the sum.
-
-### `Format_Coordinate`
-
-```cpp
-// Preserve distinguishable double values in validation diagnostics.
-std::string Format_Coordinate(double coord_value) {
-    std::ostringstream output;
-    output.imbue(std::locale::classic());
-    output << std::setprecision(std::numeric_limits<double>::max_digits10) << coord_value;
-    return output.str();
-}
-```
-
-- `std::locale::classic()` fixes the decimal point to `.` and removes thousands separators, so the message reads the same regardless of the user's locale (`1.5`, never `1,5`).
-- `max_digits10` (= 17 for `double`, [Section 2.5](#25-represented-length-versus-requested-length)) is the smallest precision from which a finite `double` round-trips. With the default precision of 6, different doubles such as `1.0000000000000002` and `1.0` would print identically, and the diagnostic would hide the value that caused the failure.
-
-The formatted values are appended to the exception messages quoted above, so a failed validation reports the exact coordinates it saw.
-
-## 3.6 Inspection methods
+Header declaration and inline definition:
 
 ```cpp
 [[nodiscard]] constexpr double Start_Coord() const noexcept { return start_coord_; }
+```
+
+**Inputs and preconditions:** No arguments; called on a valid object. **Result and effects:** Returns the stored start by value without mutation. **Failure behaviour:** No input rejection; `noexcept` promises no exception. **Implementation walkthrough:** The inline body reads the member. `const` permits calls on a const domain; `constexpr` allows constant evaluation when otherwise possible, and `[[nodiscard]]` requests a diagnostic for an ignored result.
+
+## 3.8 End query
+
+**Purpose:** Return the [end endpoint](#21-the-set).
+
+Header declaration and inline definition:
+
+```cpp
 [[nodiscard]] constexpr double End_Coord() const noexcept { return end_coord_; }
+```
+
+**Inputs and preconditions:** No arguments; called on a valid object. **Result and effects:** Returns the stored end by value without mutation. **Failure behaviour:** No input rejection; `noexcept` promises no exception. **Implementation walkthrough:** The body reads the member; `const`, `constexpr`, and `[[nodiscard]]` have the same roles as in the [start query](#37-start-query).
+
+## 3.9 Length query
+
+**Purpose:** Return the [represented endpoint difference](#22-admissible-states-and-length).
+
+Header declaration and inline definition:
+
+```cpp
 [[nodiscard]] constexpr double Length() const noexcept { return end_coord_ - start_coord_; }
 ```
 
-### The four qualifiers
+**Inputs and preconditions:** No arguments; called on a valid object. **Result and effects:** Returns the computed `double` difference without mutation. **Failure behaviour:** No input rejection; `noexcept` promises no exception. **Implementation walkthrough:** Subtraction is performed on each call; no requested length is stored. The qualifiers have the same roles as in the [start query](#37-start-query).
 
-| Qualifier | Meaning here |
-|---|---|
-| `[[nodiscard]]` | discarding the result is almost certainly a mistake, so the compiler warns (`domain.Start_Coord();`) |
-| `constexpr` | the body is a constant expression if applied to an object usable in one: it is a single member read with no hidden work |
-| `const` | does not modify the object; callable through a `const Domain1D&` |
-| `noexcept` | cannot throw: it only reads a `double`, so no exception path exists |
+## 3.10 Membership query
 
-A note on `constexpr`: neither constructor is `constexpr`, so no `Domain1D` object can be created inside a constant expression today. The specifier records that the query is a trivial read and keeps the door open; it does not currently provide a compile-time path through the public API.
+**Purpose:** Test [closed containment](#23-transformations-and-comparisons).
 
-## 3.7 Length
-
-```cpp
-[[nodiscard]] constexpr double Length() const noexcept {
-    return end_coord_ - start_coord_;
-}
-```
-
-This is [Section 2.3](#23-length-is-derived-not-stored) in one line: the length is recomputed from the authoritative endpoints on every call, never cached, so it always agrees with the stored pair and always reports the **represented** extent.
-
-```cpp
-auto d  = Domain1D::From_Start_And_Length(0.0, 10.0);
-double len = d.Length();                    // 10.0
-
-auto d2 = Domain1D::From_Start_And_Length(1e16, 3.0);
-double len2 = d2.Length();                  // 4.0 (endpoint rounding, §2.5)
-```
-
-## 3.8 Membership testing
+Header declaration and inline definition:
 
 ```cpp
 [[nodiscard]] bool IsContain(double coordinate) const noexcept {
@@ -520,32 +273,17 @@ double len2 = d2.Length();                  // 4.0 (endpoint rounding, §2.5)
 }
 ```
 
-Two closed comparisons implement `x ∈ [x₀, x₁]` ([Section 2.6](#26-membership-and-special-values)): both endpoints are included. The IEEE-754 special cases need no extra code:
+**Inputs and preconditions:** `coordinate` is the value to test; no finite-value precondition is checked. **Result and effects:** Returns true only if both comparisons pass; no mutation. Endpoints pass, while NaN and infinities fail for finite bounds. **Failure behaviour:** No rejection or exception; `noexcept` applies. **Implementation walkthrough:** `&&` combines inclusive comparisons, short-circuiting the second when the first fails. No tolerance or mesh cell lookup is involved.
+
+## 3.11 Bounds update
+
+**Purpose:** Replace [both endpoints](#23-transformations-and-comparisons).
+
+Header declaration and source definition:
 
 ```cpp
-Domain1D domain(0.0, 10.0);
+void Set_Bounds(double start_coord, double end_coord);
 
-domain.IsContain(5.0);    // true  (inside)
-domain.IsContain(0.0);    // true  (on boundary)
-domain.IsContain(10.0);   // true  (on boundary)
-domain.IsContain(-1.0);   // false (outside)
-
-domain.IsContain(std::numeric_limits<double>::quiet_NaN());  // false (unordered)
-domain.IsContain(std::numeric_limits<double>::infinity());   // false
-domain.IsContain(-std::numeric_limits<double>::infinity());  // false
-```
-
-`NaN` makes both comparisons false because `>=` and `<=` are unordered with `NaN`; `±∞` fail one comparison because the interval is bounded.
-
-There is deliberately no tolerance: the predicate tests the set `Ω` exactly ([Section 2.6](#26-membership-and-special-values)). It does not assign a point to a cell, apply a boundary condition, or compute a distance — those are mesh and solver operations, and a tolerance would have to be chosen there, for the physical scale of that problem.
-
-## 3.9 Mutation operations
-
-The pattern in all four mutators is [Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee): **validate first, commit second**. If validation throws, no member has been written, and the object is unchanged.
-
-### `Set_Bounds`
-
-```cpp
 void Domain1D::Set_Bounds(double start_coord, double end_coord) {
     Validate_Bounds(start_coord, end_coord);
     start_coord_ = start_coord;
@@ -553,27 +291,47 @@ void Domain1D::Set_Bounds(double start_coord, double end_coord) {
 }
 ```
 
-The two assignments come after the validation for a reason: they cannot both be reached partially, so a rejected update never leaves one endpoint new and the other old. Writing first and validating later would expose exactly that invalid state.
+**Inputs and preconditions:** `start_coord` and `end_coord` are checked as a pair against V1–V3. **Result and effects:** Returns `void` and stores both values on success. **Failure behaviour:** Invalid pairs throw `std::invalid_argument` with the [matching diagnostic](#33-validation-and-diagnostics); the original pair remains unchanged.
 
-### Single-endpoint updates
+**Implementation walkthrough:** Validation precedes either assignment. The built-in `double` assignments then commit both values without throwing.
+
+## 3.12 Start update
+
+**Purpose:** Replace the start while retaining the end ([transformations](#23-transformations-and-comparisons)).
+
+Header declaration and source definition:
 
 ```cpp
+void Set_Start_Coord(double start_coord);
+
 void Domain1D::Set_Start_Coord(double start_coord) { Set_Bounds(start_coord, end_coord_); }
+```
+
+**Inputs and preconditions:** `start_coord` and the current end must satisfy V1–V3; the delegated call checks them. **Result and effects:** Returns `void`; stores the new start and retains the end. **Failure behaviour:** Invalid candidate throws `std::invalid_argument` with the [bounds diagnostic](#33-validation-and-diagnostics); both endpoints remain unchanged. **Implementation walkthrough:** The method passes the proposed start and stored end to `Set_Bounds`, which validates before committing.
+
+## 3.13 End update
+
+**Purpose:** Replace the end while retaining the start ([transformations](#23-transformations-and-comparisons)).
+
+Header declaration and source definition:
+
+```cpp
+void Set_End_Coord(double end_coord);
+
 void Domain1D::Set_End_Coord(double end_coord) { Set_Bounds(start_coord_, end_coord); }
 ```
 
-Both delegate to `Set_Bounds`, so the validation of [Section 3.5](#35-validation) applies to the pair that would result. This is what makes
+**Inputs and preconditions:** `end_coord` and the current start must satisfy V1–V3; the delegated call checks them. **Result and effects:** Returns `void`; stores the new end and retains the start. **Failure behaviour:** Invalid candidate throws `std::invalid_argument` with the [bounds diagnostic](#33-validation-and-diagnostics); both endpoints remain unchanged. **Implementation walkthrough:** The method passes the stored start and proposed end to `Set_Bounds`, which validates before committing.
+
+## 3.14 Length update
+
+**Purpose:** Replace the end using a [requested length](#23-transformations-and-comparisons), keeping the start.
+
+Header declaration and source definition:
 
 ```cpp
-Domain1D d(0.0, 10.0);   // [0, 10]
-d.Set_Start_Coord(15.0); // throws: would produce [15, 10]
-```
+void Set_Length(double domain_length);
 
-leave `d` at `[0, 10]`: the reversal is detected before either member is written.
-
-### `Set_Length`
-
-```cpp
 void Domain1D::Set_Length(double domain_length) {
     Validate_Length(domain_length);
     // Set_Bounds validates the rounded endpoint before committing either bound.
@@ -581,212 +339,77 @@ void Domain1D::Set_Length(double domain_length) {
 }
 ```
 
-This is the map `(x₀, x₁) ↦ (x₀, fl(x₀+L))` of [Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee). The start is preserved, the end is computed with the same rounded sum as the factory ([Section 3.4](#34-construction)), and `Set_Bounds` checks the resulting pair. Two checks are needed because a valid length can still produce an invalid endpoint:
+**Inputs and preconditions:** `domain_length` must pass V4; the computed candidate must pass V1–V3. Both are checked. **Result and effects:** Returns `void`; preserves the start and stores the computed end. **Failure behaviour:** Invalid request or candidate throws `std::invalid_argument` with the [matching diagnostic](#33-validation-and-diagnostics); both original endpoints remain unchanged.
 
-```cpp
-Domain1D d(1e308, 1.5e308);
-d.Set_Length(1e308);   // Validate_Length passes; the sum overflows; Set_Bounds throws (V1)
-// d is still [1e308, 1.5e308]
-```
+**Implementation walkthrough:** First validate the request, then add it to the current start, then delegate candidate validation and commit to `Set_Bounds`. A finite positive request can still overflow or collapse in the addition, as in the [worked case](#24-finite-precision-and-worked-case).
 
-Because endpoints remain authoritative, the stored length may differ from the request exactly as in [Section 2.5](#25-represented-length-versus-requested-length):
+## 3.15 Equality operator
 
-```cpp
-Domain1D d(0.0, 10.0);
-d.Set_Length(5.0);          // [0, 5]
+**Purpose:** Compare [endpoint pairs](#23-transformations-and-comparisons) exactly.
 
-Domain1D d2(1e16, 1e16 + 2.0);
-d2.Set_Length(5.0);         // end rounds to 1e16 + 4.0; d2.Length() == 4.0
-d2.Set_Length(0.5);         // throws: the sum rounds back to the start (V2)
-```
-
-## 3.10 Equality comparison
+Header declaration and inline definition:
 
 ```cpp
 friend bool operator==(const Domain1D& a, const Domain1D& b) noexcept {
     return a.start_coord_ == b.start_coord_ && a.end_coord_ == b.end_coord_;
 }
+```
+
+**Inputs and preconditions:** `a` and `b` refer to valid domains and are borrowed for the call. **Result and effects:** Returns true when both corresponding endpoint comparisons succeed; neither object changes. Signed zeros compare equal. **Failure behaviour:** No input rejection; `noexcept` promises no exception. **Implementation walkthrough:** This non-member friend can read private members; `const` references avoid copying and prevent mutation, and `&&` short-circuits. No tolerance is applied.
+
+## 3.16 Inequality operator
+
+**Purpose:** Test the negation of [endpoint equality](#23-transformations-and-comparisons).
+
+Header declaration and inline definition:
+
+```cpp
 friend bool operator!=(const Domain1D& a, const Domain1D& b) noexcept {
     return !(a == b);
 }
 ```
 
-This is the componentwise relation of [Section 2.8](#28-equality). `==` and `!=` are `friend`s rather than members so the operator is symmetric: both operands are ordinary parameters and `a == b` / `b == a` are the same test. The comparison is **exact** — no tolerance — which keeps the relation transitive and makes it usable in tests and configuration checks.
+**Inputs and preconditions:** `a` and `b` refer to valid domains and are borrowed for the call. **Result and effects:** Returns false precisely when equality returns true; no mutation. **Failure behaviour:** No input rejection; `noexcept` promises no exception. **Implementation walkthrough:** The friend delegates to `operator==` and negates its boolean result, so both comparisons use the same exact relation.
+
+## 3.17 Pitfalls and caller responsibilities
+
+- A requested length can be rounded or rejected even when positive. Inspect the returned endpoints and represented length when the distinction matters; the [worked case](#24-finite-precision-and-worked-case) states its platform assumptions.
+- Exact domain equality does not compare values within a tolerance. If a calculation needs approximate comparison, the caller must choose a suitable tolerance and define what it means.
+- Domain validity does not guarantee a usable mesh at every requested resolution. Mesh construction checks its own representability. A later domain update does not change a mesh already constructed from its bounds.
+
+## 3.18 Standalone usage
+
+This complete program uses the factory, successful mutation, containment, and a handled rejected mutation. The checks make state preservation observable. It also traces the [quantitative case](#24-finite-precision-and-worked-case) when the machine meets its stated binary64 and rounding assumptions. Compile with the project C++20 compiler, the repository `include` directory, and `src/geometry/domain/domain1d.cpp`. Expected output on that platform is `normal: -2 3 5`, `rejected: unchanged`, and `rounded: 10000000000000004 4`, each on its own line; exit status is zero.
 
 ```cpp
-Domain1D d1(0.0, 10.0), d2(0.0, 10.0), d3(0.0, 10.0 + 1e-15);
-d1 == d2;   // true: identical endpoints
-d1 == d3;   // false: endpoints differ, however slightly
-```
+#include <cfd/geometry/domain/domain1d.hpp>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
 
-`noexcept` holds because comparing two `double`s cannot throw, so the operators can be used in `noexcept` contexts.
-
-## 3.11 Design decisions at a glance
-
-| Decision | Alternative not taken | Why (see also) |
-|---|---|---|
-| Store `(x₀, x₁)` | store start + length, or all three | minimal state; `L = x₁ − x₀` holds identically ([Section 2.3](#23-length-is-derived-not-stored)) |
-| Validate in every constructor | `IsValid()` checked by the caller afterwards | a `Domain1D` is always valid; failures surface at the point of error ([Section 2.2](#22-the-three-invariants)) |
-| Named factory `From_Start_And_Length` | overloaded two-argument constructor | removes the `(start, end)`/`(start, length)` ambiguity; flags the rounding ([Section 2.4](#24-construction-three-maps-one-of-them-rounded)) |
-| Compute `Length()` | cache the length | one source of truth; cannot drift from the endpoints ([Section 2.3](#23-length-is-derived-not-stored)) |
-| Strong exception guarantee | allow partial updates | after a failed update the object is still a valid domain ([Section 2.7](#27-mutation-as-partial-maps-and-the-strong-guarantee)) |
-| Exact equality | tolerance-based comparison | equality of closed intervals is componentwise; a tolerance is not transitive ([Section 2.8](#28-equality)) |
-| Anonymous namespace for helpers | public validation API | helpers are implementation detail; internal linkage ([Section 3.1](#31-files-and-namespace)) |
-| Coordinate-agnostic | a coordinate-system template/parameter | the interval is the same mathematics for `x`, `r`, `θ` ([Section 2.9](#29-coordinate-systems-and-higher-dimensions)) |
-| No geometric operations | area, subdivision, distances in the domain | those belong to discretisation (`FvMesh1D`), not to the region ([Section 1.4](#14-a-domain-is-not-a-mesh)) |
-| `double`, not a template | `template<typename T>` | binary64 is the toolkit's working type; the validation rules assume it ([Section 3.3](#33-private-state-and-class-invariants)) |
-
-## 3.12 Relationship to other components
-
-- **`Domain2D` / `Domain3D`**: built by composition from `Domain1D` axes, i.e. the Cartesian products of [Section 2.9](#29-coordinate-systems-and-higher-dimensions). Each axis carries its own invariant, so the product is valid iff all its factors are.
-- **`FvMesh1D`**: takes a `Domain1D` as the region to discretise. The mesh copies the bounds when constructed; the header states that later domain mutation neither synchronises nor invalidates existing meshes, so the updated extent is used only by a newly constructed mesh.
-- **Solver configurations**: use a domain to state the spatial extent of the problem.
-
-`Domain1D` deliberately does **not**: create meshes, store boundary conditions, discretise, solve equations, or handle time-dependent domains. It hands the next stage only the closed interval and its derived length. The next document, [Grading_Type.md](../Mesh1D/Grading_Type.md), begins with the question of how that interval should be subdivided.
-
-## 3.13 Common pitfalls and best practices
-
-### Pitfall: assuming the requested length is the stored length
-
-```cpp
-(void)Domain1D::From_Start_And_Length(1e16, 1.0);
-// throws std::invalid_argument: the sum rounds back to the start
-
-auto d = Domain1D::From_Start_And_Length(1e10, 1e-6);
-// d.Length() is 1.9073486328125e-6, not 1e-6
-```
-
-*Best practice:* compare the coordinate magnitude with the increment; keep the length well above `gap(start)/2`, and read the represented length from `Length()` when it matters ([Section 2.5](#25-represented-length-versus-requested-length)).
-
-### Pitfall: asserting a computed length is exact
-
-```cpp
-auto d = Domain1D::From_Start_And_Length(1.0, 0.3);
-assert(d.Length() == 0.3);   // fails: d.Length() == 0.30000000000000004
-```
-
-*Best practice:* use a tolerance when comparing computed floating-point quantities; use `==` only for identical stored endpoints ([Section 2.8](#28-equality)).
-
-### Pitfall: expecting an existing mesh to follow the domain
-
-```cpp
-#include "cfd/mesh/mesh1d/fv_mesh1d.hpp"
-
-Domain1D domain(0.0, 10.0);
-cfd::mesh::FvMesh1D mesh(domain, 100);   // mesh takes a snapshot of [0, 10]
-domain.Set_Length(20.0);                  // the mesh is unchanged
-```
-
-*Best practice:* construct a new mesh if the domain changes (see the header comment and [Section 1.4](#14-a-domain-is-not-a-mesh)).
-
-### Pitfall: expecting `==` to tolerate rounding
-
-```cpp
-auto d1 = Domain1D::From_Start_And_Length(0.0, 0.3);
-auto d2 = Domain1D::From_Start_And_Length(0.0, 0.1 + 0.2);
-assert(d1 == d2);   // fails: the represented endpoints differ
-```
-
-*Best practice:* treat domain equality as exact endpoint equality ([Section 2.8](#28-equality)).
-
-### Best practice: fail fast at construction
-
-```cpp
-try {
-    Domain1D domain(user_start, user_end);   // validates before any mesh exists
-} catch (const std::invalid_argument& e) {
-    // handle invalid input here
+int main() {
+    using cfd::geometry::Domain1D;
+    auto domain = Domain1D::From_Start_And_Length(-2.0, 5.0);
+    domain.Set_End_Coord(3.0);
+    if (!domain.IsContain(-2.0) || !domain.IsContain(3.0) || domain.Length() != 5.0)
+        return 1;
+    std::cout << "normal: " << domain.Start_Coord() << ' ' << domain.End_Coord()
+              << ' ' << domain.Length() << '\n';
+    const auto before = domain;
+    try {
+        domain.Set_Start_Coord(4.0);
+        return 2;
+    } catch (const std::invalid_argument&) {
+        if (domain != before || domain.Start_Coord() != -2.0 || domain.End_Coord() != 3.0)
+            return 3;
+        std::cout << "rejected: unchanged\n";
+    }
+    const auto rounded = Domain1D::From_Start_And_Length(1e16, 3.0);
+    std::cout << std::setprecision(17) << "rounded: " << rounded.End_Coord()
+              << ' ' << rounded.Length() << '\n';
 }
-```
-
-### Best practice: choose the named factory when the second number is a length
-
-```cpp
-auto domain = Domain1D::From_Start_And_Length(100.0, 50.0);  // [100, 150]
-// Domain1D domain(100.0, 150.0);  clear only to a reader who already knows the convention
-```
-
-## 3.14 Usage examples
-
-### Basic construction
-
-```cpp
-#include "cfd/geometry/domain/domain1d.hpp"
-
-using cfd::geometry::Domain1D;
-
-Domain1D pipe(5.0);                                     // [0, 5]
-Domain1D channel(-2.0, 3.0);                            // [-2, 3]
-auto rod = Domain1D::From_Start_And_Length(10.0, 20.0); // [10, 30]
-```
-
-### Querying and updating
-
-```cpp
-Domain1D domain(-5.0, 5.0);
-
-double x0  = domain.Start_Coord();  // -5.0
-double x1  = domain.End_Coord();    //  5.0
-double len = domain.Length();       // 10.0
-
-domain.Set_Bounds(-5.0, 15.0);      // [-5, 15]
-domain.Set_Start_Coord(-10.0);      // [-10, 15]
-domain.Set_End_Coord(20.0);         // [-10, 20]
-domain.Set_Length(50.0);            // [-10, 40]
-```
-
-### Error handling
-
-```cpp
-try {
-    Domain1D bad1(10.0, 5.0);       // throws: reversed bounds (V2)
-} catch (const std::invalid_argument&) { /* ... */ }
-
-try {
-    Domain1D bad2(0.0, NAN);        // throws: non-finite endpoint (V1)
-} catch (const std::invalid_argument&) { /* ... */ }
-
-try {
-    auto bad3 = Domain1D::From_Start_And_Length(0.0, -5.0);  // throws: non-positive length
-} catch (const std::invalid_argument&) { /* ... */ }
-
-Domain1D domain(0.0, 10.0);
-try {
-    domain.Set_Start_Coord(15.0);   // throws: would reverse the bounds
-} catch (const std::invalid_argument&) {
-    // domain is unchanged: still [0, 10] (strong guarantee, §2.7)
-}
-```
-
-### Using with higher-dimensional domains
-
-```cpp
-#include "cfd/geometry/domain/domain2d.hpp"
-
-using cfd::geometry::Domain1D;
-using cfd::geometry::Domain2D;
-
-Domain1D x_domain(0.0, 10.0);
-Domain1D y_domain(-5.0, 5.0);
-Domain2D rect(x_domain, y_domain);   // [0,10] × [-5,5]
-
-Domain1D x = rect.X_Domain();        // copy of x_domain
-Domain1D y = rect.Y_Domain();        // copy of y_domain
 ```
 
 ## Summary
 
-`Domain1D` is a closed interval with strict validation:
-
-- **Physics:** it is the region where the equations are posed; [Section 1](#1-physics-the-region-where-the-equations-are-solved) fixes its shape (a closed segment) and its role (domain, not mesh).
-- **Mathematics:** the state is the pair `(x₀, x₁)` with invariants V1–V3; length is derived; construction involving a sum is rounded, and that rounding is accepted and reported rather than hidden.
-- **C++:** two private doubles, validating constructors and setters, inline `noexcept` queries, exact equality — each element mapped to [Section 1](#1-physics-the-region-where-the-equations-are-solved)–[Section 2](#2-mathematics-the-closed-interval-and-its-arithmetic) in [Section 3.2](#32-map-every-c-element-and-the-paragraph-that-justifies-it).
-
-**Key takeaways:**
-
-- Endpoints are authoritative; length is derived on demand.
-- Every constructor and mutator validates; a rejected update leaves the object unchanged.
-- Floating-point rounding is acknowledged and handled by validation and `max_digits10` diagnostics.
-- The class is coordinate-agnostic and deliberately holds no geometry beyond its extent.
-
-For the next step in the same pipeline, continue with [Grading_Type.md](../Mesh1D/Grading_Type.md). It names the width distribution without yet creating faces; [Grading1D.md](../Mesh1D/Grading1D.md) then produces the face coordinates and [Mesh1D.md](../Mesh1D/Mesh1D.md) assembles the finite-volume mesh from them.
+A closed segment supplies the region for a one-dimensional model, independent of its mesh. Its finite ordered endpoints determine the represented length $L=x_1-x_0$. `Domain1D` stores those endpoints, validates construction and updates, and computes the difference on demand. A requested length can be changed by rounding; consumers must also establish that their mesh can represent the intended subdivision.

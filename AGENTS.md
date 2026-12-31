@@ -30,14 +30,13 @@ Start from control-volume faces and mesh connectivity. This rule MUST guide desi
 - Use `tests/` for standalone check programs.
 - Use `examples/` for the steady rod demonstration.
 - Use `cmake/` for package configuration input.
-- Use `Documents/` for the domain, mesh, and grading guides, the [concept map](Documents/CONCEPT_MAP.md), and the [theory guide](Documents/Theory_Guide.md).
+- Use `Documents/` for component guides, the [concept map](Documents/CONCEPT_MAP.md), the [theory guide](Documents/Theory_Guide.md), the [project architecture](Documents/CFD_Project_Architecture.md), and the [development map](Documents/CFD_Development_Map.md).
 - Use `Temp/` for tracked theory and documentation drafts.
 
 # Build
 
 - Configure from the repository root with CMake 3.20 or newer and a C++20 compiler.
 - Use a build directory outside the source tree for disposable checks.
-- Obtain the required maintainer confirmation before resolving the build configuration issue described under Pitfalls, then resolve the test compilation failures before running the full build.
 
 ```sh
 cmake -S . -B /tmp/cfd-toolkit-build
@@ -55,6 +54,7 @@ printf '\n' | /tmp/cfd-toolkit-build/bin/test_uniform_mesh1d
 /tmp/cfd-toolkit-build/bin/test_non_uniform_mesh1d
 /tmp/cfd-toolkit-build/bin/test_grading1d
 printf '\n' | /tmp/cfd-toolkit-build/bin/test_field1d
+/tmp/cfd-toolkit-build/bin/test_laplacian1d
 ```
 
 - Run the rod example after a successful build.
@@ -139,6 +139,7 @@ cmake --build /tmp/cfd-toolkit-build --target test_grading1d
 - Use `test_non_uniform_mesh1d` for nonuniform mesh geometry.
 - Use `test_grading1d` for grading profiles and width-based grading.
 - Use `test_field1d` for field storage and arithmetic.
+- Use `test_laplacian1d` for diffusion assembly checks.
 - Supply Enter to the domain, uniform mesh, and field checks when running interactively.
 - Run each executable directly; the root build file does not register CTest tests.
 
@@ -165,18 +166,6 @@ This convention is mandatory for all new C++ code. Preserve existing names and n
 - Follow `Documents/CFD_Documentation_Rules.md` when writing C++ documentation, and consult `Documents/CFD_Symbol_Registry.md` for shared notation.
 
 # Pitfalls
-
-- Configuration fails because the library source list contains absent files: `src/mesh/mesh2d/uniform_fv_mesh2d.cpp` and `src/mesh/mesh3d/uniform_fv_mesh3d.cpp`. Obtain maintainer confirmation before correcting the build configuration.
-
-```sh
-cmake -S . -B /tmp/cfd-toolkit-build
-```
-
-- The domain and uniform mesh checks call `set_End_Coord` and `from_start_and_length`, but the public interface uses `Set_End_Coord` and `From_Start_And_Length`; align the call sites before building those targets.
-
-```sh
-rg -n 'set_End_Coord|from_start_and_length|Set_End_Coord|From_Start_And_Length' tests include/cfd/geometry/domain/domain1d.hpp
-```
 
 - A moved mesh omits its face-area storage; transfer that storage in the move constructor before relying on face geometry after a move.
 
