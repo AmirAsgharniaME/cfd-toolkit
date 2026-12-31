@@ -4,7 +4,7 @@
 > - `Field1D` Class — [field1d.hpp](../../../include/cfd/field/field1d/field1d.hpp) · [field1d.cpp](../../../src/field/field1d/field1d.cpp)
 > - Field arithmetic Functions — [field1d_operators.hpp](../../../include/cfd/field/field1d/field1d_operators.hpp)
 > - `FvMesh1D` Class — [fv_mesh1d.hpp](../../../include/cfd/mesh/mesh1d/fv_mesh1d.hpp) · [fv_mesh1d.cpp](../../../src/mesh/mesh1d/fv_mesh1d.cpp)
-> - `Vector1D` value type — [vector1d.hpp](../../../include/cfd/vector/vector1d.hpp)
+> - `Vector1D` value type — [vector1d.hpp](../../../include/cfd/math/vector/vector1d.hpp)
 
 A one-dimensional finite-volume field stores scalar or one-component vector samples. At construction it assigns one value to each cell or to each face, including boundary faces. The defining constraint is that all samples have one location type and the field stays bound to the same live mesh object.
 
@@ -248,7 +248,7 @@ The shared-face terms $+J_{x,1}$ and $-J_{x,1}$ cancel. Adding the cell balances
 |---|---|---|
 | `include/cfd/field/field1d/field1d.hpp` | `src/field/field1d/field1d.cpp` | `cfd::field` |
 | `include/cfd/field/field1d/field1d_operators.hpp` | Same header | `cfd::field` |
-| `include/cfd/vector/vector1d.hpp` | Same header | `cfd::vector` |
+| `include/cfd/math/vector/vector1d.hpp` | Same header | `cfd::vector` |
 | `include/cfd/mesh/mesh1d/fv_mesh1d.hpp` | `src/mesh/mesh1d/fv_mesh1d.cpp` | `cfd::mesh` |
 
 The class header declares the template, constrains its supported types, and declares the aliases and external instantiations. It forward declares the mesh because the state holds a reference. The source includes the complete mesh definition to query its counts, defines the out-of-line members, and explicitly instantiates all four specialisations. Free operator templates are defined in their header for use at the call site.
@@ -1455,7 +1455,7 @@ Compile as C++20 and link the `cfd::toolkit` library target. The mesh has three 
 #include <cfd/field/field1d/field1d_operators.hpp>
 #include <cfd/geometry/domain/domain1d.hpp>
 #include <cfd/mesh/mesh1d/fv_mesh1d.hpp>
-#include <cfd/vector/vector1d.hpp>
+#include <cfd/math/vector/vector1d.hpp>
 
 int main()
 {

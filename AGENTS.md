@@ -25,6 +25,7 @@ Start from control-volume faces and mesh connectivity. This rule MUST guide desi
 # Layout
 
 - Use `include/` for public headers.
+- Use `include/cfd/math/vector/` for spatial vector value headers; keep algebraic vector storage under `linear_algebra/`.
 - Use `src/` for library implementations.
 - Use `tests/` for standalone check programs.
 - Use `examples/` for the steady rod demonstration.
@@ -74,6 +75,7 @@ printf '\n' | /tmp/cfd-toolkit-build/bin/steady_heat_conduction_rod1d
 - Use `cfd::mesh::GradingType` to select a graded mesh profile.
 - Use `cfd::field::VolScalarField1D` for cell-centered scalar values.
 - Use `cfd::field::SurfaceScalarField1D` for face-centered scalar values.
+- Include `<cfd/math/vector/vector1d.hpp>` for the spatial value type `cfd::vector::Vector1D`; the 2D and 3D vector headers are placeholders.
 - Use `cfd::field::VolVectorField1D` for cell-centered 1D vectors.
 - Use `cfd::field::SurfaceVectorField1D` for face-centered 1D vectors.
 - Construct `cfd::fv_matrix::FvMatrix1D` from the mesh.

@@ -20,7 +20,7 @@
 #include <type_traits>
 #include <vector>
 
-#include <cfd/vector/vector1d.hpp>
+#include <cfd/math/vector/vector1d.hpp>
 
 namespace cfd::mesh
 {
