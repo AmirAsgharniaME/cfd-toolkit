@@ -1398,7 +1398,7 @@ Field division validates all divisors before modifying any sample. For example, 
 | Component | Relationship and source limitation |
 |---|---|
 | [Domain1D](../Domain1D/Domain1D.md) | Supplies the interval from which the mesh is built; the field does not retain the domain. |
-| [Mesh1D](../Mesh1D/Mesh1D.md) | Supplies the borrowed mesh identity and initial site counts. Its current move constructor omits face-area storage. A mesh used by a field must remain stationary. |
+| [Mesh1D](../Mesh1D/Mesh1D.md) | Supplies the borrowed mesh identity and initial site counts. Move construction preserves the destination's face count and face-area values; source face-area storage is not guaranteed. A mesh used by a field must remain alive and stationary. |
 | `Vector1D` | Supplies the one-component vector representation and its componentwise arithmetic. |
 | `Diffusion` | Consumes a cell scalar diffusivity field and performs its own geometric and numerical checks. |
 

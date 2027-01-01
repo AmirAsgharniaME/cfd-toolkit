@@ -24,55 +24,31 @@ add_library(cfd_toolkit STATIC
     # Volume and surface fields
     src/field/field1d/field1d.cpp
 
-    # Explicit and implicit finite volume operators
-    src/finite_volume/fvc/fvc1d/div1d.cpp
-    src/finite_volume/fvc/fvc1d/grad1d.cpp
-    src/finite_volume/fvm/fvm1d/ddt1d.cpp
-    src/finite_volume/fvm/fvm1d/div1d.cpp
+    # Implicit finite volume operators
     src/finite_volume/fvm/fvm1d/diffusion1d.cpp
     src/finite_volume/fvm/fvm1d/source1d.cpp
 
     # Discretized equation containers
     src/fv_matrix/fv_matrix1d.cpp
-    src/fv_matrix/fv_matrix2d.cpp
-    src/fv_matrix/fv_matrix3d.cpp
 
     # Geometry
     src/geometry/domain/domain1d.cpp
     src/geometry/domain/domain2d.cpp
     src/geometry/domain/domain3d.cpp
 
-    # Output writers
-    src/io/gnuplot_writer.cpp
-    src/io/time_directory_writer.cpp
-    src/io/vtk_writer.cpp
-
     # Algebraic matrices, vectors, and solvers
-    src/linear_algebra/matrix/sparse_matrix.cpp
     src/linear_algebra/matrix/tridiagonal_matrix.cpp
-    src/linear_algebra/solvers/conjugate_gradient.cpp
-    src/linear_algebra/solvers/gauss_seidel_solver.cpp
     src/linear_algebra/solvers/tdma_solver.cpp
-    src/linear_algebra/vector.cpp
 
     # Finite volume meshes
     src/mesh/mesh1d/fv_mesh1d.cpp
     src/mesh/mesh1d/grading1d.cpp
 
-    # Gradient and interpolation scheme placeholders
+    # Gradient and interpolation schemes
     src/schemes/gradient/central_difference.cpp
     src/schemes/interpolation/arithmetic_mean.cpp
     src/schemes/interpolation/harmonic_mean.cpp
-    src/schemes/interpolation/upwind.cpp
 
-    # Equation solver workflows
-    src/solvers/solvers1d/advection_diffusion_solver1d.cpp
-    src/solvers/solvers1d/laplace_solver1d.cpp
-    src/solvers/solvers1d/pimple_solver1d.cpp
-
-    # Simulation time and transport properties
-    src/time/time.cpp
-    src/transport_model/transport_properties.cpp
 )
 
 # Consumers use the same namespaced target in add_subdirectory, FetchContent,

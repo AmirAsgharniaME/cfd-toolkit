@@ -472,8 +472,30 @@ void check_contracts()
     FvMesh1D source(unit, 3);
     const FvMesh1D copy(source);
     require(copy.N_Cells() == 3 && source.N_Cells() == 3, "Copy changed the source mesh");
+    const std::size_t face_count = source.N_Faces();
+    std::vector<double> face_areas;
+    for (std::size_t face = 0; face < face_count; ++face)
+    {
+        const double area = source.Face_Area(face);
+        require(std::isfinite(area), "Source face area is not finite");
+        face_areas.push_back(area);
+    }
     const FvMesh1D moved(std::move(source));
     require(moved.N_Cells() == 3, "Move construction lost geometry");
+    require(moved.N_Faces() == face_count, "Move construction lost faces");
+    for (std::size_t face = 0; face < face_count; ++face)
+    {
+        double area;
+        try
+        {
+            area = moved.Face_Area(face);
+        }
+        catch (const std::exception& error)
+        {
+            throw std::runtime_error(std::string("Moved destination Face_Area failed: ") + error.what());
+        }
+        require(area == face_areas[face], "Move construction changed a face area");
+    }
     // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from contract is under test.
     require(source.N_Cells() == 0 && source.N_Faces() == 0, "Moved-from mesh is not empty");
     require_exception<std::out_of_range>([&] { (void)source.Owner_Index(0); });

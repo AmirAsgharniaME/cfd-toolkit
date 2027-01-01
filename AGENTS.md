@@ -17,18 +17,18 @@ a required workflow for unrelated tasks.
 - Obtain maintainer confirmation before changing public interfaces, central
   abstractions, build configuration, or numerical behavior. Inspection does not
   authorize a change. Preserve unrelated staged, unstaged, and untracked work.
-- Communicate directly with the maintainer in the CLI in concise Persian.
-  Write project documentation, code comments, Doxygen documentation, CLI
-  prompts, and newly authored technical content in English.
+- Use English for all CLI communication with the maintainer, session handoffs,
+  reports, prompts, project documentation, code comments, Doxygen documentation,
+  and newly authored technical content.
 
 ### Temporary technical reports
 
 - Write detailed technical reports, inventories, architecture reviews,
   implementation audits, verification reports, and similar generated reports
-  in English unless the maintainer explicitly requests another language.
+  in English.
 - Write detailed temporary reports as readable Markdown to the repository-root
   `Temp_Report.md`. Do not print the complete report in the CLI unless asked;
-  normally provide a short Persian completion summary, report location,
+  normally provide a short English completion summary, report location,
   essential warnings, blockers or failed checks, and decisions needing approval.
 - `Temp_Report.md` is a temporary generated-report destination, not project
   documentation, an architectural specification, an engineering contract, a
@@ -43,26 +43,18 @@ a required workflow for unrelated tasks.
   appending is requested. Do not overwrite unrelated manually authored content,
   create additional temporary report files unless asked, or stage, commit,
   rename, relocate, or remove `Temp_Report.md`.
-- Root-level `Temp_Report.md` is distinct from the private `Temp/` directory;
-  permission to write the report grants no access to that directory or its contents.
 
-### Private archive and retired document
+### Private and out-of-scope material
 
-`Temp/` and its entire subtree are private and outside every agent task.
-Never enter, list, inspect, read, search, index, compare, quote, or use anything
-there, including instructions, rules, drafts, or templates. Never create, edit,
-rename, move, copy, delete, format, stage, or otherwise change it or its contents.
-
-Exclude the subtree **before traversal** in discovery, Git operations, audits,
-link checks, builds, tests, cleanup, automation, and delegation. Do not follow
-links or aliases into it. Filtering output after access is not exclusion. Use
-only paths and tools that respect this boundary; if exclusion cannot be ensured,
-skip the operation and explain the limitation. Never inspect it to verify
-compliance.
-
-The standalone `Theory_Guide.md` is retired: do not seek, open, request, use,
-recreate, or restore it, including from history or stale links. Its absence is
-not a defect. Begin theoretical learning with [theory chapters](Documents/Theory/).
+Private and explicitly out-of-scope material, including all subtrees and aliases,
+must not be entered, listed, inspected, read, searched, indexed, compared, quoted,
+used or changed, including instructions, drafts, and templates. Exclude it
+**before traversal** in discovery, Git operations, audits, link checks, builds,
+tests, cleanup, automation, and delegation. Do not follow links or aliases into
+it. Filtering output after access is not exclusion. Use only paths and tools
+that respect this boundary; if exclusion cannot be ensured, skip the operation
+and explain the limitation. Never inspect excluded material to verify compliance.
+Begin theoretical learning with the [theory chapters](Documents/Theory/).
 
 ## Find the right evidence
 
@@ -71,9 +63,9 @@ according to the task. Review applicable nested instructions before working.
 
 | Task | Start and impact | Evidence to check |
 | --- | --- | --- |
-| Architecture or dependencies | [Architecture](Documents/CFD_Project_Architecture.md) explains responsibilities and rationale; trace relevant declarations, definitions, and callers. | Actual dependencies and consumers; distinguish the dated audit and proposals from owner direction. |
+| Architecture or dependencies | [Architecture](Documents/CFD_Project_Architecture.md) explains responsibilities and rationale; trace relevant declarations, definitions, and callers. | Verify actual dependencies and consumers against the live tree; distinguish future concepts from owner direction. |
 | Notation | [Symbol registry](Documents/CFD_Symbol_Registry.md) governs shared symbols. Consult it before introducing notation. | Distinguish mathematical notation, comment spelling, and actual C++ identifiers; verify source names and flag missing or conflicting entries for owner review. |
-| Component guide | [Documentation rules](Documents/CFD_Documentation_Rules.md) govern technical C++ component guides in [FVM1D](Documents/FVM1D/), [FVM2D](Documents/FVM2D/), and [FVM3D](Documents/FVM3D/), not theory chapters. | Connect physical meaning, mathematics, public contracts, implementation, consumers, and tests; follow the rules' scope and verification requirements. |
+| Component guide | [Documentation rules](Documents/CFD_Documentation_Rules.md) govern technical C++ component guides, including the populated [FVM1D guides](Documents/FVM1D/), not theory chapters. | Connect physical meaning, mathematics, public contracts, implementation, consumers, and tests; follow the rules' scope and verification requirements. |
 | Learning or derivation | Start with the relevant [theory chapters](Documents/Theory/) and registry; respect chapter continuity. | Check assumptions, notation, and links; neither a derivation nor a directory proves an implementation exists. |
 | Progress or review | [Development map](Documents/CFD_Development_Map.md) records evidence and decisions. | Distinguish implemented, documented, tested, reviewed, and explicitly owner-accepted; historical results are not current results. |
 | Implementation or verification | Inspect the affected public declarations, definitions, callers, tests, and [build definitions](CMakeLists.txt); consult relevant guides and theory. | Check contracts, error paths, dependencies, and actual target registration; report what was inspected and executed separately. |
@@ -86,6 +78,40 @@ for the actual task instead of assuming a universal pipeline. Names, directories
 and declarations alone do not establish that an operator or dimension is
 implemented. Source shows present behavior, which may differ from intended
 policy; report conflicts rather than silently resolving them.
+
+## Development focus and session continuity
+
+For implementation, development planning, project continuation, progress review,
+prioritization, or substantial maintenance, first consult START HERE and the
+active phase in the [development map](Documents/CFD_Development_Map.md); read
+other sections as relevant. Identify the milestone, phase, task, most recent
+relevant completed activity and next action. If asked to continue without a
+different task, resume that action, not an old conversation, report, audit or
+future roadmap item.
+
+Keep substantive work focused on the active physical problem and approved task.
+Do not expand it into unrelated implementation, documentation, redesign,
+cleanup or future features. Identify unrelated ideas as deferred; record
+meaningful ones in the Parking Lot only within authorized documentation scope.
+If a request outside the active phase leaves its intent unclear, briefly clarify
+whether it is an independent investigation, deferred idea, temporary exception
+or priority change. Do not repeat a question already resolved by the owner.
+The roadmap guides work, but does not override explicit owner instructions or
+obstruct ordinary questions, learning, explanations or requested reviews.
+
+After authorized work materially changes progress, update the map when permitted:
+record actual completion, verification evidence, limitations, blockers and the
+next concrete action. Do not claim completion for discussion, plans, inspection
+or proposals, automatically advance phases, or claim owner acceptance. If the task
+prohibits documentation changes, report the recommended update instead. Do not
+update the map for ordinary read-only questions or unrelated discussions unless
+requested. Conclude substantive development tasks with a concise handoff:
+phase, completed work, verification, remaining issue or blocker, and exact next
+action.
+
+The map is a progress and planning document, not authorization to change code,
+public interfaces, build configuration, numerical behavior, central abstractions
+or instructions. All existing approval requirements remain in force.
 
 ## Face-based finite-volume work
 
@@ -181,11 +207,11 @@ For the concrete contracts, start with the [mesh declarations](include/cfd/mesh/
 Read [CMakeLists.txt](CMakeLists.txt) for current source lists and targets.
 CMake 3.20+ and a C++20 compiler are required. New implementation sources must
 be added explicitly, subject to build-configuration approval. Use a disposable
-build directory outside the source tree and outside the private archive.
+build directory outside the source tree and outside private or out-of-scope material.
 `BUILD_TESTS` and `BUILD_EXAMPLES` default to `ON`; set either to `OFF` to
 omit those executables.
 
-After ensuring the entire operation respects the archive boundary, a focused
+After ensuring the entire operation respects private and out-of-scope boundaries, a focused
 workflow from the repository root is:
 
 ```sh
@@ -198,7 +224,7 @@ Choose the relevant target from the build definitions and inspect its check
 program for required input; the current root build defines standalone
 executables rather than registering CTest tests. For a full build, use
 `cmake --build /tmp/cfd-toolkit-build`, then run the applicable checks and rod
-example directly, supplying Enter where required. If archive exclusion cannot be
+example directly, supplying Enter where required. If required exclusion cannot be
 ensured, skip the operation and explain why.
 
 Match verification to the change: check contracts and failure paths; for

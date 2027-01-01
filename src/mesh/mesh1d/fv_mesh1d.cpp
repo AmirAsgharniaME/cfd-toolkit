@@ -122,6 +122,7 @@ FvMesh1D::FvMesh1D(FvMesh1D&& other) noexcept
     face_coords_.swap(other.face_coords_);
     cell_center_coords_.swap(other.cell_center_coords_);
     cell_volumes_.swap(other.cell_volumes_);
+    face_areas_.swap(other.face_areas_);
 }
 
 double FvMesh1D::Start_Coord() const

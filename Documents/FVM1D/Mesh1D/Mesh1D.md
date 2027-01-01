@@ -13,7 +13,7 @@ The class is described in three layers. Each layer answers a different question,
 |---|---|---|
 | **1. Physics** | What finite-volume object does the class represent, and why do its cells, faces and orientations have this form? | [Section 1](#1-physics-control-volumes-and-faces-on-a-one-dimensional-region) |
 | **2. Mathematics** | What face sequence, cell geometry, topology and signed quantities describe that object, and which conditions keep them valid? | [Section 2](#2-mathematics-faces-cells-topology-and-signed-geometry) |
-| **3. C++** | How is that description realised in the implementation, including its exact diagnostics and current move defect? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
+| **3. C++** | How is that description realised in the implementation, including its exact diagnostics and move behavior? | [Section 3](#3-c-implementation-physics-and-mathematics-in-code) |
 
 The [symbol registry](../../CFD_Symbol_Registry.md) records shared notation. This is the final stage of the documented one-dimensional pipeline:
 
@@ -89,7 +89,7 @@ In one dimension the internal owner-to-neighbour direction is positive and the b
 
 The mesh is constructed once and then queried. It takes a snapshot of the domain bounds and the face sequence. Later changes to the domain do not alter an existing mesh; a different spatial extent requires a new mesh.
 
-The mesh also does not support assignment after construction. Fields and matrices hold references to a mesh, and non-owning views into its stored coordinates can outlive a local expression. Forbidding assignment prevents replacing the storage underneath an existing mesh reference. Copy construction produces an independent mesh; move construction transfers storage, subject to the implementation defect recorded in [Section 2.9](#29-copy-and-move-states) and [Section 3.13](#313-copy-and-move-construction).
+The mesh also does not support assignment after construction. Fields and matrices hold references to a mesh, and non-owning views into its stored coordinates can outlive a local expression. Forbidding assignment prevents replacing the storage underneath an existing mesh reference. Copy construction produces an independent mesh; move construction transfers storage as described in [Section 2.9](#29-copy-and-move-states) and [Section 3.13](#313-copy-and-move-construction).
 
 ## 1.6 What the mesh deliberately does not describe
 
@@ -118,7 +118,7 @@ The public interface follows the physical questions in this section:
 | In which direction does an internal face point, and what is its signed area? | internal unit direction and surface vectors |
 | How can the stored geometry be inspected as text? | mesh detail printing |
 
-Copy and move construction preserve the mesh as a value while respecting the lifetime needs of components that bind to it; the exact present move behaviour is an implementation limitation rather than a physical property.
+Copy and move construction preserve the mesh as a value while respecting the lifetime needs of components that bind to it.
 
 ---
 
@@ -214,7 +214,7 @@ $$
 Δx_c=x_{c+1}-x_c,\qquad x_c<x_c^{\mathrm{cell}}<x_{c+1},\qquad A_f=1
 $$
 
-hold for every applicable index. After construction there is no public operation that changes a coordinate, volume or area. The move-constructor defect in [Section 2.9](#29-copy-and-move-states) can nevertheless leave the destination's area sequence empty, which is why the post-move invariants must be considered separately.
+hold for every applicable index. After construction there is no public operation that changes a coordinate, volume or area. Move construction preserves the destination's face areas as described in [Section 2.9](#29-copy-and-move-states).
 
 ## 2.3 Construction maps
 
@@ -452,12 +452,8 @@ This identity follows from the opposite area components when the same flux densi
 
 Copy construction creates a componentwise copy of all four stored sequences. The copy has independent storage and the same valid geometry.
 
-Move construction is intended to transfer the three primary sequences: faces, centres and volumes. The current constructor swaps only those three vectors. It does not swap the face-area vector. For an ordinary valid mesh moved into a new object:
-
-- the destination has the old faces, centres and volumes;
-- the destination has an empty face-area sequence;
-- the source has empty faces, centres and volumes;
-- the source retains the old face-area sequence.
+Move construction transfers faces, centres, volumes and areas to the destination.
+The destination preserves the original face count and all face-area values.
 
 Therefore the moved-from mesh has
 
@@ -465,9 +461,9 @@ $$
 N_c=0,\qquad N_f=0,
 $$
 
-and extent queries fail because the face sequence is empty. The moved-to mesh still has the expected nonzero counts and working coordinate queries, but a valid area index passes its explicit count check and then fails in the area vector's bounds check. This is an implementation defect, not a consequence of the mathematical mesh definition.
-
-The moved-from state is not wholly empty in the physical sense of storage: it retains face areas while reporting zero faces. Consequently, a statement that every vector is empty after a move is false in the current code.
+and extent queries fail because the face sequence is empty. The source's
+face-area storage is not guaranteed. Do not move a mesh while fields or
+matrices depend on it; keep the mesh and any storage referenced by spans alive.
 
 ## 2.10 Detail printing
 
@@ -494,11 +490,11 @@ The two internal helpers live in an anonymous namespace in the implementation fi
 | `face_coords_` | face locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x_0,\dots,x_{N_c})$ ([Section 2.1](#21-symbols-and-the-valid-mesh)–2.2) | authoritative coordinate sequence |
 | `cell_center_coords_` | cell storage locations ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(x_0^{\mathrm{cell}},\dots,x_{N_c-1}^{\mathrm{cell}})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | validated midpoint sequence |
 | `cell_volumes_` | control-volume integration measures ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(Δx_0,\dots,Δx_{N_c-1})$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | represented face differences |
-| `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_{N_c})=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; omitted by the current move constructor |
+| `face_areas_` | cross-sectional flux areas ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $(A_0,\dots,A_{N_c})=(1,\dots,1)$ ([Section 2.2](#22-stored-state-and-derived-quantities)) | initialized unit areas; transferred by move construction |
 | `FvMesh1D(domain, n_cells)` | uniform subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | uniform face map followed by V1–V7 ([Section 2.3.1](#231-uniform-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates faces to `make_uniform_faces()`, then builds geometry |
 | `FvMesh1D(domain, n_cells, grading_type, grading_ratio)` | graded subdivision ([Section 1.1](#11-from-a-domain-to-a-finite-volume-mesh)–1.2) | `Make_Faces_With_Local_Ratio(domain, n_cells, grading_type, grading_ratio)` followed by V3–V7 ([Section 2.3.2](#232-graded-construction), [Section 2.4](#24-geometry-invariants-in-source-order)) | delegates to `grading::Make_Faces_With_Local_Ratio()` and passes `grading_ratio` unchanged as $r$ |
 | copy constructor | independent mesh value ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | componentwise copy of all four sequences ([Section 2.9](#29-copy-and-move-states)) | defaulted |
-| move constructor | transfer of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | intended transfer, with the documented missing-area defect ([Section 2.9](#29-copy-and-move-states)) | custom `noexcept`; swaps three vectors only |
+| move constructor | transfer of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | transfer of all four sequences ([Section 2.9](#29-copy-and-move-states)) | custom `noexcept`; swaps four vectors |
 | copy and move assignment | forbidden rebinding of mesh storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)) | state cannot be replaced after binding ([Section 2.9](#29-copy-and-move-states)) | deleted |
 | `N_Cells()` | number of control volumes ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N_c$ from centre count ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
 | `N_Faces()` | number of bounding faces ([Section 1.2](#12-faces-cells-and-control-volume-data)) | $N_f=N_c+1$ after ordinary construction ([Section 2.2](#22-stored-state-and-derived-quantities)) | inline, `noexcept` |
@@ -541,7 +537,7 @@ The four vectors are the stored sequences of [Section 2.2](#22-stored-state-and-
 
 There is no public mutator. Once construction returns, an ordinary mesh keeps the same coordinates, centres, volumes and areas for its lifetime. Assignment is deleted because components hold mesh references and non-owning views ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)).
 
-The class does not enforce all relations in a dedicated `Validate()` query after construction. It relies on the validating construction helpers and on ordinary copy construction. The current move constructor breaks the relation for `face_areas_`, so the nominal class invariant is not preserved by every constructor currently present in the source ([Section 2.9](#29-copy-and-move-states)).
+The class does not enforce all relations in a dedicated `Validate()` query after construction. It relies on the validating construction helpers, ordinary copy construction and transfer of all four sequences on move ([Section 2.9](#29-copy-and-move-states)).
 
 ## 3.4 Uniform construction
 
@@ -731,7 +727,7 @@ The helper has no public declaration. Its anonymous-namespace placement keeps bo
 }
 ```
 
-These inline queries report $N_c$ and $N_f$ as the stored sizes in [Section 2.2](#22-stored-state-and-derived-quantities). They are `noexcept` because `std::vector::size()` cannot throw. On an ordinary moved-from mesh they both return zero; on the current moved-to mesh they return the transferred counts while `face_areas_` remains empty ([Section 2.9](#29-copy-and-move-states)).
+These inline queries report $N_c$ and $N_f$ as the stored sizes in [Section 2.2](#22-stored-state-and-derived-quantities). They are `noexcept` because `std::vector::size()` cannot throw. On a moved-from mesh they both return zero; on the destination they return the transferred counts ([Section 2.9](#29-copy-and-move-states)).
 
 The extent queries are
 
@@ -858,7 +854,7 @@ double FvMesh1D::Face_Area(FaceId f) const
 }
 ```
 
-The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge N_c+1$ in an ordinary mesh. It then uses the checked vector access for the valid index. This two-step check has an observable consequence for the current move defect: a moved-to mesh has $N_c+1$ faces but an empty area vector, so a face index smaller than `N_Faces()` passes the explicit check and then throws from `face_areas_.at(f)` ([Section 2.9](#29-copy-and-move-states)). A moved-from mesh has zero faces, so even index zero fails the explicit check.
+The explicit check produces `"Invalid face index in Face_Area query"` when $f\ge N_c+1$ in an ordinary mesh. It then uses checked vector access for the valid index. Move construction preserves the destination's areas ([Section 2.9](#29-copy-and-move-states)). A moved-from mesh has zero faces, so even index zero fails the explicit check.
 
 ## 3.10 Cell-face incidence and distances
 
@@ -1120,17 +1116,15 @@ FvMesh1D::FvMesh1D(FvMesh1D&& other) noexcept
     face_coords_.swap(other.face_coords_);
     cell_center_coords_.swap(other.cell_center_coords_);
     cell_volumes_.swap(other.cell_volumes_);
+    face_areas_.swap(other.face_areas_);
 }
 ```
 
-The constructor swaps the face, centre and volume vectors. It does not swap `face_areas_`. For a default-constructed destination of this constructor, `face_areas_` is initially empty. After the move:
-
-| State | Faces | Centres | Volumes | Areas |
-|---|---|---|---|---|
-| destination | old source faces | old source centres | old source volumes | empty |
-| source | empty | empty | empty | old source areas |
-
-This is the implementation defect described in [Section 2.9](#29-copy-and-move-states). `N_Cells()` and `N_Faces()` report the transferred counts on the destination and zero on the source, while `Face_Area()` on the destination reaches `face_areas_.at(f)` with an empty vector. The source retains an area vector whose size no longer agrees with its reported zero faces. Copy construction does not have this defect.
+The constructor swaps all four vectors into the destination. `N_Cells()` and
+`N_Faces()` report the transferred counts on the destination and zero on the
+source; every destination face area retains its original value. The public
+contract does not guarantee the source's face-area storage. The uniform-mesh
+regression saves and compares every destination face area after a move.
 
 Both assignment operators are deleted. A mesh may be constructed by copy or move, but an existing mesh cannot be rebound to another mesh's storage. Assignment therefore cannot silently replace referenced data. A move transfers the storage behind existing spans to the destination, so its lifetime governs those spans; a reference to the source mesh still refers to the moved-from object ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 3.9](#39-span-views-and-indexed-geometry-queries)). The previous revision described span lifetime solely in terms of the source mesh object's lifetime, which does not account for a move.
 
@@ -1173,7 +1167,7 @@ void FvMesh1D::Print_Details(std::ostream& output) const
 
 The function records the stream's formatting flags and precision before changing them and restores both at the end on normal completion. An exception during output bypasses those final restoration calls. Coordinates and centres use `std::fixed` with precision six; each volume switches to `std::scientific` with precision six. `std::setw(4)` and `std::setw(14)` set field widths for the following insertion only, implementing the column layout described in [Section 2.10](#210-detail-printing).
 
-The empty-face check throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. On a current moved-to mesh the face sequence is present, so printing succeeds without accessing the missing area vector.
+The empty-face check throws `std::logic_error` with `"FvMesh1D: mesh is empty (moved-from)."`. On a moved-to mesh the face sequence is present, so printing succeeds without accessing the area vector.
 
 ## 3.15 Qualifiers and diagnostics
 
@@ -1186,7 +1180,7 @@ returned views remain tied to the mesh:
 | `const` | Every query and `Print_Details` is a const member. A query does not change the stored vectors. |
 | `noexcept` | `N_Cells()`, `N_Faces()`, the three span accessors and the move constructor are declared `noexcept`. The coordinate, topology, geometry and printing operations are not, because they validate indices or throw on an empty mesh. |
 | `= default` on copy construction and destruction | Copy construction copies the four vectors into a new object. Destruction releases the vectors normally. |
-| Custom move construction | The declaration is `noexcept`, but the definition transfers only three of the four vectors ([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)). |
+| Custom move construction | The declaration is `noexcept`; the definition transfers all four vectors ([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)). |
 | Deleted copy and move assignment | Neither form of assignment exists, so an existing object cannot rebind its storage ([Section 1.5](#15-a-snapshot-with-stable-query-relationships)). |
 
 Construction can fail in `make_uniform_faces()`, `grading::Make_Faces_With_Local_Ratio()` or
@@ -1220,9 +1214,8 @@ The source-defined diagnostics are:
 `Face_Coord()`, `Cell_Center_Coord()` and `Cell_Volume()` delegate invalid
 indices to `std::vector::at()`. They throw `std::out_of_range`, but the
 standard library supplies `what()`; this source does not define that text.
-`Face_Area()` adds its own face check before calling `face_areas_.at(f)`. A
-move-constructed destination can therefore pass the face-count check and then
-throw from `std::vector::at()` because its area vector is empty ([Section 2.9](#29-copy-and-move-states)).
+`Face_Area()` adds its own face check before calling `face_areas_.at(f)`.
+Move construction preserves the destination's face areas ([Section 2.9](#29-copy-and-move-states)).
 
 `d_OF()` delegates to `Owner_Index()` and
 `d_CF()`. `d_ON()` delegates to both face-distance operations,
@@ -1253,7 +1246,7 @@ reached.
 | Store a unit area for every face | Omit face area because this class is one-dimensional | Flux expressions retain the face-area factor used by the finite-volume formulation. The value is still stored and queried as a geometric field ([Section 1.2](#12-faces-cells-and-control-volume-data), [Section 2.2](#22-stored-state-and-derived-quantities)). |
 | Permit copy construction | Delete every copy operation | A copy owns independent arrays and represents the same valid mesh, so it does not alias the original mesh's storage ([Section 2.9](#29-copy-and-move-states)). |
 | Delete both assignment operators | Permit an existing mesh to be rebound | Fields, matrices and spans may refer to a mesh. Assignment would replace the vectors behind an established reference or view ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 3.17](#317-relationships-in-the-one-dimensional-pipeline)). |
-| Provide a hand-written move constructor | Default the move constructor | The source provides no justification for the custom swaps. A defaulted move would transfer all four vectors; the current custom definition omits `face_areas_` and creates the defect in [Section 2.9](#29-copy-and-move-states). |
+| Provide a hand-written move constructor | Default the move constructor | The source provides no justification for the custom swaps. The current definition transfers all four vectors as described in [Section 2.9](#29-copy-and-move-states). |
 | Share `build_cell_geometry()` after either face generator | Duplicate centre, volume, area and validation logic in both constructors | Both construction paths must apply the same V1–V7 checks and produce the same stored quantities for an accepted face sequence ([Section 2.3](#23-construction-maps), [Section 2.4](#24-geometry-invariants-in-source-order)). |
 | Keep grading and flux work outside the class | Add boundary conditions, interpolation or discretisation to `FvMesh1D` | The class represents geometry and topology. Flux expressions consume its quantities, but choosing a scheme or boundary condition belongs to later components ([Section 1.6](#16-what-the-mesh-deliberately-does-not-describe)). |
 
@@ -1288,10 +1281,9 @@ from the mesh.
 In the repository, `Field1D` and `FvMatrix1D` store a const `FvMesh1D`
 reference and require the mesh object to outlive them. `BoundaryCondition1D`
 does not store a mesh reference; its assembly context obtains the mesh from
-the matrix for each application. This is why assignment is forbidden and why
-the move-area defect matters: moving the referenced mesh or calling
-`Face_Area()` on the destination can invalidate or break the geometry those
-consumers expect ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.9](#29-copy-and-move-states)).
+the matrix for each application. Assignment is forbidden, and moving a mesh
+while these consumers reference it would leave them bound to the moved-from
+object ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.9](#29-copy-and-move-states)).
 
 `FvMesh1D` does not apply boundary conditions, evaluate fluxes, assemble a
 matrix, choose interpolation, store material properties or advance time. It
@@ -1356,16 +1348,12 @@ and [Section 3.9](#39-span-views-and-indexed-geometry-queries).
 ```cpp
 mesh::FvMesh1D original(domain, 10);
 mesh::FvMesh1D moved(std::move(original));
-double area = moved.Face_Area(0);  // throws: destination area vector is empty
+double area = moved.Face_Area(0);  // preserves the original face area
 ```
 
-The custom move constructor swaps faces, centres and volumes but leaves
-`face_areas_` in the source. The destination reports ten cells and eleven
-faces yet has no stored areas.
-
-*Best practice:* do not move an `FvMesh1D` that will be queried through
-`Face_Area()` until the source defect is corrected. Copy construction
-transfers all four vectors correctly. See [Section 2.9](#29-copy-and-move-states) and [Section 3.13](#313-copy-and-move-construction).
+The custom move constructor transfers all four vectors. The destination keeps
+the original face count and face areas. Do not move the source while fields or
+matrices depend on it. See [Section 2.9](#29-copy-and-move-states) and [Section 3.13](#313-copy-and-move-construction).
 
 ### 3.18.5 Treating a boundary face as an internal face
 
@@ -1614,11 +1602,10 @@ that copy construction creates independent data. It also said:
 > vectors cleared), and querying it throws `std::logic_error`.
 
 The ownership and lifetime rationale remains valid ([Section 1.5](#15-a-snapshot-with-stable-query-relationships), [Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction),
-[Section 3.17](#317-relationships-in-the-one-dimensional-pipeline)). The statement that the moved-from mesh has **all vectors cleared** is
-**superseded** by the current implementation. The move constructor swaps the
-face, centre and volume vectors and does not swap `face_areas_`. The source
-therefore retains the old area vector, while the destination has no areas
-([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)).
+[Section 3.17](#317-relationships-in-the-one-dimensional-pipeline)). The earlier
+statement that all vectors are cleared is not a public guarantee of source
+face-area storage. The current move transfers all four vectors and preserves
+the destination's areas ([Section 2.9](#29-copy-and-move-states), [Section 3.13](#313-copy-and-move-construction)).
 
 The earlier document also asked why `FvMesh1D` is not copy-assignable and gave
 this scenario:
@@ -2365,8 +2352,8 @@ class Solver {
   two cell-perspective surface vectors from that state.
 - **C++:** Two constructors generate or consume face coordinates and share
   `build_cell_geometry()`; const queries expose the data, assignment is
-  deleted, copy construction is defaulted, and the current custom move
-  constructor omits `face_areas_`.
+  deleted, copy construction is defaulted, and the custom move constructor
+  transfers all four vectors.
 
 Key takeaways:
 
@@ -2378,9 +2365,9 @@ Key takeaways:
    zero-copy views, and their `operator[]` is unchecked.
 4. Do not rely on `Sf()` to reject boundaries or on `Sf_Neighbour()` to be
    meaningful where no neighbour exists.
-5. Until the move constructor is corrected, moving a mesh leaves its
-   destination without face areas. Keep the mesh alive while fields, matrices
-   or spans refer to it; boundary assembly uses the matrix's mesh.
+5. Move construction preserves destination face areas. Keep the mesh alive and
+   stationary while fields or matrices refer to it, and respect span storage
+   lifetime; boundary assembly uses the matrix's mesh.
 
 This completes the one-dimensional pipeline from the domain interval through
 the grading type and face generator to the finite-volume mesh and its

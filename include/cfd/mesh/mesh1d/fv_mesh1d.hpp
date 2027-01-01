@@ -51,7 +51,8 @@ public:
 
     // Copy/move construction only: fields bind to a mesh by reference, so a
     // constructed mesh is never reassigned. A moved-from mesh has zero counts
-    // and its extent queries throw; its face-area storage remains in the source.
+    // and its extent queries throw. The destination preserves the face count
+    // and all face areas; source face-area storage is not guaranteed.
     FvMesh1D(const FvMesh1D&) = default;
     FvMesh1D(FvMesh1D&& other) noexcept;
     FvMesh1D& operator=(const FvMesh1D&) = delete;
