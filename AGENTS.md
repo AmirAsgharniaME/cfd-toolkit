@@ -16,7 +16,7 @@ The repository's `Temp/` directory and its entire subtree are private and outsid
 
 Exclude the subtree before traversal, including for file discovery, Git operations, audits, link checks, builds, tests, cleanup and delegated tasks. Do not follow links or aliases into it. Filtering output after access is not an exclusion. Use only tools and paths that respect this boundary. If exclusion cannot be ensured, skip the operation and explain the limitation. Never inspect the archive to verify compliance.
 
-The active Theory Guide consists of chapter files under `Documents/Theory/`. The former standalone `Theory_Guide.md` is retired. Do not look for it, request it, recreate it, restore it or use it as a source. Its absence is not an error.
+The chapters under `Documents/Theory/` provide the starting point for learning theory. The former standalone `Theory_Guide.md` is retired. Do not look for it, request it, recreate it, restore it or use it as a source. Its absence is not an error.
 
 # Face-based finite volumes — mandatory for all future CFD work
 

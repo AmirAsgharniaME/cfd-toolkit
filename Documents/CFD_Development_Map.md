@@ -42,11 +42,12 @@
     │   ├── ✅ L — represented endpoint difference; used in Domain1D guide
     │   ├── ✅ L_req — requested length; distinguished from L in Domain1D guide
     │   ├── 🟡 x — registered as Cartesian; Domain1D guide also allows non-Cartesian coordinates
-    │   ├── ❌ Theory Guide §7.1.1, §7.3 use Ω₁ and x₀, x₁ instead of Ω and xₛ, xₑ
-    │   └── ❌ Theory Guide §7.2 uses L_rep for represented length; registry uses L
+    │   ├── ❌ Historical review — retired standalone document §7.1.1, §7.3 use Ω₁ and x₀, x₁ instead of Ω and xₛ, xₑ
+    │   └── ❌ Historical review — retired standalone document §7.2 uses L_rep for represented length; registry uses L
     │
-    ├── 05. Theory Guide
-    │   ├── ✅ File: Documents/Theory_Guide.md
+    ├── 05. Theory — historical domain review
+    │   ├── ✅ Historical review record
+    │   ├── The section numbers and review results below refer only to the retired standalone document. They do not assess the current chapters.
     │   ├── ✅ Physical and continuous domain; discretization distinction: §7, §7.4
     │   ├── ✅ Closed 1D interval and endpoints: §7.1.1
     │   ├── ✅ Spatial coordinate and membership: §7.3
@@ -72,7 +73,9 @@
         ├── ✅ Implementation review accepted by owner
         ├── 🔍 Technical documentation review and corrections pending
         ├── 🟡 Symbol Registry comparison done; issues remain
-        ├── 🟡 Theory concepts covered; notation and independence issues remain
+        ├── 🟡 The historical review covered domain concepts and recorded notation and independence issues in the retired standalone document. This entry does not assess the current chapters.
         ├── ✅ Focused test verification passed; coverage is not exhaustive
         └── ✅ Domain1D production implementation accepted by owner
 ```
+
+Current topic: [Physical Domains and Boundaries](Theory/01_Foundations/03_Physical_Domains_and_Boundaries.md).

@@ -8,7 +8,7 @@
 |---|---|
 | **C++ code** | The exact identifier for the role: parameter, local, member, type or accessor. These are not interchangeable names. Never change a public API to match a formula. |
 | **C++ comments** | The plain-text **Comment** spelling when referring to a mathematical quantity. When referring to a particular C++ entity, quote its actual identifier instead. |
-| **Markdown** | The exact **LaTeX** spelling inside `$…$` or `$$…$$` in every project Markdown file, including the Theory Guide, architecture, examples, captions and tables. The **Math** column shows the result. |
+| **Markdown** | The exact **LaTeX** spelling inside `$…$` or `$$…$$` in every project Markdown file, including the theory chapters, architecture, examples, captions and tables. The **Math** column shows the result. |
 
 The context follows the content. C++ examples embedded in Markdown retain C++ identifiers and comment spellings. A quoted identifier in prose uses backticks, not math delimiters. A verbatim quotation of an older spelling is not a new convention.
 

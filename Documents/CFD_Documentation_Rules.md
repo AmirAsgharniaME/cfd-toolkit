@@ -21,7 +21,7 @@ The location of the **guide**, not the location of the C++ files, determines the
 
 Write one guide per coherent component. A component may be a class, a struct, an enumeration, a template, a function, or a related group of functions and types. A header and its implementation normally belong to the same guide. A header-only component does not need a separate source file. Do not manufacture a class, state, or a public interface to fit a template.
 
-These rules do **not** govern the Theory Guide, Symbol Registry, architecture, development map, source comments, or other project documents. They do not prescribe changes to the C++ API or numerical method.
+These rules do **not** govern the chapters under `Documents/Theory/`, Symbol Registry, architecture, development map, source comments, or other project documents. They do not prescribe changes to the C++ API or numerical method.
 
 ### 1.2 Which source answers which question?
 
@@ -30,14 +30,14 @@ These rules do **not** govern the Theory Guide, Symbol Registry, architecture, d
 | How is a component guide organised and explained? | This document. |
 | Which mathematical notation represents a concept? | `Documents/CFD_Symbol_Registry.md`, the single project-wide authority for notation. |
 | What does the current component declare and do? | Its C++ declarations, definitions, and relevant dependencies. |
-| What physical or mathematical argument supports the explanation? | The relevant derivation, the Theory Guide where available, or a suitable technical reference. |
+| What physical or mathematical argument supports the explanation? | The relevant theory chapter derivation where available, or a suitable technical reference. |
 | What has actually been observed or tested? | The corresponding build, execution, or test results, with their conditions. |
 
 **Use the registry; do not extend it here.** Before writing formulas, consult the registry. Use the registered notation and meaning consistently across the guide, including tables, figures, and worked examples. Explain quantities in context and link to their registry entries at first use. Do not create a competing symbol list, an alternative spelling for an existing quantity, or a new meaning for an existing symbol. C++ identifiers must match the source; they are not a second notation standard.
 
 If a needed entry is missing, ambiguous, or conflicting, describe the concept in words where possible and report the precise question for separate registry review. Do not invent a provisional convention, edit the registry as part of a guide revision, or claim that unresolved notation has been verified.
 
-The Theory Guide provides broader physical and mathematical background. A component guide must explain enough of that background to understand the component, then show what the current code actually implements. A derivation in the Theory Guide is not evidence that a feature exists in C++.
+The theory chapters provide broader physical and mathematical background. A component guide must explain enough of that background to understand the component, then show what the current code actually implements. A derivation in a theory chapter is not evidence that a feature exists in C++.
 
 ### 1.3 How to apply a rule
 
@@ -246,4 +246,4 @@ Review the guide in both directions. Start from one physical question and follow
 | References and notation | Source paths, section anchors, and registry references have been checked. Unresolved registry questions are identified separately. |
 | Revision quality | Accurate material is retained, corrections are accounted for, and unsupported claims are excluded. |
 
-Report what was inspected, what was executed, what remains unresolved, and what could not be checked. Keep guide structure, implementation consistency, example execution, notation review, and owner acceptance distinct. A completed guide does not by itself establish that the registry, Theory Guide, tests, or component have been reviewed or accepted.
+Report what was inspected, what was executed, what remains unresolved, and what could not be checked. Keep guide structure, implementation consistency, example execution, notation review, and owner acceptance distinct. A completed guide does not by itself establish that the registry, relevant theory chapters, tests, or component have been reviewed or accepted.
