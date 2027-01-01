@@ -215,16 +215,16 @@ For an internal face, $O$ and $N$ abbreviate $O(f)$ and $N(f)$; the subscript $F
 | Scalar field, including a transported scalar | $\phi$ | `\phi` | `phi` | Field interpretation, not a fixed storage name |
 | Gradient vector of the scalar at the face | $\vec{g}_f$ | `\vec{g}_f` | `vec(g_f)` | — |
 | Isotropic diffusion coefficient | $\gamma$ | `\gamma` | `gamma` | — |
-| Face diffusion coefficient | $\gamma_f$ | `\gamma_f` | `gamma_f` | Local `gamma_face` in `Laplacian` |
+| Face diffusion coefficient | $\gamma_f$ | `\gamma_f` | `gamma_f` | Local `gamma_face` in `Diffusion` |
 | Physical flux-density vector at the face | $\vec{J}_f$ | `\vec{J}_f` | `vec(J_f)` | — |
 | Signed normal flux density | $J_{n,f}$ | `J_{n,f}` | `J_n[f]` | — |
 | Positive-coordinate flux density in 1D | $J_{x,f}$ | `J_{x,f}` | `J_x[f]` | Possible scalar or `Vector1D::x` sample, by caller convention |
 | Signed integrated transfer rate, positive leaving the owner | $Q_f$ | `Q_f` | `Q_f` | — |
-| Internal-face conductance, not flux | $D_f$ | `D_f` | `D_f` | Coefficient `D_f` in the 1D diffusion assembly |
+| Internal-face conductance, not flux | $D_f$ | `D_f` | `D_f` | No local `D_f`; `diffusive_flux_factor` equals $-D_f$ in 1D |
 
 $\vec{d}_{ON}=\vec{r}_N-\vec{r}_O$, $\vec{d}_{OF}=\vec{r}_F-\vec{r}_O$, $\vec{d}_{NF}=\vec{r}_F-\vec{r}_N$, $d_{ON}=\lVert\vec{d}_{ON}\rVert$ and $\vec{e}_{ON}=\vec{d}_{ON}/d_{ON}$ for positive separation. The centre-line direction is not generally the face normal. Neither a neighbour nor its direction exists at a boundary.
 
-For isotropic diffusion, $\vec{g}_f=(\nabla\phi)_f$ and $\vec{J}_f=-\gamma_f\vec{g}_f$. The normal component is $J_{n,f}=\vec{J}_f\cdot\vec{n}_f$. Face quadrature gives $Q_f\approx\vec{J}_f\cdot\vec{S}_f=A_fJ_{n,f}$. For heat conduction, flux density, transfer rate and conductance have units of W/m², W and W/K respectively.
+For isotropic diffusion, Fick's law includes the physical negative sign: $\vec{g}_f=(\nabla\phi)_f$ and $\vec{J}_f=-\gamma_f\vec{g}_f$. The normal component is $J_{n,f}=\vec{J}_f\cdot\vec{n}_f$. Face quadrature gives $Q_f\approx\vec{J}_f\cdot\vec{S}_f=A_fJ_{n,f}$. For the implemented internal 1D face, the nonnegative conductance is $D_f=\gamma_f(\vec{S}_f\cdot\vec{e}_{ON})/d_{ON}$, and the signed multiplier of $(\phi_N-\phi_O)$ is `diffusive_flux_factor = -D_f`. For heat conduction, flux density, transfer rate and conductance have units of W/m², W and W/K respectively.
 
 ### Illustrative multidimensional split
 
@@ -235,7 +235,7 @@ This is notation, not a prescribed reconstruction or an implemented feature.
 | Area vector component parallel to the centre line | $\vec{S}_f^{\parallel}$ | `\vec{S}_f^{\parallel}` | `vec(S_f_parallel)` | — |
 | Area vector component perpendicular to the centre line | $\vec{S}_f^{\perp}$ | `\vec{S}_f^{\perp}` | `vec(S_f_perp)` | — |
 
-References: [Mesh guide](FVM1D/Mesh1D/Mesh1D.md) · [Field guide](FVM1D/Field1D/Field1D.md) · [mesh implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) · [diffusion assembly](../src/finite_volume/fvm/fvm1d/laplacian1d.cpp).
+References: [Mesh guide](FVM1D/Mesh1D/Mesh1D.md) · [Field guide](FVM1D/Field1D/Field1D.md) · [mesh implementation](../src/mesh/mesh1d/fv_mesh1d.cpp) · [diffusion declaration](../include/cfd/finite_volume/fvm/fvm1d/diffusion1d.hpp) · [diffusion assembly](../src/finite_volume/fvm/fvm1d/diffusion1d.cpp).
 
 ## Field storage
 

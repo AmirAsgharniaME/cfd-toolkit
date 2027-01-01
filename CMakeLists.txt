@@ -29,7 +29,7 @@ add_library(cfd_toolkit STATIC
     src/finite_volume/fvc/fvc1d/grad1d.cpp
     src/finite_volume/fvm/fvm1d/ddt1d.cpp
     src/finite_volume/fvm/fvm1d/div1d.cpp
-    src/finite_volume/fvm/fvm1d/laplacian1d.cpp
+    src/finite_volume/fvm/fvm1d/diffusion1d.cpp
     src/finite_volume/fvm/fvm1d/source1d.cpp
 
     # Discretized equation containers
@@ -143,9 +143,9 @@ install(FILES
 )
 
 if(BUILD_TESTS)
-    add_executable(test_laplacian1d tests/test_laplacian1d.cpp)
-    target_link_libraries(test_laplacian1d PRIVATE cfd_toolkit)
-    set_target_properties(test_laplacian1d PROPERTIES
+    add_executable(test_diffusion1d tests/test_diffusion1d.cpp)
+    target_link_libraries(test_diffusion1d PRIVATE cfd_toolkit)
+    set_target_properties(test_diffusion1d PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     )
 

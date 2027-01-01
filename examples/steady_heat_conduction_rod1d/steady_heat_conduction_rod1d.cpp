@@ -3,7 +3,7 @@
 #include <cfd/geometry/domain/domain1d.hpp>
 #include <cfd/mesh/mesh1d/fv_mesh1d.hpp>
 #include <cfd/fv_matrix/fv_matrix1d.hpp>
-#include <cfd/finite_volume/fvm/fvm1d/laplacian1d.hpp>
+#include <cfd/finite_volume/fvm/fvm1d/diffusion1d.hpp>
 #include <cfd/boundary/boundary1d/dirichlet_boundary1d.hpp>
 #include <cfd/linear_algebra/solvers/tdma_solver.hpp>
 
@@ -55,8 +55,8 @@ int main()
         cfd::boundary::BoundarySide1D::End,
         200.0);
 
-    // 4. Assemble internal faces contributions using the Laplacian operator
-    cfd::fvm::Laplacian(gamma, matrix);
+    // 4. Assemble internal faces contributions using the Diffusion operator
+    cfd::fvm::Diffusion(gamma, matrix);
 
     // 5. Apply boundary conditions to the matrix
     left_bc.Apply(gamma, matrix);

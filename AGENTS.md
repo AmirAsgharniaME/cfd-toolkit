@@ -135,8 +135,10 @@ fields and matrices, keep the mesh alive and stationary; field arithmetic and
 assembly use the same mesh object. Use `at()` for checked field indexing and
 `operator[]` only for valid indices.
 
-For existing 1D diffusion and heat conduction, preserve negative diffusion
-divergence, mesh connectivity and geometry conventions, harmonic diffusivity,
+For existing 1D diffusion and heat conduction, `fvm::Diffusion` assembles the
+internal-face contribution of `div(-gamma * grad(phi))`. The negative sign is
+part of the physical diffusive flux; callers do not apply another negative sign.
+Preserve mesh connectivity and geometry conventions, harmonic diffusivity,
 paired internal assembly, and separate boundary contributions. Preserve the
 documented Dirichlet, normal/coordinate Neumann, first-order Robin, and
 constant-source contracts, including validating all source contributions before
@@ -148,7 +150,7 @@ and the anchored minimum-width restriction. Consult the corresponding source,
 guides, and tests for exact conditions and thresholds before changing these
 components; numerical changes require maintainer confirmation.
 For the concrete contracts, start with the [mesh declarations](include/cfd/mesh/mesh1d/fv_mesh1d.hpp),
-[diffusion assembly](src/finite_volume/fvm/fvm1d/laplacian1d.cpp),
+[diffusion assembly](src/finite_volume/fvm/fvm1d/diffusion1d.cpp),
 [boundary implementations](src/boundary/boundary1d/),
 [source assembly](src/finite_volume/fvm/fvm1d/source1d.cpp),
 [TDMA implementation](src/linear_algebra/solvers/tdma_solver.cpp), and

@@ -225,7 +225,7 @@ For the unit cross-section used by this mesh, $V_c$ is the cell width, and the o
 
 A normal flux density already includes the normal direction; multiply it by unsigned area once. Equivalently, $Q_f\approx J_{x,f}S_f=J_{n,f}A_f$, where $J_{n,f}=J_{x,f}n_f$. These are alternatives, not successive multiplications. At the start boundary a positive $J_{x,f}$ gives negative $J_{n,f}$. An oriented integrated transfer $Q_f$ already includes direction and area: on an internal face it contributes $+Q_f$ to $O(f)$ and $-Q_f$ to $N(f)$; on a boundary it contributes only to the owner balance.
 
-For a steady diffusion example, take $J=-\gamma\,d\phi/dx$, with scalar property $\gamma$ and unknown $\phi$. A discretisation approximates the face gradient from neighbouring cell values and mesh distances, then adds the face contribution to both rows. The implemented Laplacian consumes a cell-centred scalar diffusivity field; it performs its own face calculation and matrix assembly rather than automatically creating a face field. Boundary conditions add the missing end-face contributions separately. These equations explain the roles of the two storage locations without implying that field arithmetic computes derivatives or fluxes.
+For a steady diffusion example, take $J=-\gamma\,d\phi/dx$, with scalar property $\gamma$ and unknown $\phi$. A discretisation approximates the face gradient from neighbouring cell values and mesh distances, then adds the face contribution to both rows. The implemented Diffusion operator consumes a cell-centred scalar diffusivity field; it performs its own face calculation and matrix assembly rather than automatically creating a face field. Boundary conditions add the missing end-face contributions separately. These equations explain the roles of the two storage locations without implying that field arithmetic computes derivatives or fluxes.
 
 ## 2.6. A shared face in a balance
 
@@ -1391,7 +1391,7 @@ Field division validates all divisors before modifying any sample. For example, 
 | Separate scalar and vector values | Represent every physical quantity as a bare number. | A one-component vector distinguishes a directed coordinate component from a scalar, while both remain usable at either location ([Section 1.1](#11-sample-location-and-value-shape)). |
 | Separate cell and face locations | Use one array and infer its sites from a name. | The location fixes the sites and count and makes incompatible site-by-site arithmetic a type error ([Section 1.6](#16-why-finite-volumes-need-fields)). |
 
-[FvMesh1D](../Mesh1D/Mesh1D.md) supplies sites and counts. [Laplacian](../../../include/cfd/finite_volume/fvm/fvm1d/laplacian1d.hpp) consumes a cell scalar field for diffusivity and uses its own assembly requirements. As described in [Section 1.5](#15-responsibilities-outside-the-field), neither geometry nor boundary assembly is part of the field.
+[FvMesh1D](../Mesh1D/Mesh1D.md) supplies sites and counts. [Diffusion](../../../include/cfd/finite_volume/fvm/fvm1d/diffusion1d.hpp) consumes a cell scalar field for diffusivity and uses its own assembly requirements. As described in [Section 1.5](#15-responsibilities-outside-the-field), neither geometry nor boundary assembly is part of the field.
 
 ### 3.10.1. Relationships to other components
 
@@ -1400,7 +1400,7 @@ Field division validates all divisors before modifying any sample. For example, 
 | [Domain1D](../Domain1D/Domain1D.md) | Supplies the interval from which the mesh is built; the field does not retain the domain. |
 | [Mesh1D](../Mesh1D/Mesh1D.md) | Supplies the borrowed mesh identity and initial site counts. Its current move constructor omits face-area storage. A mesh used by a field must remain stationary. |
 | `Vector1D` | Supplies the one-component vector representation and its componentwise arithmetic. |
-| `Laplacian` | Consumes a cell scalar diffusivity field and performs its own geometric and numerical checks. |
+| `Diffusion` | Consumes a cell scalar diffusivity field and performs its own geometric and numerical checks. |
 
 ## 3.11. Pitfalls and best practices
 

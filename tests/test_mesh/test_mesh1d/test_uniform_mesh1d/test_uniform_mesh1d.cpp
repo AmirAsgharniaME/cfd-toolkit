@@ -13,7 +13,7 @@
 #include <cfd/boundary/boundary1d/dirichlet_boundary1d.hpp>
 #include <cfd/boundary/boundary1d/neumann_boundary1d.hpp>
 #include <cfd/boundary/boundary1d/robin_boundary1d.hpp>
-#include <cfd/finite_volume/fvm/fvm1d/laplacian1d.hpp>
+#include <cfd/finite_volume/fvm/fvm1d/diffusion1d.hpp>
 #include <cfd/fv_matrix/fv_matrix1d.hpp>
 #include <cfd/linear_algebra/solvers/tdma_solver.hpp>
 #include <cfd/geometry/domain/domain1d.hpp>
@@ -311,7 +311,7 @@ void check_contracts()
     }
 
     cfd::fv_matrix::FvMatrix1D system(mesh);
-    cfd::fvm::Laplacian(gamma, system);
+    cfd::fvm::Diffusion(gamma, system);
     require(system.a_P(0) == 1.0 && system.a_E(0) == -1.0 &&
             system.a_W(1) == -1.0 && system.a_P(1) == 2.0,
             "Internal diffusion stencil is incorrect");
@@ -325,7 +325,7 @@ void check_contracts()
                 "Diffusion solution is not linear");
     cfd::field::VolScalarField1D one_gamma("gamma", one, 1.0);
     cfd::fv_matrix::FvMatrix1D one_system(one);
-    cfd::fvm::Laplacian(one_gamma, one_system);
+    cfd::fvm::Diffusion(one_gamma, one_system);
     require(one.Owner_Index(0) == 0 && one.Owner_Index(one.N_Cells()) == 0 &&
                 one.d_OF(0) == 0.5 &&
                 one.d_OF(one.N_Cells()) == 0.5 &&
@@ -358,7 +358,7 @@ void check_contracts()
                                cfd::mesh::GradingType::Forward, 2.0);
     cfd::field::VolScalarField1D non_uniform_gamma("gamma", non_uniform, 2.0);
     cfd::fv_matrix::FvMatrix1D non_uniform_system(non_uniform);
-    cfd::fvm::Laplacian(non_uniform_gamma, non_uniform_system);
+    cfd::fvm::Diffusion(non_uniform_gamma, non_uniform_system);
     constexpr double analytic_slope = 3.0;
     constexpr double analytic_intercept = 2.0;
     const double analytic_boundary_value = analytic_intercept;
