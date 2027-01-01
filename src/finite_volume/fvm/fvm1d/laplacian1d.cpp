@@ -3,7 +3,6 @@
 #include "cfd/fv_matrix/fv_matrix1d.hpp"
 #include "cfd/mesh/mesh1d/fv_mesh1d.hpp"
 #include "cfd/schemes/interpolation/harmonic_mean.hpp"
-#include "internal_conductance1d.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -71,22 +70,27 @@ for (mesh::FaceId f = 1; f < n_face - 1; ++f)
             : schemes::interpolation::harmonic_mean(
                   gamma[owner], gamma[neighbour], d_owner, d_neighbour);
 
-    const double D_f = detail::internal_conductance(
-        mesh.Sf_Owner(f), mesh.e_ON(f), gamma_face, mesh.d_ON(f));
+    // -gamma_face * mesh.Sf_Owner(f) * mesh.e_ON(f) * (phi_neighbour - phi_owner)/ mesh.d_ON(f) = D_f * (phi_neighbour - phi_owner) 
+    // = (Df_Neighbour * phi_neighbour) + (Df_Owner *phi_owner)
 
-    if (!std::isfinite(D_f))
+    const double Df = -1.0 * gamma_face * mesh.Sf_Owner(f) * mesh.e_ON(f) / mesh.d_ON(f);
+    const double Df_Neighbour = Df;
+    const double Df_Owner = -1* Df;
+
+
+    if (!std::isfinite(Df_Owner))
     {
         throw std::overflow_error(
             "Laplacian internal-face conductance is not finite");
     }
 
     // Contribution of this face to the owner row:
-    matrix.Add_a_P(owner, D_f);
-    matrix.Add_OffDiagonal(owner, neighbour, -D_f);
+    matrix.Add_a_P(owner, Df_Owner);
+    matrix.Add_OffDiagonal(owner, neighbour, Df_Neighbour);
 
     // Contribution of the same face to the neighbour row:
-    matrix.Add_a_P(neighbour, D_f);
-    matrix.Add_OffDiagonal(neighbour, owner, -D_f);
+    matrix.Add_a_P(neighbour, -Df_Neighbour);
+    matrix.Add_OffDiagonal(neighbour, owner, -Df_Owner);
 }
 
 

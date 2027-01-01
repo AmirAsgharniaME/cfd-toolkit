@@ -17,8 +17,14 @@ a required workflow for unrelated tasks.
 - Obtain maintainer confirmation before changing public interfaces, central
   abstractions, build configuration, or numerical behavior. Inspection does not
   authorize a change. Preserve unrelated staged, unstaged, and untracked work.
-- Communicate with the owner in Persian; write project documents and CLI prompts
-  in English.
+- Use English exclusively for all communication with the maintainer,
+  including responses, explanations, questions, clarification requests,
+  technical discussions, recommendations, plans, progress updates,
+  review findings, verification reports, and final summaries.
+  Write all project documentation, code comments, Doxygen documentation,
+  CLI prompts, and newly authored technical content in English.
+  Do not provide Persian translations or bilingual responses unless
+  explicitly requested by the maintainer.
 
 ### Private archive and retired document
 

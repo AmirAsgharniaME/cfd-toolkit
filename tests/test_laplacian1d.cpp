@@ -1,4 +1,3 @@
-#include "../src/finite_volume/fvm/fvm1d/internal_conductance1d.hpp"
 #include <cfd/boundary/boundary1d/dirichlet_boundary1d.hpp>
 #include <cfd/boundary/boundary1d/neumann_boundary1d.hpp>
 #include <cfd/boundary/boundary1d/robin_boundary1d.hpp>
@@ -24,20 +23,10 @@ void check(double actual, double expected)
 
 int main()
 {
-    using cfd::fvm::detail::internal_conductance;
     const double gamma = cfd::schemes::interpolation::harmonic_mean(2.0, 6.0, 0.25, 0.75);
     check(gamma, 4.0);
-    check(internal_conductance(1.0, 1.0, gamma, 1.0), 4.0);
-    check(internal_conductance(2.0, 1.0, gamma, 1.0), 8.0);
-    const double conductance = internal_conductance(3.0, 1.0, gamma, 1.0);
-    check(conductance, 12.0);
-    check(2.0 * conductance, 24.0);
-    check(-2.0 * conductance, -24.0);
-    check(internal_conductance(-3.0, -1.0, gamma, 1.0), 12.0);
     const double reversed_gamma = cfd::schemes::interpolation::harmonic_mean(6.0, 2.0, 0.75, 0.25);
-    check(internal_conductance(-3.0, -1.0, reversed_gamma, 1.0) * -2.0, -24.0);
-    check(internal_conductance(3.0, 1.0, gamma, 2.0), 6.0);
-    check(internal_conductance(3.0, 1.0, gamma * 2.0, 1.0), 24.0);
+    check(reversed_gamma, gamma);
 
     const cfd::mesh::FvMesh1D mesh(cfd::geometry::Domain1D(0.0, 1.0), 2,
                                    cfd::mesh::GradingType::Forward, 3.0);
@@ -54,6 +43,24 @@ int main()
     check(matrix.a_P(0) + matrix.a_E(0), 0.0);
     check(matrix.a_W(1) + matrix.a_P(1), 0.0);
 
+    properties[0] *= 2.0;
+    properties[1] *= 2.0;
+    cfd::fv_matrix::FvMatrix1D scaled_matrix(mesh);
+    cfd::fvm::Laplacian(properties, scaled_matrix);
+    check(scaled_matrix.a_P(0), 2.0 * expected);
+    check(scaled_matrix.a_E(0), -2.0 * expected);
+    check(scaled_matrix.a_W(1), -2.0 * expected);
+    check(scaled_matrix.a_P(1), 2.0 * expected);
+
+    properties[0] = 0.0;
+    cfd::fv_matrix::FvMatrix1D zero_matrix(mesh);
+    cfd::fvm::Laplacian(properties, zero_matrix);
+    check(zero_matrix.a_P(0), 0.0);
+    check(zero_matrix.a_E(0), 0.0);
+    check(zero_matrix.a_W(1), 0.0);
+    check(zero_matrix.a_P(1), 0.0);
+
+    properties[0] = 2.0;
     properties[1] = 2.0;
     cfd::fv_matrix::FvMatrix1D rod(mesh);
     cfd::fvm::Laplacian(properties, rod);
