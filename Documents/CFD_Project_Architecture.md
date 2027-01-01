@@ -91,7 +91,7 @@ At a physical boundary there is only an owner. `Prepare_Assembly` selects the st
 
 The base object stores a name and endpoint side; its assembly context looks up and validates geometry and the coefficient field. The derived objects store the prescribed value, normal gradient, or transfer coefficient and ambient value respectively; their `Apply` methods interpret those data for diffusion and update rows. The Robin path validates the diffusivity and distance through preparation but uses $hA_f$ for its existing closure. Boundary input data and endpoint identification could remain useful to an advection implementation, while its inflow/outflow interpretation and row contributions would need their own definition; none exists today (`include/cfd/boundary/boundary1d/boundary_condition1d.hpp:23`, `src/boundary/boundary1d/robin_boundary1d.cpp:34`).
 
-The minus sign in the physical flux density $\vec{J}=-\Gamma\nabla\phi$ produces $D_f(\phi_O-\phi_N)$ in the owner-outward balance. The stored negative off-diagonal follows from placing that transfer on the equation's left. Moving an equivalent term across the equality changes its algebraic sign and does not alone establish a numerical error. $\vec{J}$ is a vector flux density; $Q_f\simeq\vec{J}_f\cdot\vec{S}_f$ is a signed area-integrated transfer ([registry](CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer)).
+The minus sign in the physical flux density $\vec{J}=-\gamma\nabla\phi$ produces $D_f(\phi_O-\phi_N)$ in the owner-outward balance. The stored negative off-diagonal follows from placing that transfer on the equation's left. Moving an equivalent term across the equality changes its algebraic sign and does not alone establish a numerical error. $\vec{J}$ is a vector flux density; $Q_f\simeq\vec{J}_f\cdot\vec{S}_f$ is a signed area-integrated transfer ([registry](CFD_Symbol_Registry.md#face-geometry-gradients-and-physical-transfer)).
 
 ### Dependencies and coupling
 
@@ -128,7 +128,7 @@ The desired conservative scalar balance retains the minus sign inside the diffus
 
 $$
 \frac{\partial (\rho\phi)}{\partial t}
-+ \nabla\cdot\bigl(\rho\vec{u}\phi + (-\Gamma\nabla\phi)\bigr)
++ \nabla\cdot\bigl(\rho\vec{u}\phi + (-\gamma\nabla\phi)\bigr)
 = S_\phi.
 $$
 

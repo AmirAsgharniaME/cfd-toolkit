@@ -1,187 +1,180 @@
-# Purpose
+# CFD Toolkit
 
-Build a C++20 static library for computational fluid dynamics research.
-Use the implemented 1D finite-volume operators to assemble steady diffusion and heat-conduction systems.
+CFD Toolkit is a C++ project for computational fluid dynamics research and
+finite-volume methods. Its documentation connects physical principles and
+mathematical formulations to implementation and verification.
 
-# Standing directives
+Current capability example: a steady 1D diffusion calculation with boundary
+treatment and a tridiagonal solve. This example is not the project mission or
+a required workflow for unrelated tasks.
 
-- Follow the instructions in this file.
-- Ask the maintainer before deviating from these instructions.
-- Never edit this file during ordinary repository work.
-- Seek human confirmation before changing public interfaces, central abstractions, build configuration, or numerical behavior.
+## Boundaries and authority
 
-# Private archive — no agent access
+- Follow this file; ask the maintainer before deviating. Do not edit it during
+  ordinary repository work. Change it only when the maintainer explicitly
+  authorizes instruction maintenance; retain the face-based rule below unless
+  the maintainer explicitly changes it.
+- Obtain maintainer confirmation before changing public interfaces, central
+  abstractions, build configuration, or numerical behavior. Inspection does not
+  authorize a change. Preserve unrelated staged, unstaged, and untracked work.
+- Communicate with the owner in Persian; write project documents and CLI prompts
+  in English.
 
-The repository's `Temp/` directory and its entire subtree are private and outside the scope of every agent task. Never enter, list, inspect, read, search, index, compare, quote or use anything there, including instructions, rules, drafts or templates. Never create, edit, rename, move, copy, delete, format, stage or otherwise change the directory or its contents.
+### Private archive and retired document
 
-Exclude the subtree before traversal, including for file discovery, Git operations, audits, link checks, builds, tests, cleanup and delegated tasks. Do not follow links or aliases into it. Filtering output after access is not an exclusion. Use only tools and paths that respect this boundary. If exclusion cannot be ensured, skip the operation and explain the limitation. Never inspect the archive to verify compliance.
+`Temp/` and its entire subtree are private and outside every agent task.
+Never enter, list, inspect, read, search, index, compare, quote, or use anything
+there, including instructions, rules, drafts, or templates. Never create, edit,
+rename, move, copy, delete, format, stage, or otherwise change it or its contents.
 
-The chapters under `Documents/Theory/` provide the starting point for learning theory. The former standalone `Theory_Guide.md` is retired. Do not look for it, request it, recreate it, restore it or use it as a source. Its absence is not an error.
+Exclude the subtree **before traversal** in discovery, Git operations, audits,
+link checks, builds, tests, cleanup, automation, and delegation. Do not follow
+links or aliases into it. Filtering output after access is not exclusion. Use
+only paths and tools that respect this boundary; if exclusion cannot be ensured,
+skip the operation and explain the limitation. Never inspect it to verify
+compliance.
 
-# Face-based finite volumes — mandatory for all future CFD work
+The standalone `Theory_Guide.md` is retired: do not seek, open, request, use,
+recreate, or restore it, including from history or stale links. Its absence is
+not a defect. Begin theoretical learning with [theory chapters](Documents/Theory/).
 
-Start from control-volume faces and mesh connectivity. This rule MUST guide designs, plans, derivations, proposed APIs, C++ identifiers and implementations, comments, Doxygen, diagrams, examples, tests, reviews, and answers to the maintainer, even when notation is not requested. Future instruction-file updates MUST retain it unless the maintainer explicitly changes it. Existing directional code is not a template for new generic operators.
+## Find the right evidence
 
-- **Consult the registry first.** The [symbol registry](Documents/CFD_Symbol_Registry.md) is the single source of truth for symbols; follow the [documentation rules](Documents/CFD_Documentation_Rules.md) for presentation. Use `c` for a mesh cell, `f` for a face, `N_c` and `N_f` for counts, and `p` for pressure, not a cell index. Do not revert to a generic central `P` surrounded by directional neighbours. Verify C++ names in source; mathematical notation does not imply an API.
-- **Use connectivity.** Express a balance for cell `c` over incident faces `f ∈ ℱ(c)`. For an internal face, identify owner `O(f)` and neighbour `N(f)` from the mesh; the opposite cell is the other incident cell, whether the current cell is owner or neighbour. For an ordinary physical boundary face, use the owner and boundary treatment; never assume a second cell. Either a cell loop over incident faces or a face loop assembling into cells is valid; neither loop order nor storage layout is mandated.
-- **Use orientation, not position.** With an owner-outward reference, the same conservative integrated internal-face transfer contributes with opposite signs to the two outward balances; reverse the transfer for the neighbour's balance, not the physical field. Use verified mesh orientation and boundary conventions and distinguish flux density from integrated face transfer. Owner and neighbour do not imply a fixed coordinate side, smaller index, upstream, or downstream; select upwind from the signed transport flux relative to the chosen orientation.
-- Distinguish centre-line direction, geometric normal, oriented area, full gradient, directional derivative, physical flux density and signed integrated transfer; verify orientation and area factors before accepting a formula.
-- **Do not introduce compass-based topology.** Generic work MUST NOT use East/West/North/South/Top/Bottom stencils, `E/W/N/S` neighbour labels, `aE/aW`, `eastCell`, `westFace`, or disguised `leftCell/rightCell` assumptions. Prefer roles such as `cell`, `face`, `owner`, `neighbour`, `face_flux`, and `boundary_face` as appropriate to the C++ naming convention. Translate directional shorthand into physical face roles without mechanically mapping east to neighbour or west to owner; ask when the physical side or sign is ambiguous.
-- **Keep geometry and indexing separate.** Preserve genuine coordinate directions, named patches, exact API names, quotations, and verified 1D lower/upper endpoint conventions. Confine structured offsets to explicitly structured mesh or layout work. Logical `(i,j)`, illustrative `A[j][i]`, and compact `i`-fastest offset `j * Nx + i` do not establish connectivity. MUST NOT infer adjacency, orientation, or boundary status from `cell ± 1`, `cell ± Nx`, or numbering order. Mesh cell numbers, storage offsets, degrees of freedom, and matrix rows are distinct unless a mapping is established. Do not imply a 2D implementation exists.
-- **Review before finishing.** Check new work for hidden directional assumptions: would generic reasoning survive cell renumbering with connectivity updated, handle a boundary without reading a missing neighbour, and, where applicable, cancel shared internal-face contributions? Correct new violations within scope; flag legacy conflicts with paths instead of silently changing existing APIs, numerical behavior, or unrelated files.
+Start with [README.md](README.md) for the overview and use the following routes
+according to the task. Review applicable nested instructions before working.
 
-# Layout
+| Task | Start and impact | Evidence to check |
+| --- | --- | --- |
+| Architecture or dependencies | [Architecture](Documents/CFD_Project_Architecture.md) explains responsibilities and rationale; trace relevant declarations, definitions, and callers. | Actual dependencies and consumers; distinguish the dated audit and proposals from owner direction. |
+| Notation | [Symbol registry](Documents/CFD_Symbol_Registry.md) governs shared symbols. Consult it before introducing notation. | Distinguish mathematical notation, comment spelling, and actual C++ identifiers; verify source names and flag missing or conflicting entries for owner review. |
+| Component guide | [Documentation rules](Documents/CFD_Documentation_Rules.md) govern technical C++ component guides in [FVM1D](Documents/FVM1D/), [FVM2D](Documents/FVM2D/), and [FVM3D](Documents/FVM3D/), not theory chapters. | Connect physical meaning, mathematics, public contracts, implementation, consumers, and tests; follow the rules' scope and verification requirements. |
+| Learning or derivation | Start with the relevant [theory chapters](Documents/Theory/) and registry; respect chapter continuity. | Check assumptions, notation, and links; neither a derivation nor a directory proves an implementation exists. |
+| Progress or review | [Development map](Documents/CFD_Development_Map.md) records evidence and decisions. | Distinguish implemented, documented, tested, reviewed, and explicitly owner-accepted; historical results are not current results. |
+| Implementation or verification | Inspect the affected public declarations, definitions, callers, tests, and [build definitions](CMakeLists.txt); consult relevant guides and theory. | Check contracts, error paths, dependencies, and actual target registration; report what was inspected and executed separately. |
 
-- Use `include/` for public headers.
-- Use `include/cfd/math/vector/` for spatial vector value headers; keep algebraic vector storage under `linear_algebra/`.
-- Use `src/` for library implementations.
-- Use `tests/` for standalone check programs.
-- Use `examples/` for the steady rod demonstration.
-- Use `cmake/` for package configuration input.
-- Use `Documents/` for component guides, the [theory chapters](Documents/Theory/), the [project architecture](Documents/CFD_Project_Architecture.md), and the [development map](Documents/CFD_Development_Map.md).
+Geometry describes domains; meshes provide geometry and connectivity; fields
+associate values with mesh entities. Operators and boundary treatment can
+assemble equations, while matrix and linear algebra components represent and
+solve systems. Examples and tests consume selected parts. Trace the dependencies
+for the actual task instead of assuming a universal pipeline. Names, directories,
+and declarations alone do not establish that an operator or dimension is
+implemented. Source shows present behavior, which may differ from intended
+policy; report conflicts rather than silently resolving them.
 
-# Build
+## Face-based finite-volume work
 
-- Configure from the repository root with CMake 3.20 or newer and a C++20 compiler.
-- Use a build directory outside the source tree for disposable checks.
+This rule governs all future CFD designs, plans, derivations, proposed APIs,
+identifiers, implementations, comments, Doxygen, diagrams, examples, tests,
+reviews, and answers, even when notation is not requested. Existing directional
+code is not a template for generic operators.
+
+- Start from control-volume faces and mesh connectivity. Use `c` for a cell,
+  `f` for a face, `N_c` and `N_f` for counts, and `p` for pressure, never
+  `p` or `P` as a cell index. Use the registry and verify C++ names in source.
+- Express a cell balance over its incident faces. For an internal face obtain
+  owner and neighbour from the mesh; the opposite cell depends on which is
+  current. An ordinary physical boundary has an owner and boundary treatment,
+  not an assumed second cell. Either cell or face loops are valid; do not
+  mandate loop order or storage layout.
+- With an owner-outward reference, one conservative integrated internal-face
+  transfer enters the two outward balances with opposite signs. Reverse the
+  transfer for the neighbour, not the physical field. Verify mesh orientation,
+  boundary conventions, and area factors; choose upwind from signed transport
+  flux, never from owner or neighbour labels.
+- Distinguish centre-line direction, geometric normal, oriented area, full
+  gradient, directional derivative, physical flux density, and signed
+  integrated transfer.
+- Do not introduce compass stencils, directional neighbour or coefficient
+  labels, or disguised left/right topology in generic work. Prefer cell, face,
+  owner, neighbour, face flux, and boundary-face roles. Do not map a directional
+  label mechanically to an owner or neighbour; ask if side or sign is ambiguous.
+- Do not infer adjacency, orientation, or boundary status from numbering,
+  structured offsets, or storage order. Cell numbers, offsets, degrees of
+  freedom, and matrix rows differ unless a mapping establishes otherwise.
+  Confine structured offsets to explicitly structured mesh or layout work.
+  Preserve genuine coordinate directions, named patches, quotations, exact
+  APIs, and verified 1D endpoint conventions.
+- Review new work for renumbering independence, boundaries without missing
+  neighbours, and cancellation of shared internal transfers where applicable.
+  Correct new violations within scope; flag legacy conflicts by path without
+  silently changing APIs, numerical behavior, or unrelated files.
+
+## Engineering and component contracts
+
+Use `include/` for public headers, `src/` for implementations, `tests/`
+for standalone checks, `examples/` for demonstrations, `cmake/` for package
+configuration input, and `Documents/` for project guides. Spatial vector value
+headers belong under `include/cfd/math/vector/`; algebraic vector storage belongs
+under `linear_algebra/`. Use the `cfd` namespace and component namespaces;
+the exported library target is `cfd::toolkit`.
+
+For new C++ use private `snake_case_` members; PascalCase public methods and
+free functions with underscores between logical word groups; PascalCase type
+aliases and enums; and lowercase `snake_case` parameters and locals without a
+trailing underscore. Constructors match their class names. Put new internal
+helpers in anonymous namespaces with lowercase `snake_case` names. Retain
+established mathematical/count abbreviations and registry distance names
+`d_CF`, `d_OF`, `d_NF`, and `d_ON`. Preserve existing names and conventions
+when modifying code; do not rename APIs solely for style or mix conventions in
+new code. Declare public and private class members in headers; define non-inline
+public methods in corresponding sources, with header-only inline definitions
+allowed. Preserve comment style; briefly document new public methods and explain
+non-obvious internal helper logic. Follow applicable documentation rules.
+
+Preserve existing public names, exception guarantees, finite-value and
+representability checks, and numerical contracts. Verify each affected contract
+in its declarations, definitions, component guides, and checks; do not infer
+permission to repair a finding or implement a placeholder. For mesh-bound 1D
+fields and matrices, keep the mesh alive and stationary; field arithmetic and
+assembly use the same mesh object. Use `at()` for checked field indexing and
+`operator[]` only for valid indices.
+
+For existing 1D diffusion and heat conduction, preserve negative diffusion
+divergence, mesh connectivity and geometry conventions, harmonic diffusivity,
+paired internal assembly, and separate boundary contributions. Preserve the
+documented Dirichlet, normal/coordinate Neumann, first-order Robin, and
+constant-source contracts, including validating all source contributions before
+matrix mutation. Preserve `FvMatrix1D` row storage and legacy API names; they
+do not define generic topology. Preserve the direct TDMA pivot and solve
+contract without adding an iterative convergence test. For grading, retain the
+local versus total ratio meanings, width-based selection and uniform tolerance,
+and the anchored minimum-width restriction. Consult the corresponding source,
+guides, and tests for exact conditions and thresholds before changing these
+components; numerical changes require maintainer confirmation.
+For the concrete contracts, start with the [mesh declarations](include/cfd/mesh/mesh1d/fv_mesh1d.hpp),
+[diffusion assembly](src/finite_volume/fvm/fvm1d/laplacian1d.cpp),
+[boundary implementations](src/boundary/boundary1d/),
+[source assembly](src/finite_volume/fvm/fvm1d/source1d.cpp),
+[TDMA implementation](src/linear_algebra/solvers/tdma_solver.cpp), and
+[grading guide](Documents/FVM1D/Mesh1D/Grading1D.md); check their callers and tests.
+
+## Build and verification
+
+Read [CMakeLists.txt](CMakeLists.txt) for current source lists and targets.
+CMake 3.20+ and a C++20 compiler are required. New implementation sources must
+be added explicitly, subject to build-configuration approval. Use a disposable
+build directory outside the source tree and outside the private archive.
+`BUILD_TESTS` and `BUILD_EXAMPLES` default to `ON`; set either to `OFF` to
+omit those executables.
+
+After ensuring the entire operation respects the archive boundary, a focused
+workflow from the repository root is:
 
 ```sh
 cmake -S . -B /tmp/cfd-toolkit-build
-cmake --build /tmp/cfd-toolkit-build
-```
-
-- Set `BUILD_TESTS` to `OFF` at configure time to omit the standalone check executables.
-- Set `BUILD_EXAMPLES` to `OFF` at configure time to omit the example executable.
-- Both options default to `ON`.
-- Run the standalone checks directly after a successful build.
-
-```sh
-printf '\n' | /tmp/cfd-toolkit-build/bin/test_domain1d
-printf '\n' | /tmp/cfd-toolkit-build/bin/test_uniform_mesh1d
-/tmp/cfd-toolkit-build/bin/test_non_uniform_mesh1d
-/tmp/cfd-toolkit-build/bin/test_grading1d
-printf '\n' | /tmp/cfd-toolkit-build/bin/test_field1d
-/tmp/cfd-toolkit-build/bin/test_laplacian1d
-```
-
-- Run the rod example after a successful build.
-
-```sh
-printf '\n' | /tmp/cfd-toolkit-build/bin/steady_heat_conduction_rod1d
-```
-
-- Add new library implementation files explicitly in `CMakeLists.txt`.
-- Keep generated build outputs out of source directories.
-
-# Public API
-
-- Link the exported target `cfd::toolkit`.
-- Use the `cfd` namespace and its component namespaces.
-- Construct `cfd::geometry::Domain1D` for a 1D interval.
-- Construct `cfd::mesh::FvMesh1D` from a domain and cell count.
-- Use `cfd::mesh::GradingType` to select a graded mesh profile.
-- Use `cfd::field::VolScalarField1D` for cell-centered scalar values.
-- Use `cfd::field::SurfaceScalarField1D` for face-centered scalar values.
-- Include `<cfd/math/vector/vector1d.hpp>` for the spatial value type `cfd::vector::Vector1D`; the 2D and 3D vector headers are placeholders.
-- Use `cfd::field::VolVectorField1D` for cell-centered 1D vectors.
-- Use `cfd::field::SurfaceVectorField1D` for face-centered 1D vectors.
-- Construct `cfd::fv_matrix::FvMatrix1D` from the mesh.
-- Assemble diffusion with `cfd::fvm::Laplacian`.
-- Add a constant volumetric source with `cfd::fvm::Source1D`.
-- Apply boundary objects separately to the assembled matrix.
-- Solve the tridiagonal system with `cfd::linear_algebra::TDMASolver`.
-- Keep the mesh alive and stationary while fields or matrices reference it.
-- Use the same mesh object for field arithmetic and equation assembly.
-- Use `at()` when checked field indexing is required.
-- Use `operator[]` only with a valid field index.
-
-# Numerical contract
-
-- Assemble the cell-centered finite-volume form of negative diffusion divergence.
-- Use owner and neighbour connectivity for internal faces of the 1D mesh.
-- Use face zero for the start boundary and the final face for the end boundary.
-- Orient internal surface vectors from owner to neighbour along positive x.
-- Orient boundary surface vectors outward from the domain.
-- Use cell widths as volumes and unit cross-sectional face areas.
-- Use mesh accessors for distances, face areas, and orientations.
-- Require finite positive geometry and finite nonnegative diffusivity.
-- Use distance-weighted harmonic diffusivity at internal faces.
-- Add paired internal-face contributions to owner and neighbour rows.
-- Apply boundary contributions after assembling internal diffusion.
-- Use `DirichletBoundary1D` for a prescribed boundary value.
-- Add the Dirichlet conductance to the diagonal and its value product to the source.
-- Use `NeumannBoundary1D` for a prescribed normal or coordinate gradient.
-- Convert coordinate gradients using the outward normal before assembly.
-- Add the Neumann diffusivity times normal gradient times face area to the source.
-- Use `RobinBoundary1D` for a transfer coefficient and ambient value.
-- Use the first-order Robin closure that equates the boundary and owner values.
-- Add the Robin transfer coefficient times face area to the diagonal.
-- Add that diagonal contribution times the ambient value to the source.
-- Add source density times cell volume to each source row.
-- Validate all source contributions before modifying the matrix.
-- Preserve the existing `FvMatrix1D` lower, main, and upper diagonals and source by cell row; its legacy directional API names describe this 1D storage, not generic face topology.
-- Use `TDMASolver` for direct forward elimination and back substitution.
-- Reject a TDMA pivot with absolute magnitude below `1.0e-14`.
-- Do not apply an iterative convergence test to the direct TDMA solve.
-- Check a numerical solution against an appropriate analytical solution.
-- Check conservation and boundary contributions for numerical changes.
-- Use the local ratio as a per-exponent-step growth factor for graded meshes.
-- Use `Make_Faces_With_Total_Ratio` for the largest-to-smallest width ratio.
-- Use the width-based grading functions for a requested minimum or maximum width.
-- Treat relative width differences within `1e-12` of uniform as uniform in width-based grading.
-- Reject `BothEnds` for an anchored minimum-width request.
-
-# Tests
-
-- Inspect the standalone programs under `tests/`.
-- Build one executable by selecting its CMake target after configuration succeeds.
-
-```sh
 cmake --build /tmp/cfd-toolkit-build --target test_grading1d
 /tmp/cfd-toolkit-build/bin/test_grading1d
 ```
 
-- Use `test_domain1d` for interval validation and domain operations.
-- Use `test_uniform_mesh1d` for mesh geometry, boundary assembly, diffusion, and TDMA checks.
-- Use `test_non_uniform_mesh1d` for nonuniform mesh geometry.
-- Use `test_grading1d` for grading profiles and width-based grading.
-- Use `test_field1d` for field storage and arithmetic.
-- Use `test_laplacian1d` for diffusion assembly checks.
-- Supply Enter to the domain, uniform mesh, and field checks when running interactively.
-- Run each executable directly; the root build file does not register CTest tests.
+Choose the relevant target from the build definitions and inspect its check
+program for required input; the current root build defines standalone
+executables rather than registering CTest tests. For a full build, use
+`cmake --build /tmp/cfd-toolkit-build`, then run the applicable checks and rod
+example directly, supplying Enter where required. If archive exclusion cannot be
+ensured, skip the operation and explain why.
 
-# Conventions
-
-- Follow the C++ code naming and organization convention below for new C++ code.
-- Preserve existing public names and exception guarantees when changing implementations.
-- Preserve finite-value and representability checks in numerical assembly.
-
-## C++ code naming and organization convention
-
-This convention is mandatory for all new C++ code. Preserve existing names and naming conventions when modifying existing code; do not rename existing interfaces solely to conform. Do not mix conventions in the same file or across files for new code.
-
-- **Private member variables:** Use lowercase snake_case with a trailing underscore, such as `cell_center_coords_`, `cell_volumes_`, `face_coords_`, and `face_areas_`. The trailing underscore identifies private state.
-- **Public member functions:** Use PascalCase with underscores separating logical word groups, such as `Start_Coord()`, `End_Coord()`, `Cell_Center_Coord(CellId c)`, `Cell_Face_Indices(CellId c)`, `Sf_Owner(FaceId f)`, and `N_Cells()`. Mathematical and count abbreviations may retain their established spelling; use `d_CF(c, f)`, `d_OF(f)`, `d_NF(f)`, and `d_ON(f)` for the corresponding geometric distances in the symbol registry.
-- **Internal helper functions:** Use lowercase snake_case and place new internal helpers in anonymous namespaces, for example `make_uniform_faces()`, `build_cell_geometry()`, and `make_faces()`.
-- **Public free functions:** In named namespaces, use PascalCase, with underscores where useful for clarity in multi-word operations, such as `Make_Faces_With_Local_Ratio` and `Make_Faces_With_Total_Ratio`.
-- **Type aliases and enums:** Use PascalCase, such as `CellId`, `FaceId`, and `GradingType`.
-- **Function parameters and local variables:** Use lowercase snake_case, such as `n_cells`, `exponents`, `cell_width`, and `cell_count`. Do not use a trailing underscore for parameters.
-- Use `c` for a generic mesh cell index (`CellId c`), `f` for a face index (`FaceId f`), and reserve `p` for pressure in CFD notation. Never use `p` or `P` as a cell index.
-- **Constructors:** Match the class name exactly, such as `FvMesh1D(...)`.
-- **Header organization:** Declare public methods and class-private members and methods in `.hpp` files. A header may have a corresponding `.cpp` implementation; header-only inline methods may be defined in the header, while non-inline public methods are declared in the header and defined in the `.cpp` file.
-- **Comments and documentation:** Preserve existing comment styles and structures. Give new public methods brief descriptive comments or `///` documentation, and comment non-obvious logic in internal helpers.
-- Follow `Documents/CFD_Documentation_Rules.md` when writing C++ documentation, and consult `Documents/CFD_Symbol_Registry.md` for shared notation.
-
-# Pitfalls
-
-- A moved mesh omits its face-area storage; transfer that storage in the move constructor before relying on face geometry after a move.
-
-```sh
-rg -n -A 8 'FvMesh1D::FvMesh1D\(FvMesh1D&&' src/mesh/mesh1d/fv_mesh1d.cpp
-```
-
-- Inspect placeholder operators before relying on them; implement the required operator before using it.
-
-```sh
-cat src/finite_volume/fvm/fvm1d/ddt1d.cpp src/finite_volume/fvm/fvm1d/div1d.cpp
-```
+Match verification to the change: check contracts and failure paths; for
+numerical work check appropriate analytical solutions, conservation, and
+boundary contributions; for documentation check notation, links, and rendering.
+Report what ran, what did not, and remaining uncertainty. Do not equate
+inspection, a historical result, or a successful build with owner acceptance.
